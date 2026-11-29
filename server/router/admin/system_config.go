@@ -14,4 +14,5 @@ func InitSystemConfig(group *gin.RouterGroup) {
 	g.POST("email", system_config.Email)
 	g.POST("emailVerify", system_config.EmailVerify)
 	g.POST("query", system_config.Query)
+	g.POST("download", system_config.Download)
 }

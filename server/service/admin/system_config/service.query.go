@@ -23,6 +23,10 @@ func (service *service) Query(req QueryReq) any {
 		var cfg model.SystemConfigEmail
 		cache.GetSystemConfigEmail(&cfg)
 		return cfg
+	case model.SYSTEM_CONFIG_KIND_DOWNLOAD:
+		var cfg model.SystemConfigDownload
+		cache.GetSystemConfigDownload(&cfg)
+		return cfg
 	}
 	return nil
 }

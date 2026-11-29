@@ -41,3 +41,11 @@ export const apiAdminSystemConfigQuery = (data) => {
         data
     })
 }
+
+export const apiAdminSystemConfigDownload = (data) => {
+    return request.request({
+        url: `${baseUrl}/download`,
+        method: 'POST',
+        data
+    })
+}

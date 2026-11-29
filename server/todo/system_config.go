@@ -47,6 +47,10 @@ func systemConfig() {
 		_ = db.SystemConfig.Create(item)
 	}
 
+	for _, item := range model.GenerateSystemConfigDownload(nil) {
+		_ = db.SystemConfig.Create(item)
+	}
+
 	configs, _ := db.SystemConfig.Find()
 	baseConfig := model.GetSystemConfigBase(configs)
 	cache.SetSystemConfigBase(baseConfig)
@@ -54,4 +58,6 @@ func systemConfig() {
 	cache.SetSystemConfigGost(gostConfig)
 	emailConfig := model.GetSystemConfigEmail(configs)
 	cache.SetSystemConfigEmail(emailConfig)
+	downloadConfig := model.GetSystemConfigDownload(configs)
+	cache.SetSystemConfigDownload(downloadConfig)
 }
