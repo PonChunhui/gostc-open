@@ -56,10 +56,10 @@ gitee_release_id() {
     if [ -n "$id" ]; then printf '%s' "$id"; return 0; fi
   fi
   log "Gitee 无 $tag 发行版，创建…"
-  curl -fsS --connect-timeout 20 --max-time 90 -X POST "$GITEE_API/repos/$GITEE_REPO/releases" \
-    -H 'Content-Type: application/json' \
-    -d "$(jq -n --arg t "$tag" --arg b "$RELEASE_NOTE" --arg k "$GITEE_TOKEN" \
-          '{access_token:$k, tag_name:$t, name:$t, body:$b, target_commitish:"main"}')" \
+  jq -n --arg t "$tag" --arg b "$RELEASE_NOTE" --arg k "$GITEE_TOKEN" \
+        '{access_token:$k, tag_name:$t, name:$t, body:$b, target_commitish:"main"}' \
+    | curl -fsS --connect-timeout 20 --max-time 90 -X POST "$GITEE_API/repos/$GITEE_REPO/releases" \
+        -H 'Content-Type: application/json' --data-binary @- \
     | jq -r '.id'
 }
 
@@ -240,7 +240,8 @@ fi
 : "${GOSTC_API_KEY:?缺少 GOSTC_API_KEY}"
 : "${GOSTC_API_URL:?缺少 GOSTC_API_URL}"
 api_post() {
-  curl -fsS --connect-timeout 20 --max-time 120 -X POST "$GOSTC_API_URL$1" -H "key: $GOSTC_API_KEY" -H 'Content-Type: application/json' -d "$2"
+  # 经 stdin 传 body（--data-binary @-），避免 Windows 原生 curl 把 -d 参数按 GBK 转码导致中文乱码。
+  printf '%s' "$2" | curl -fsS --connect-timeout 20 --max-time 120 -X POST "$GOSTC_API_URL$1" -H "key: $GOSTC_API_KEY" -H 'Content-Type: application/json' --data-binary @-
 }
 log "预演发布…"
 preview_resp="$(api_post /api/v1/open/release/preview "$manifest")" || die "preview 请求失败"
