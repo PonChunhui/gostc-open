@@ -115,13 +115,15 @@ fi
 mkdir -p "$ASSET_DIR"
 shopt -s nullglob
 
-# ---- 下载 GitHub Release 资产 ----
+# ---- 下载 GitHub Release 资产（仅映射所需，避免拉取全部 24 目标归档）----
 if [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
   command -v gh >/dev/null || die "缺少 gh（或设 SKIP_DOWNLOAD=1 用本地资产）"
   : "${GITHUB_REPOSITORY:?缺少 GITHUB_REPOSITORY}"
-  log "下载 $GITHUB_REPOSITORY@$TAG 的发布资产…"
+  pat_args=()
+  while IFS= read -r p; do pat_args+=(--pattern "$p"); done < <(jq -r '.items[].asset' "$MAP_FILE")
+  log "下载 $GITHUB_REPOSITORY@$TAG 的映射资产…"
   for attempt in 1 2 3; do
-    if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --clobber; then
+    if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --clobber "${pat_args[@]}"; then
       break
     fi
     [ "$attempt" = 3 ] && die "下载 GitHub 发布资产失败"

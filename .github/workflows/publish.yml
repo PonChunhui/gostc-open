@@ -28,4 +28,6 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GOSTC_API_KEY: ${{ secrets.GOSTC_API_KEY }}
           GOSTC_API_URL: ${{ secrets.GOSTC_API_URL }}
+          # 手动重发布不触发 macOS 构建：dmg 若已在 Release 中则直接取用，否则跳过（不空等）。
+          DMG_WAIT_SECONDS: '0'
         run: bash scripts/publish-release.sh

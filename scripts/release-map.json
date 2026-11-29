@@ -4,7 +4,7 @@
   "dmgWaitSeconds": 600,
   "items": [
     {
-      "asset": "gostc_windows_amd64.zip",
+      "asset": "gostc_windows_amd64_v1.zip",
       "extract": "gostc.exe",
       "name": "gostc-cli-windows-amd64.exe",
       "platform": "windows",
@@ -13,7 +13,7 @@
       "desc": "Windows 命令行客户端（amd64）"
     },
     {
-      "asset": "gostc_linux_amd64.tar.gz",
+      "asset": "gostc_linux_amd64_v1.tar.gz",
       "extract": "gostc",
       "name": "gostc-cli-linux-amd64",
       "platform": "linux",
@@ -22,7 +22,7 @@
       "desc": "Linux 命令行客户端（amd64）"
     },
     {
-      "asset": "gostc_linux_arm64.tar.gz",
+      "asset": "gostc_linux_arm64_v8.0.tar.gz",
       "extract": "gostc",
       "name": "gostc-cli-linux-arm64",
       "platform": "linux",
@@ -31,7 +31,7 @@
       "desc": "Linux 命令行客户端（arm64）"
     },
     {
-      "asset": "gostc_darwin_amd64.tar.gz",
+      "asset": "gostc_darwin_amd64_v1.tar.gz",
       "extract": "gostc",
       "name": "gostc-cli-darwin-amd64",
       "platform": "darwin",
@@ -40,7 +40,7 @@
       "desc": "macOS 命令行客户端（Intel）"
     },
     {
-      "asset": "gostc_darwin_arm64.tar.gz",
+      "asset": "gostc_darwin_arm64_v8.0.tar.gz",
       "extract": "gostc",
       "name": "gostc-cli-darwin-arm64",
       "platform": "darwin",
@@ -49,7 +49,7 @@
       "desc": "macOS 命令行客户端（Apple Silicon）"
     },
     {
-      "asset": "server_linux_amd64.tar.gz",
+      "asset": "server_linux_amd64_v1.tar.gz",
       "extract": "server",
       "name": "gostc-admin-linux-amd64",
       "platform": "linux",
