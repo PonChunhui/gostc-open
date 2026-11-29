@@ -71,7 +71,7 @@ onBeforeMount(() => {
 
       <n-spin :show="state.loading">
         <n-empty v-if="!state.loading && state.list.length === 0" description="管理员尚未上传客户端安装包" style="margin: 60px 0"/>
-        <n-grid v-else cols="1 s:2 m:3" responsive="screen" :x-gap="16" :y-gap="16">
+        <n-grid v-else cols="1 s:2 m:3" responsive="screen" :x-gap="12" :y-gap="12">
           <n-gi v-for="item in state.list" :key="item.name">
             <n-card class="file-card" size="small">
               <div class="file-name">{{ item.name }}</div>
@@ -91,7 +91,7 @@ onBeforeMount(() => {
         <div class="tip-line">更多安装方式与排障请查看 <a href="/docs/" target="_blank" rel="noopener">帮助文档</a>。</div>
       </n-card>
 
-      <n-card class="tips" size="small" title="如何查看本机架构" style="margin-top: 16px">
+      <n-card class="tips" size="small" title="如何查看本机架构" style="margin-top: 12px">
         <div class="tip-line">Linux：运行下方命令，按输出选择对应的 Linux 包。</div>
         <n-code code="uname -m" language="bash"/>
         <div class="tip-line arch-map">

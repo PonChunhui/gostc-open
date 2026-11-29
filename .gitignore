@@ -49,6 +49,10 @@ debug.log
 /dsh-gostc-publish
 debug.log
 
+# 本地构建产物与打包暂存目录（不入库）
+/.build
+/web/zip-staging
+
 # 本地交叉编译产物与敏感文件（不入库）
 /server/server_linux_amd64
 /client/gostc_linux_amd64

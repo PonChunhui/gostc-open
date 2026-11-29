@@ -93,13 +93,17 @@ const renderLine = (chart, seriesList) => {
     showSymbol: false,
     smooth: true,
     data: (s.points || []).map(p => [p.ts * 1000, p.value]),
+    // 悬浮提示按指标带单位：速率自动换算 B/s/KB/s/MB/s，其余保持原始数值
+    ...(isRate(s.metric) ? {tooltip: {valueFormatter: fmtRate}} : {}),
   }))
+  // 仅当全部曲线都是速率时才把 Y 轴刻度换算成速率单位，避免与连接数等混排时误标
+  const allRate = seriesList.length > 0 && seriesList.every(s => isRate(s.metric))
   chart.setOption({
     tooltip: {trigger: 'axis'},
     legend: {data: series.map(s => s.name)},
-    grid: {left: 60, right: 20, top: 40, bottom: 40},
+    grid: {left: allRate ? 90 : 60, right: 20, top: 40, bottom: 40},
     xAxis: {type: 'time'},
-    yAxis: {type: 'value'},
+    yAxis: {type: 'value', ...(allRate ? {axisLabel: {formatter: fmtRate}} : {})},
     series,
   }, true)
 }

@@ -10,6 +10,7 @@ import (
 	"gostc-sub/internal/updater"
 	"gostc-sub/pkg/env"
 	"gostc-sub/pkg/signal"
+	"gostc-sub/pkg/stunresponder"
 	"gostc-sub/webui/backend/bootstrap"
 	"gostc-sub/webui/backend/router"
 	"log"
@@ -83,6 +84,14 @@ func (p *program) run() {
 	flag.BoolVar(&visit, "v", false, "visit client")
 	var p2p bool
 	flag.BoolVar(&p2p, "p2p", false, "p2p client")
+
+	// 双IP STUN应答器（仅server模式生效）：本机监听地址与对端公网地址互指，
+	// 供frp nathole.Discover两跳探测使用。留空则不启动。
+	var stunListen string
+	flag.StringVar(&stunListen, "stun-listen", "", "stun responder listen addr,example: :3478 (server mode)")
+	var stunPeer string
+	flag.StringVar(&stunPeer, "stun-peer", "", "stun peer public addr advertised as OTHER-ADDRESS,example: 203.0.113.9:3478")
+
 	var wAddress string
 	flag.StringVar(&wAddress, "web-addr", "", "web ui address,example: 0.0.0.0:18080")
 	var wAccount string
@@ -237,6 +246,15 @@ func (p *program) run() {
 		switch mode {
 		case "server":
 			svc = service.NewNode(generate, key, proxyBaseUrl)
+			if stunListen != "" {
+				go func() {
+					if err := stunresponder.Listen(stunListen, stunPeer, func(format string, args ...any) {
+						common.Logger.AddLog("stun", fmt.Sprintf(format, args...))
+					}); err != nil {
+						common.Logger.AddLog("stun", fmt.Sprintf("responder stopped: %v", err))
+					}
+				}()
+			}
 		case "client":
 			svc = service.NewClient(generate, key)
 		}

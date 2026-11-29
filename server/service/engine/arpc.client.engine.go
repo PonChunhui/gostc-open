@@ -606,7 +606,8 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 			"user":     auth.User,
 			"password": auth.Password,
 		},
-		LoginFailExit: new(bool),
+		LoginFailExit:     new(bool),
+		NatHoleSTUNServer: global.Config.P2PStunServer,
 	}
 }
 

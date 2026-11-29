@@ -6,14 +6,16 @@ import (
 	"server/repository"
 	cache2 "server/repository/cache"
 	"server/repository/query"
+	"strings"
 	"time"
 )
 
 // PageReq 管理员全站健康列表筛选（不限属主）。
+// UserName/NodeName 按用户名/节点名称搜索，支持 * ? 通配符；不含通配符时按包含匹配。
 type PageReq struct {
 	bean.PageParam
-	UserCode     string `json:"userCode"`
-	NodeCode     string `json:"nodeCode"`
+	UserName     string `json:"userName"`
+	NodeName     string `json:"nodeName"`
 	TunnelType   int    `json:"tunnelType"`
 	HealthStatus int    `json:"healthStatus"`
 	ClientCode   string `json:"clientCode"`
@@ -41,11 +43,19 @@ type Item struct {
 func (s *service) Page(req PageReq) (list []Item, total int64) {
 	db, _, _ := repository.Get("")
 	q := db.GostTunnelHealth.Where().Order(db.GostTunnelHealth.Id.Desc())
-	if req.UserCode != "" {
-		q = q.Where(db.GostTunnelHealth.UserCode.Eq(req.UserCode))
+	if req.UserName != "" {
+		codes := userCodesByAccount(db, req.UserName)
+		if len(codes) == 0 {
+			return nil, 0
+		}
+		q = q.Where(db.GostTunnelHealth.UserCode.In(codes...))
 	}
-	if req.NodeCode != "" {
-		q = q.Where(db.GostTunnelHealth.NodeCode.Eq(req.NodeCode))
+	if req.NodeName != "" {
+		codes := nodeCodesByName(db, req.NodeName)
+		if len(codes) == 0 {
+			return nil, 0
+		}
+		q = q.Where(db.GostTunnelHealth.NodeCode.In(codes...))
 	}
 	if req.TunnelType > 0 {
 		q = q.Where(db.GostTunnelHealth.TunnelType.Eq(req.TunnelType))
@@ -87,8 +97,8 @@ func (s *service) Page(req PageReq) (list []Item, total int64) {
 }
 
 type OverviewReq struct {
-	UserCode   string `json:"userCode"`
-	NodeCode   string `json:"nodeCode"`
+	UserName   string `json:"userName"`
+	NodeName   string `json:"nodeName"`
 	TunnelType int    `json:"tunnelType"`
 }
 
@@ -105,11 +115,19 @@ type Overview struct {
 func (s *service) Overview(req OverviewReq) Overview {
 	db, _, _ := repository.Get("")
 	q := db.GostTunnelHealth.Where()
-	if req.UserCode != "" {
-		q = q.Where(db.GostTunnelHealth.UserCode.Eq(req.UserCode))
+	if req.UserName != "" {
+		codes := userCodesByAccount(db, req.UserName)
+		if len(codes) == 0 {
+			return Overview{}
+		}
+		q = q.Where(db.GostTunnelHealth.UserCode.In(codes...))
 	}
-	if req.NodeCode != "" {
-		q = q.Where(db.GostTunnelHealth.NodeCode.Eq(req.NodeCode))
+	if req.NodeName != "" {
+		codes := nodeCodesByName(db, req.NodeName)
+		if len(codes) == 0 {
+			return Overview{}
+		}
+		q = q.Where(db.GostTunnelHealth.NodeCode.In(codes...))
 	}
 	if req.TunnelType > 0 {
 		q = q.Where(db.GostTunnelHealth.TunnelType.Eq(req.TunnelType))
@@ -204,4 +222,33 @@ func tunnelName(db *query.Query, tunnelType int, code string) string {
 		}
 	}
 	return ""
+}
+
+// nameLikePattern 将搜索输入转换为 LIKE 模式：* → %，? → _；
+// 输入不含任何通配符（* ? % _）时按包含匹配（%输入%）。
+func nameLikePattern(input string) string {
+	p := strings.ReplaceAll(input, "*", "%")
+	p = strings.ReplaceAll(p, "?", "_")
+	if !strings.ContainsAny(input, "*?%_") {
+		p = "%" + p + "%"
+	}
+	return p
+}
+
+func userCodesByAccount(db *query.Query, input string) []string {
+	users, _ := db.SystemUser.Where(db.SystemUser.Account.Like(nameLikePattern(input))).Find()
+	codes := make([]string, 0, len(users))
+	for _, u := range users {
+		codes = append(codes, u.Code)
+	}
+	return codes
+}
+
+func nodeCodesByName(db *query.Query, input string) []string {
+	nodes, _ := db.GostNode.Where(db.GostNode.Name.Like(nameLikePattern(input))).Find()
+	codes := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		codes = append(codes, n.Code)
+	}
+	return codes
 }

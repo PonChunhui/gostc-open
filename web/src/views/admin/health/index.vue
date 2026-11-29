@@ -30,7 +30,7 @@ const state = ref({
   overview: {total: 0, healthy: 0, abnormal: 0, unknown: 0, clientOffline: 0, unregistered: 0, backendBad: 0},
   table: {
     searchLoading: false,
-    search: {page: 1, size: 10, userCode: null, nodeCode: null, tunnelType: null, healthStatus: null, keyword: null},
+    search: {page: 1, size: 10, userName: null, nodeName: null, tunnelType: null, healthStatus: null, keyword: null},
     list: [],
     total: 0,
     minWidth: 1400,
@@ -89,7 +89,7 @@ const tableColumns = computed(() => [
 
 const overviewFunc = async () => {
   const s = state.value.table.search
-  const res = await apiAdminHealthOverview({userCode: s.userCode, nodeCode: s.nodeCode, tunnelType: s.tunnelType})
+  const res = await apiAdminHealthOverview({userName: s.userName, nodeName: s.nodeName, tunnelType: s.tunnelType})
   if (res.data) {
     state.value.overview = res.data
   }
@@ -135,10 +135,10 @@ onBeforeMount(() => {
     </AppCard>
 
     <SearchCard :show-border="false" space>
-      <SearchItem type="input" :label-width="80" :label="t('common.userCode')" clearable
-                  @onChange="value => state.table.search.userCode = value"/>
-      <SearchItem type="input" :label-width="80" :label="t('common.nodeCode')" clearable
-                  @onChange="value => state.table.search.nodeCode = value"/>
+      <SearchItem type="input" :label-width="80" :label="t('health.userName')" :placeholder="t('health.searchWildcardTip')" clearable
+                  @onChange="value => state.table.search.userName = value"/>
+      <SearchItem type="input" :label-width="80" :label="t('health.nodeName')" :placeholder="t('health.searchWildcardTip')" clearable
+                  @onChange="value => state.table.search.nodeName = value"/>
       <SearchItem type="select" :label-width="80" :label="t('health.tunnelType')" :options="typeOptions"
                   :options-key-value="{key:'key',value:'value'}" clearable
                   @onChange="value => state.table.search.tunnelType = value"/>

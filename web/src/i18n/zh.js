@@ -67,6 +67,9 @@ export default {
     health: {
         title: '健康监控',
         overview: '健康总览',
+        userName: '用户名',
+        nodeName: '节点名称',
+        searchWildcardTip: '支持 * ? 通配符',
         total: '隧道总数',
         healthy: '健康',
         abnormal: '异常',

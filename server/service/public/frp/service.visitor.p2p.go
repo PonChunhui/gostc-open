@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	"server/global"
 	"server/model"
 	"server/repository"
 	"server/service/common/ban"
@@ -38,7 +39,8 @@ func (s *service) VisitorP2P(key string) (P2PConfig, error) {
 				"user":     auth.User,
 				"password": auth.Password,
 			},
-			LoginFailExit: new(bool),
+			LoginFailExit:     new(bool),
+			NatHoleSTUNServer: global.Config.P2PStunServer,
 		},
 		STCP: v1.STCPVisitorConfig{
 			VisitorBaseConfig: v1.VisitorBaseConfig{

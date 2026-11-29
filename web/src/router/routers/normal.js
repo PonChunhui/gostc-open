@@ -280,4 +280,15 @@ export const normalRouters = [
             icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M128 128h320v320H128V128z m448 0h320v320H576V128z m-448 448h320v320H128V576z m448 0h320v320H576V576z" fill="#888888"></path></svg>',
         }
     },
+    {
+        path: '/normal/api-docs',
+        name: 'NormalApiDocs',
+        meta: {
+            title: 'API文档',
+            hidden: 2,
+            group: '开发工具',
+            link: '/api/v1/public/openapi/docs',
+            icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M832 64H288c-35.3 0-64 28.7-64 64v768c0 35.3 28.7 64 64 64h544c35.3 0 64-28.7 64-64V128c0-35.3-28.7-64-64-64z m-8 824H296V136h528v752z" fill="#888888"></path><path d="M368 288h384v64H368zM368 448h384v64H368zM368 608h256v64H368z" fill="#888888"></path></svg>',
+        }
+    },
 ]

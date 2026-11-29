@@ -28,7 +28,7 @@ import {localStore} from "../../store/local.js";
   position: relative;
   width: 40px;
   height: 40px;
-  color: white;
+  color: inherit;
   font-size: 2em;
   cursor: pointer;
   user-select: none;

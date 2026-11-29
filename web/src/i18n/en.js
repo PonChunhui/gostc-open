@@ -67,6 +67,9 @@ export default {
     health: {
         title: 'Health Monitor',
         overview: 'Overview',
+        userName: 'Username',
+        nodeName: 'Node Name',
+        searchWildcardTip: 'Supports * / ? wildcards',
         total: 'Total',
         healthy: 'Healthy',
         abnormal: 'Abnormal',

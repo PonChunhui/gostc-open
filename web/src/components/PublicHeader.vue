@@ -8,6 +8,11 @@ import {localStore} from "../store/local.js";
 const router = useRouter()
 const themeVars = useThemeVars()
 const logged = computed(() => !!localStore().auth.token)
+
+// 与后台顶栏同一配方：暗色品牌炭黑 #303133，亮色主题卡面 + 底边框，60px 高
+const headerBg = computed(() => localStore().darkTheme ? '#303133' : themeVars.value.cardColor)
+const headerFg = computed(() => localStore().darkTheme ? '#F1F1F1' : themeVars.value.textColor1)
+const headerBorder = computed(() => localStore().darkTheme ? 'transparent' : themeVars.value.borderColor)
 </script>
 
 <template>
@@ -33,14 +38,17 @@ const logged = computed(() => !!localStore().auth.token)
   position: sticky;
   top: 0;
   z-index: 10;
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid v-bind('themeVars.borderColor');
-  background: color-mix(in srgb, v-bind('themeVars.cardColor') 82%, transparent);
+  border-bottom: 1px solid v-bind(headerBorder);
+  background: v-bind(headerBg);
+  color: v-bind(headerFg);
+  transition: background-color .2s ease, color .2s ease;
 
   .inner {
     max-width: 1100px;
     margin: 0 auto;
-    padding: 12px 20px;
+    height: 60px;
+    padding: 0 20px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -62,7 +70,7 @@ const logged = computed(() => !!localStore().auth.token)
     .title {
       font-size: 1.15em;
       font-weight: 600;
-      color: v-bind('themeVars.textColor1');
+      color: inherit;
     }
   }
 
@@ -105,7 +113,7 @@ const logged = computed(() => !!localStore().auth.token)
 
   @media (max-width: 600px) {
     .inner {
-      padding: 10px 12px;
+      padding: 0 12px;
     }
 
     .nav {

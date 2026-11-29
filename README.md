@@ -238,12 +238,38 @@ For a self-hosted server without SSL, set `--tls=false` and point `-addr` to you
 - `-addr`: the server address
 - `-key`: the connection key of the client or node
 - `-s`: run in node mode
+- `-stun-listen`: optional, node mode only; listen address of the built-in STUN responder (UDP, e.g. `:3478`) used for P2P hole punching, see "Node STUN Configuration" below
+- `-stun-peer`: optional, node mode only; public address of the peer STUN server (e.g. `203.0.113.2:3478`), used together with `-stun-listen`
+
+### Node STUN Configuration (P2P Hole Punching)
+
+P2P tunnels rely on STUN to discover public mappings and classify NAT types. frp's default public STUN server is often unreachable on Chinese networks, so it is recommended to enable the built-in STUN responder on **two nodes with different public IPs**, pointing at each other:
+
+```shell
+# Node A (public IP 203.0.113.1)
+gostc -addr gostc.shop -s -key NODE_KEY_A -stun-listen :3478 -stun-peer 203.0.113.2:3478
+
+# Node B (public IP 203.0.113.2)
+gostc -addr gostc.shop -s -key NODE_KEY_B -stun-listen :3478 -stun-peer 203.0.113.1:3478
+```
+
+Then set the address pushed to clients in the admin server's `data/config.yaml` and restart the admin server:
+
+```yaml
+p2p-stun-server: "203.0.113.1:3478"
+```
+
+- The responder is disabled when `-stun-listen` is empty; both flags only take effect in node mode (`-s`)
+- `-stun-peer` is returned to probing clients as OTHER-ADDRESS; frp requires a second probe to that address to succeed as well, so both nodes must be reachable from clients and must allow inbound UDP 3478 (cloud security group + host firewall)
+- When `p2p-stun-server` is empty, frp's default STUN server is used; once configured, the panel pushes it to both the P2P controlled side and visitors (takes effect after the client restarts or the tunnel is re-saved)
 
 ## Register as a Service
 
 ```shell
 gostc install --tls=false -addr 127.0.0.1:8080 -key ******     # client
 gostc install --tls=false -addr 127.0.0.1:8080 -s -key ******  # node
+# node with the built-in STUN responder (P2P hole punching): append -stun-listen / -stun-peer
+gostc install --tls=false -addr 127.0.0.1:8080 -s -key ****** -stun-listen :3478 -stun-peer PEER_PUBLIC_IP:3478
 # after install, start it with: systemctl start gostc
 ```
 

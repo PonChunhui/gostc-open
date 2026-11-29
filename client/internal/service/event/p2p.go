@@ -47,6 +47,7 @@ func P2PHandle(client *arpc.Client, callback func(key, updateTag string), checkU
 			return
 		}
 		callback(req.Key, req.UpdateTag)
+		startNatProbe(client, req.BaseCfg.NatHoleSTUNServer)
 		_ = c.Write("success")
 	})
 }

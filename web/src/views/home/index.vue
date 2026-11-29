@@ -74,7 +74,7 @@ const openEntry = (item) => {
     </section>
 
     <section class="block">
-      <n-grid cols="1 s:2 m:4" responsive="screen" :x-gap="16" :y-gap="16">
+      <n-grid cols="1 s:2 m:4" responsive="screen" :x-gap="12" :y-gap="12">
         <n-gi v-for="item in entries" :key="item.title">
           <n-card class="entry-card" size="small" @click="openEntry(item)">
             <div class="entry-icon"><HomeIcon :name="item.icon" :size="22"/></div>
@@ -93,7 +93,7 @@ const openEntry = (item) => {
         <h2 class="block-title">功能特性</h2>
         <p class="block-sub">覆盖常见内网穿透场景，按需选用</p>
       </div>
-      <n-grid cols="1 s:2 m:3" responsive="screen" :x-gap="16" :y-gap="16">
+      <n-grid cols="1 s:2 m:3" responsive="screen" :x-gap="12" :y-gap="12">
         <n-gi v-for="item in features" :key="item.title">
           <n-card class="feature-card" size="small">
             <div class="feature-icon"><HomeIcon :name="item.icon" :size="22"/></div>
@@ -152,8 +152,8 @@ const openEntry = (item) => {
     inset: 0;
     pointer-events: none;
     background:
-        radial-gradient(600px 300px at 50% -40px, color-mix(in srgb, var(--primary) 20%, transparent), transparent 70%),
-        radial-gradient(400px 220px at 85% 10%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%);
+        radial-gradient(600px 300px at 50% -40px, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%),
+        radial-gradient(400px 220px at 85% 10%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 70%);
   }
 
   .hero-inner {
@@ -176,7 +176,7 @@ const openEntry = (item) => {
   }
 
   .hero-title {
-    font-size: 3em;
+    font-size: clamp(2rem, 4vw, 3rem);
     line-height: 1.1;
     letter-spacing: 1px;
     margin: 0;
@@ -184,7 +184,7 @@ const openEntry = (item) => {
   }
 
   .hero-slogan {
-    font-size: 1.35em;
+    font-size: 1.1em;
     font-weight: 600;
     margin: 16px 0 10px;
     background: linear-gradient(90deg, var(--primary), var(--primary-hover));
@@ -218,13 +218,49 @@ const openEntry = (item) => {
   padding: 28px 20px;
   animation: rise .5s ease both;
 
+  &:nth-of-type(2) {
+    animation-delay: .06s;
+  }
+
+  &:nth-of-type(3) {
+    animation-delay: .12s;
+  }
+
+  &:nth-of-type(4) {
+    animation-delay: .18s;
+  }
+
+  :deep(.n-gi) {
+    animation: rise .5s ease both;
+  }
+
+  :deep(.n-gi:nth-child(2)) {
+    animation-delay: .05s;
+  }
+
+  :deep(.n-gi:nth-child(3)) {
+    animation-delay: .1s;
+  }
+
+  :deep(.n-gi:nth-child(4)) {
+    animation-delay: .15s;
+  }
+
+  :deep(.n-gi:nth-child(5)) {
+    animation-delay: .2s;
+  }
+
+  :deep(.n-gi:nth-child(6)) {
+    animation-delay: .25s;
+  }
+
   .block-head {
     text-align: center;
     margin-bottom: 24px;
   }
 
   .block-title {
-    font-size: 1.5em;
+    font-size: 1.4em;
     margin: 0;
     color: var(--text-1);
     position: relative;
@@ -267,7 +303,7 @@ const openEntry = (item) => {
   &:hover {
     transform: translateY(-3px);
     border-color: color-mix(in srgb, var(--primary) 55%, transparent);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 18%, transparent);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 12%, transparent);
 
     .entry-arrow {
       transform: translateX(3px);
@@ -279,7 +315,7 @@ const openEntry = (item) => {
     flex: none;
     width: 42px;
     height: 42px;
-    border-radius: 10px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -320,13 +356,13 @@ const openEntry = (item) => {
   &:hover {
     transform: translateY(-3px);
     border-color: color-mix(in srgb, var(--primary) 55%, transparent);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 16%, transparent);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 12%, transparent);
   }
 
   .feature-icon {
     width: 42px;
     height: 42px;
-    border-radius: 10px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -351,15 +387,15 @@ const openEntry = (item) => {
 /* ---------- 三步 ---------- */
 .steps {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   position: relative;
 
   &::before {
     content: '';
     position: absolute;
     top: 20px;
-    left: 16%;
-    right: 16%;
+    left: 16.66%;
+    right: 16.66%;
     height: 2px;
     background: color-mix(in srgb, var(--primary) 22%, transparent);
   }
@@ -432,7 +468,8 @@ const openEntry = (item) => {
 
 @media (prefers-reduced-motion: reduce) {
   .hero .hero-inner,
-  .block {
+  .block,
+  .block :deep(.n-gi) {
     animation: none;
   }
   .entry-card,

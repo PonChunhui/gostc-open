@@ -238,12 +238,38 @@ rm -rf /usr/local/gostc-admin/server
 - `-addr`：服务端访问地址
 - `-key`：客户端或节点的连接密钥
 - `-s`：以节点模式运行
+- `-stun-listen`：节点模式可选，内置 STUN 应答器监听地址（UDP，如 `:3478`），用于 P2P 打洞，见下文「节点 STUN 配置」
+- `-stun-peer`：节点模式可选，对端 STUN 的公网地址（如 `203.0.113.2:3478`），与 `-stun-listen` 配合使用
+
+### 节点 STUN 配置（P2P 打洞）
+
+P2P 隧道依赖 STUN 探测公网映射与 NAT 类型。frp 默认的公共 STUN 在国内网络常常不可达，建议在**两台公网 IP 不同**的节点上启用内置 STUN 应答器并互相指向：
+
+```shell
+# 节点 A（公网 IP 203.0.113.1）
+gostc -addr gostc.shop -s -key 节点密钥A -stun-listen :3478 -stun-peer 203.0.113.2:3478
+
+# 节点 B（公网 IP 203.0.113.2）
+gostc -addr gostc.shop -s -key 节点密钥B -stun-listen :3478 -stun-peer 203.0.113.1:3478
+```
+
+然后在管理端 `data/config.yaml` 中配置下发地址，重启管理端生效：
+
+```yaml
+p2p-stun-server: "203.0.113.1:3478"
+```
+
+- `-stun-listen` 为空时不启用应答器；两个参数仅节点模式（`-s`）生效
+- `-stun-peer` 会作为 OTHER-ADDRESS 返回给探测方，frp 要求向该地址的二次探测也成功，因此两台节点都需对客户端可达，且均需放行 UDP 3478 入站（云安全组 + 主机防火墙）
+- `p2p-stun-server` 为空时沿用 frp 默认 STUN；配置后面板将其下发给 P2P 被控端与访客端（客户端重启或隧道重新保存后生效）
 
 ## 将客户端/节点注册为服务
 
 ```shell
 gostc install --tls=false -addr 127.0.0.1:8080 -key ******     # 客户端
 gostc install --tls=false -addr 127.0.0.1:8080 -s -key ******  # 节点
+# 节点启用内置 STUN（P2P 打洞）时追加 -stun-listen / -stun-peer：
+gostc install --tls=false -addr 127.0.0.1:8080 -s -key ****** -stun-listen :3478 -stun-peer 对端公网IP:3478
 # install 后，需要 systemctl start gostc 启动服务
 ```
 

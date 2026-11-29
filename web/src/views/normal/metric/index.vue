@@ -18,6 +18,16 @@ const kindOptions = computed(() => [
 const metricKeys = ['connections', 'input_rate', 'output_rate', 'tunnel_count', 'client_count']
 const metricOptions = computed(() => metricKeys.map(m => ({key: m, value: t('metric.m_' + m)})))
 const metricText = (m) => t('metric.m_' + m)
+const isRate = (m) => m === 'input_rate' || m === 'output_rate'
+
+// 速率原始单位为 B/s，按 1024 进制自动换算显示
+const fmtRate = (v) => {
+  const n = Number(v) || 0
+  if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB/s'
+  if (n >= 1024) return (n / 1024).toFixed(2) + ' KB/s'
+  return n.toFixed(0) + ' B/s'
+}
+const fmtValue = (m, v) => isRate(m) ? fmtRate(v) : (Number(v) || 0)
 
 const state = ref({
   form: {
@@ -49,13 +59,17 @@ const renderChart = (seriesList) => {
     showSymbol: false,
     smooth: true,
     data: (s.points || []).map(p => [p.ts * 1000, p.value]),
+    // 悬浮提示按指标带单位：速率自动换算 B/s/KB/s/MB/s，其余保持原始数值
+    ...(isRate(s.metric) ? {tooltip: {valueFormatter: fmtRate}} : {}),
   }))
+  // 仅当全部曲线都是速率时才把 Y 轴刻度换算成速率单位，避免与连接数等混排时误标
+  const allRate = seriesList.length > 0 && seriesList.every(s => isRate(s.metric))
   chart.setOption({
     tooltip: {trigger: 'axis'},
     legend: {data: series.map(s => s.name)},
-    grid: {left: 50, right: 20, top: 40, bottom: 40},
+    grid: {left: allRate ? 90 : 50, right: 20, top: 40, bottom: 40},
     xAxis: {type: 'time'},
-    yAxis: {type: 'value'},
+    yAxis: {type: 'value', ...(allRate ? {axisLabel: {formatter: fmtRate}} : {})},
     series,
   }, true)
   chart.resize()
@@ -179,7 +193,7 @@ onBeforeUnmount(() => {
         </n-space>
         <n-space v-if="state.form.mode==='realtime'">
           <n-tag v-for="(v,k) in state.gauge" :key="k" size="small" type="info">
-            {{ metricText(k) }}: {{ v }}
+            {{ metricText(k) }}: {{ fmtValue(k, v) }}
           </n-tag>
         </n-space>
       </n-space>

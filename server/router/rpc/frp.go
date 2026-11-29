@@ -62,6 +62,30 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		}
 		_ = c.Write("success")
 	})
+	// 客户端NAT探测上报：更新该客户端全部P2P隧道的最近NAT类型（预检展示用）。
+	rpcServer.Handler.Handle("rpc/client/nat_report", func(c *arpc.Context) {
+		var req NatReportReq
+		if err := c.Bind(&req); err != nil {
+			_ = c.Write(err.Error())
+			return
+		}
+		code, ok := c.Client.Get("code")
+		if !ok {
+			_ = c.Write("未注册")
+			return
+		}
+		switch req.NatType {
+		case "EasyNAT", "SymmetricNAT", "Unknown":
+		default:
+			_ = c.Write("NAT类型无效")
+			return
+		}
+		db, _, _ := repository.Get("")
+		_, _ = db.GostClientP2P.Where(db.GostClientP2P.ClientCode.Eq(code.(string))).UpdateSimple(
+			db.GostClientP2P.NatType.Value(req.NatType),
+		)
+		_ = c.Write("success")
+	})
 	rpcServer.Handler.Handle("rpc/node/ping", func(c *arpc.Context) {
 		code, ok := c.Client.Get("code")
 		if ok {
@@ -303,4 +327,9 @@ type HostSetDomainCerts struct {
 	Domain string `json:"domain"`
 	Cert   string `json:"cert"`
 	Key    string `json:"key"`
+}
+
+type NatReportReq struct {
+	NatType  string `json:"natType"`
+	Behavior string `json:"behavior"`
 }

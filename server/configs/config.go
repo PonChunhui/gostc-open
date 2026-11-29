@@ -21,4 +21,8 @@ type Config struct {
 	Pay       Pay           `yaml:"pay"`
 	DNS       DNS           `yaml:"dns"`
 	Failover  Failover      `yaml:"failover"`
+	// P2PStunServer 下发给P2P两端frpc的NatHoleSTUNServer地址。
+	// 留空时frp使用内置默认stun.easyvoip.com:3478（国内大多不可达）。
+	// 应指向自建双IP STUN的主应答器，例如 "124.222.160.204:3478"。
+	P2PStunServer string `yaml:"p2p-stun-server"`
 }

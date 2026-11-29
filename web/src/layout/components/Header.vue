@@ -8,11 +8,18 @@ import AppCard from "./AppCard.vue";
 import {localStore} from "../../store/local.js";
 import {getLocale, setLocale} from "../../i18n/index.js";
 import {computed} from "vue";
+import {useThemeVars} from "naive-ui";
 
 const currentLocale = computed(() => getLocale())
 const toggleLocale = () => {
   setLocale(getLocale() === 'zh' ? 'en' : 'zh')
 }
+
+// 顶栏表面：暗色保持品牌炭黑 #303133，亮色走主题卡面，全站（含公共页顶栏）同一配方
+const themeVars = useThemeVars()
+const headerBg = computed(() => localStore().darkTheme ? '#303133' : themeVars.value.cardColor)
+const headerFg = computed(() => localStore().darkTheme ? '#F1F1F1' : themeVars.value.textColor1)
+const headerBorder = computed(() => localStore().darkTheme ? 'none' : `1px solid ${themeVars.value.borderColor}`)
 
 
 const state = ref({
@@ -43,14 +50,14 @@ const logoutFunc = () => {
     </div>
     <div style="flex: 1"></div>
     <!--  语言切换  -->
-    <n-button size="tiny" quaternary style="color:#F1F1F1;margin:5px" :focusable="false"
+    <n-button size="tiny" quaternary :style="{color: headerFg, margin: '5px'}" :focusable="false"
               @click="toggleLocale">
       {{ currentLocale === 'zh' ? 'EN' : '中文' }}
     </n-button>
     <!--  夜间模式  -->
-    <NIcon style="margin: 5px;user-select: none;cursor: pointer" :size="20"
+    <NIcon :style="{margin: '5px', userSelect: 'none', cursor: 'pointer', color: headerFg}" :size="20"
            @click="localStore().darkTheme = !localStore().darkTheme">
-      <svg v-if="localStore().darkTheme" style="color: #F1F1F1" xmlns="http://www.w3.org/2000/svg"
+      <svg v-if="localStore().darkTheme" xmlns="http://www.w3.org/2000/svg"
            xmlns:xlink="http://www.w3.org/1999/xlink"
            viewBox="0 0 24 24">
         <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -58,7 +65,7 @@ const logoutFunc = () => {
           <path d="M3 12h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"></path>
         </g>
       </svg>
-      <svg v-else style="color: #F1F1F1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+      <svg v-else xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
            viewBox="0 0 24 24">
         <path
             d="M9.5 4c4.41 0 8 3.59 8 8s-3.59 8-8 8c-.34 0-.68-.02-1.01-.07c1.91-2.16 3.01-4.98 3.01-7.93s-1.1-5.77-3.01-7.93C8.82 4.02 9.16 4 9.5 4m0-2c-1.82 0-3.53.5-5 1.35c2.99 1.73 5 4.95 5 8.65s-2.01 6.92-5 8.65c1.47.85 3.18 1.35 5 1.35c5.52 0 10-4.48 10-10S15.02 2 9.5 2z"
@@ -140,13 +147,17 @@ const logoutFunc = () => {
 <style lang="scss" scoped>
 .header-container {
   padding: 0 10px;
-  background-color: #303133;
+  background-color: v-bind(headerBg);
+  color: v-bind(headerFg);
+  border-bottom: v-bind(headerBorder);
+  box-sizing: border-box;
   height: 60px;
   display: flex;
   align-items: center;
+  transition: background-color .2s ease, color .2s ease;
 
   .header-title {
-    color: #F1F1F1;
+    color: inherit;
     font-size: 1.8em;
   }
 

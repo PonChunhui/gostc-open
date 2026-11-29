@@ -79,13 +79,16 @@ onUnmounted(() => {
     <n-dialog-provider>
       <DialogApi/>
     </n-dialog-provider>
-    <router-view v-if="Layout" v-slot="{ Component, route: curRoute }">
-      <component :is="Layout">
-        <transition name="fade-slide" mode="out-in" appear>
-          <component :is="Component" :key="curRoute.fullPath"/>
-        </transition>
-      </component>
-    </router-view>
+    <!-- n-el 将主题 common 变量暴露为 CSS 变量（--primary-color/--border-color/--border-radius 等），全站可用 -->
+    <n-el tag="div">
+      <router-view v-if="Layout" v-slot="{ Component, route: curRoute }">
+        <component :is="Layout">
+          <transition name="fade-slide" mode="out-in" appear>
+            <component :is="Component" :key="curRoute.fullPath"/>
+          </transition>
+        </component>
+      </router-view>
+    </n-el>
   </n-config-provider>
 </template>
 
