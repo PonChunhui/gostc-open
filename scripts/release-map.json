@@ -1,0 +1,79 @@
+{
+  "giteeRepo": "adonis-636150/gostc-open",
+  "maxAttachmentBytes": 104857600,
+  "dmgWaitSeconds": 600,
+  "items": [
+    {
+      "asset": "gostc_windows_amd64.zip",
+      "extract": "gostc.exe",
+      "name": "gostc-cli-windows-amd64.exe",
+      "platform": "windows",
+      "arch": "amd64",
+      "cvEnable": true,
+      "desc": "Windows 命令行客户端（amd64）"
+    },
+    {
+      "asset": "gostc_linux_amd64.tar.gz",
+      "extract": "gostc",
+      "name": "gostc-cli-linux-amd64",
+      "platform": "linux",
+      "arch": "amd64",
+      "cvEnable": true,
+      "desc": "Linux 命令行客户端（amd64）"
+    },
+    {
+      "asset": "gostc_linux_arm64.tar.gz",
+      "extract": "gostc",
+      "name": "gostc-cli-linux-arm64",
+      "platform": "linux",
+      "arch": "arm64",
+      "cvEnable": true,
+      "desc": "Linux 命令行客户端（arm64）"
+    },
+    {
+      "asset": "gostc_darwin_amd64.tar.gz",
+      "extract": "gostc",
+      "name": "gostc-cli-darwin-amd64",
+      "platform": "darwin",
+      "arch": "amd64",
+      "cvEnable": true,
+      "desc": "macOS 命令行客户端（Intel）"
+    },
+    {
+      "asset": "gostc_darwin_arm64.tar.gz",
+      "extract": "gostc",
+      "name": "gostc-cli-darwin-arm64",
+      "platform": "darwin",
+      "arch": "arm64",
+      "cvEnable": true,
+      "desc": "macOS 命令行客户端（Apple Silicon）"
+    },
+    {
+      "asset": "server_linux_amd64.tar.gz",
+      "extract": "server",
+      "name": "gostc-admin-linux-amd64",
+      "platform": "linux",
+      "arch": "amd64",
+      "cvEnable": false,
+      "desc": "Linux 服务端 / 管理面板（amd64）"
+    },
+    {
+      "asset": "gostc-gui-windows-amd64.exe",
+      "extract": "",
+      "name": "gostc-gui-windows-amd64.exe",
+      "platform": "windows",
+      "arch": "amd64",
+      "cvEnable": false,
+      "desc": "Windows 图形界面客户端（amd64）"
+    },
+    {
+      "asset": "GOSTC_*_macos_universal.dmg",
+      "extract": "",
+      "name": "gostc-gui-macos-universal.dmg",
+      "platform": "darwin",
+      "arch": "universal",
+      "cvEnable": false,
+      "desc": "macOS 图形界面客户端（通用版：Intel + Apple Silicon）"
+    }
+  ]
+}

@@ -220,3 +220,49 @@ jobs:
           platforms: linux/386,linux/amd64,linux/arm/v7,linux/arm64,linux/s390x
           push: true
           tags: ${{ steps.docker_meta.outputs.tags }}
+
+  gui-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: client/go.mod
+          cache-dependency-path: client/go.sum
+
+      # Windows GUI 为纯 Go（systray + go-webview2），可 CGO_ENABLED=0 交叉编译；
+      # 前端已内嵌 client/webui/backend/web/dist.zip，无需 Node。
+      - name: Cross-compile Windows GUI
+        working-directory: ./client
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags "-H windowsgui -s -w" -o gostc-gui-windows-amd64.exe ./gui/
+
+      - name: Upload Windows GUI release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: ${{ github.event.inputs.tag || github.ref_name }}
+          files: ./client/gostc-gui-windows-amd64.exe
+
+  publish:
+    # 等核心安装包上传完毕后，同步到 Gitee 发行版并上报管理端发布接口。
+    # macOS dmg 由独立 gui-macos workflow 产出，脚本内轮询等待（超时跳过、可重跑补齐）。
+    needs: [admin, gostc, proxy, gui-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Publish to Gitee and panel
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GOSTC_API_KEY: ${{ secrets.GOSTC_API_KEY }}
+          GOSTC_API_URL: ${{ secrets.GOSTC_API_URL }}
+        run: bash scripts/publish-release.sh

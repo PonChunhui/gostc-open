@@ -104,6 +104,7 @@ func init() {
 
 		openGroup := engine.Group("api/v1/open")
 		open.InitAuth(openGroup.Group("auth"))
+		open.InitRelease(openGroup.Group("release"))
 
 		// RPC Server
 		ln, err := websocket.Listen(global.Config.Address, nil)
