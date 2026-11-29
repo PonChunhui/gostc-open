@@ -259,9 +259,10 @@ jobs:
       - name: Checkout code (经镜像匿名拉取)
         run: |
           git init .
+          git remote remove origin >/dev/null 2>&1 || true
           git remote add origin "https://gh-proxy.com/https://github.com/${{ github.repository }}.git"
           git fetch --depth 1 origin "${{ github.sha }}"
-          git checkout FETCH_HEAD
+          git checkout -f FETCH_HEAD
 
       - name: Publish to Gitee and panel
         env:
