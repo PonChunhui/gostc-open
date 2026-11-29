@@ -256,10 +256,12 @@ jobs:
     # 国内 self-hosted runner（114.66.40.58，Ubuntu 24.04）：GitHub 托管 runner 在美国，上传 Gitee（国内）会停滞。
     runs-on: [self-hosted, linux, x64, gostc-publish]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          token: ''   # 公共仓库匿名拉取，经 runner git insteadOf 镜像，避免把令牌发给公共镜像
+      - name: Checkout code (经镜像匿名拉取)
+        run: |
+          git init .
+          git remote add origin "https://gh-proxy.com/https://github.com/${{ github.repository }}.git"
+          git fetch --depth 1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
 
       - name: Publish to Gitee and panel
         env:
