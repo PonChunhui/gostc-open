@@ -1,0 +1,31 @@
+name: Publish
+
+# 手动（重）发布：对已存在的 GitHub Release tag，仅执行同步发布（不重新编译）。
+# 下载该 tag 的 Release 资产 → 按 scripts/release-map.json 解包重命名 → 上传 Gitee 发行版附件
+# → 上报管理端开放发布接口（upsert 下载配置与客户端版本）。幂等，可重复运行。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to (re)publish (e.g. v2.0.13)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Publish to Gitee and panel
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GOSTC_API_KEY: ${{ secrets.GOSTC_API_KEY }}
+          GOSTC_API_URL: ${{ secrets.GOSTC_API_URL }}
+        run: bash scripts/publish-release.sh
