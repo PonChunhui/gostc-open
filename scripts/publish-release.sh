@@ -63,28 +63,35 @@ gitee_release_id() {
     | jq -r '.id'
 }
 
-# ---- Gitee：删同名附件后上传（3 次重试）----
+# ---- Gitee：先上传新附件成功后再删同名旧附件（上传失败不删旧，避免下载链接中断；3 次重试）----
 gitee_upload() {
-  local release_id="$1" file="$2" name="$3" asset_id attempt
-  asset_id="$(curl -fsS --connect-timeout 20 --max-time 60 "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files?access_token=$GITEE_TOKEN" \
-    | jq -r --arg n "$name" '.[]? | select(.name==$n) | .id' | head -1)"
-  if [ -n "$asset_id" ]; then
-    log "删除同名旧附件 $name (id=$asset_id)"
-    curl -fsS --connect-timeout 20 --max-time 60 -X DELETE "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files/$asset_id?access_token=$GITEE_TOKEN" >/dev/null || true
-  fi
+  local release_id="$1" file="$2" name="$3" attempt resp new_id oid
   # Windows(Git Bash) 下原生 curl 不识别 MSYS /tmp 路径，转成 Windows 路径；Linux CI 无 cygpath 保持原样。
   local file_arg="$file"
   if command -v cygpath >/dev/null 2>&1; then file_arg="$(cygpath -w "$file")"; fi
   log "上传 $name 到 Gitee…"
+  resp=""
   for attempt in 1 2 3; do
-    if curl -fsS --connect-timeout 30 --max-time 300 -X POST "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files" \
-        -F "access_token=$GITEE_TOKEN" -F "file=@$file_arg;filename=$name" >/dev/null; then
-      return 0
+    if resp="$(curl -fsS --connect-timeout 30 --max-time 300 -X POST "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files" \
+        -F "access_token=$GITEE_TOKEN" -F "file=@$file_arg;filename=$name")"; then
+      break
     fi
+    resp=""
     log "上传 $name 第 $attempt 次失败，5s 后重试…"
     sleep 5
   done
-  return 1
+  [ -n "$resp" ] || return 1
+  new_id="$(printf '%s' "$resp" | jq -r '.id // empty' | tr -d '\r')"
+  # 上传成功后清理同名旧附件（保留刚上传的 new_id），Gitee 允许同名附件故可安全先传后删。
+  if [ -n "$new_id" ]; then
+    while IFS= read -r oid; do
+      [ -n "$oid" ] || continue
+      log "删除同名旧附件 $name (id=$oid)"
+      curl -fsS --connect-timeout 20 --max-time 60 -X DELETE "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files/$oid?access_token=$GITEE_TOKEN" >/dev/null || true
+    done < <(curl -fsS --connect-timeout 20 --max-time 60 "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files?access_token=$GITEE_TOKEN" \
+      | jq -r --arg n "$name" --argjson nid "$new_id" '.[]? | select(.name==$n and .id!=$nid) | .id' | tr -d '\r')
+  fi
+  return 0
 }
 
 # ---- 从归档解出指定二进制；裸文件直接复制 ----
