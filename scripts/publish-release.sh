@@ -51,12 +51,12 @@ channel_of() {
 # ---- Gitee：查/建发行版，返回 release id ----
 gitee_release_id() {
   local tag="$1" resp id
-  if resp="$(curl -fsS "$GITEE_API/repos/$GITEE_REPO/releases/tags/$tag?access_token=$GITEE_TOKEN" 2>/dev/null)"; then
+  if resp="$(curl -fsS --connect-timeout 20 --max-time 60 "$GITEE_API/repos/$GITEE_REPO/releases/tags/$tag?access_token=$GITEE_TOKEN" 2>/dev/null)"; then
     id="$(printf '%s' "$resp" | jq -r '.id // empty')"
     if [ -n "$id" ]; then printf '%s' "$id"; return 0; fi
   fi
   log "Gitee 无 $tag 发行版，创建…"
-  curl -fsS -X POST "$GITEE_API/repos/$GITEE_REPO/releases" \
+  curl -fsS --connect-timeout 20 --max-time 90 -X POST "$GITEE_API/repos/$GITEE_REPO/releases" \
     -H 'Content-Type: application/json' \
     -d "$(jq -n --arg t "$tag" --arg b "$RELEASE_NOTE" --arg k "$GITEE_TOKEN" \
           '{access_token:$k, tag_name:$t, name:$t, body:$b, target_commitish:"main"}')" \
@@ -66,14 +66,15 @@ gitee_release_id() {
 # ---- Gitee：删同名附件后上传（3 次重试）----
 gitee_upload() {
   local release_id="$1" file="$2" name="$3" asset_id attempt
-  asset_id="$(curl -fsS "$GITEE_API/repos/$GITEE_REPO/releases/$release_id?access_token=$GITEE_TOKEN" \
+  asset_id="$(curl -fsS --connect-timeout 20 --max-time 60 "$GITEE_API/repos/$GITEE_REPO/releases/$release_id?access_token=$GITEE_TOKEN" \
     | jq -r --arg n "$name" '.assets[]? | select(.name==$n) | .id' | head -1)"
   if [ -n "$asset_id" ]; then
     log "删除同名旧附件 $name (id=$asset_id)"
-    curl -fsS -X DELETE "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files/$asset_id?access_token=$GITEE_TOKEN" >/dev/null || true
+    curl -fsS --connect-timeout 20 --max-time 60 -X DELETE "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files/$asset_id?access_token=$GITEE_TOKEN" >/dev/null || true
   fi
+  log "上传 $name 到 Gitee…"
   for attempt in 1 2 3; do
-    if curl -fsS -X POST "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files" \
+    if curl -fsS --connect-timeout 30 --max-time 300 -X POST "$GITEE_API/repos/$GITEE_REPO/releases/$release_id/attach_files" \
         -F "access_token=$GITEE_TOKEN" -F "file=@$file;filename=$name" >/dev/null; then
       return 0
     fi
@@ -123,7 +124,7 @@ if [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
   while IFS= read -r p; do pat_args+=(--pattern "$p"); done < <(jq -r '.items[].asset' "$MAP_FILE")
   log "下载 $GITHUB_REPOSITORY@$TAG 的映射资产…"
   for attempt in 1 2 3; do
-    if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --clobber "${pat_args[@]}"; then
+    if timeout 240 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --clobber "${pat_args[@]}"; then
       break
     fi
     [ "$attempt" = 3 ] && die "下载 GitHub 发布资产失败"
@@ -144,7 +145,7 @@ if [ -n "$dmg_pat" ]; then
     waited=0
     while [ "$waited" -lt "$DMG_WAIT" ]; do
       sleep 30; waited=$((waited + 30))
-      if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --pattern "$dmg_pat" --clobber 2>/dev/null; then
+      if timeout 60 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --pattern "$dmg_pat" --clobber 2>/dev/null; then
         dmg_matches=( "$ASSET_DIR"/$dmg_pat )
         [ ${#dmg_matches[@]} -gt 0 ] && break
       fi
@@ -229,7 +230,7 @@ fi
 : "${GOSTC_API_KEY:?缺少 GOSTC_API_KEY}"
 : "${GOSTC_API_URL:?缺少 GOSTC_API_URL}"
 api_post() {
-  curl -fsS -X POST "$GOSTC_API_URL$1" -H "key: $GOSTC_API_KEY" -H 'Content-Type: application/json' -d "$2"
+  curl -fsS --connect-timeout 20 --max-time 120 -X POST "$GOSTC_API_URL$1" -H "key: $GOSTC_API_KEY" -H 'Content-Type: application/json' -d "$2"
 }
 log "预演发布…"
 preview_resp="$(api_post /api/v1/open/release/preview "$manifest")" || die "preview 请求失败"
