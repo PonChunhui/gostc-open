@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    # 国内 self-hosted runner（114.66.40.58，Ubuntu 24.04），避免美国 runner 上传 Gitee 停滞。
+    runs-on: [self-hosted, linux, x64, gostc-publish]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

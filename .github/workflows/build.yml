@@ -253,7 +253,8 @@ jobs:
     # 等核心安装包上传完毕后，同步到 Gitee 发行版并上报管理端发布接口。
     # macOS dmg 由独立 gui-macos workflow 产出，脚本内轮询等待（超时跳过、可重跑补齐）。
     needs: [admin, gostc, proxy, gui-windows]
-    runs-on: ubuntu-latest
+    # 国内 self-hosted runner（114.66.40.58，Ubuntu 24.04）：GitHub 托管 runner 在美国，上传 Gitee（国内）会停滞。
+    runs-on: [self-hosted, linux, x64, gostc-publish]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
