@@ -139,10 +139,16 @@ fetch_meta() {
 }
 # 按资产名下载（browser_download_url 前拼镜像）；公共仓库资产无需鉴权，令牌只发给 api.github.com。
 download_asset() {
-  local aname="$1" url
+  local aname="$1" url esize
   url="$(printf '%s' "$release_meta" | jq -r --arg n "$aname" '.assets[]? | select(.name==$n) | .browser_download_url' | head -1 | tr -d '\r')"
   [ -n "$url" ] || return 1
-  curl -fsSL --connect-timeout 20 --max-time 300 -o "$ASSET_DIR/$aname" "${GH_PROXY}${url}"
+  esize="$(printf '%s' "$release_meta" | jq -r --arg n "$aname" '.assets[]? | select(.name==$n) | .size' | head -1 | tr -d '\r')"
+  # 已完整下载则跳过（重跑/断点续传友好，避免对完整文件续传触发 416）
+  if [ -n "$esize" ] && [ -f "$ASSET_DIR/$aname" ] && [ "$(stat -c %s "$ASSET_DIR/$aname" 2>/dev/null)" = "$esize" ]; then
+    return 0
+  fi
+  # -C - 断点续传：慢镜像超时后重试可接着下；--max-time 600 容纳大资产（GUI 约 38MB）
+  curl -fsSL -C - --connect-timeout 20 --max-time 600 -o "$ASSET_DIR/$aname" "${GH_PROXY}${url}"
 }
 if [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
   : "${GITHUB_REPOSITORY:?缺少 GITHUB_REPOSITORY}"
