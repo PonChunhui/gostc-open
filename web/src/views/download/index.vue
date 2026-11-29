@@ -53,8 +53,11 @@ const fileDesc = (name) => {
   return '客户端安装包'
 }
 
-const fileUrl = (name) => {
-  return '/api/v1/public/download/file?name=' + encodeURIComponent(name)
+const fileUrl = (item) => {
+  if (item.url) {
+    return item.url
+  }
+  return '/api/v1/public/download/file?name=' + encodeURIComponent(item.name)
 }
 
 onBeforeMount(() => {
@@ -70,14 +73,18 @@ onBeforeMount(() => {
       <p class="page-desc">在内网机器上运行客户端，填入服务端地址与连接密钥即可开始穿透。连接密钥在控制台「客户端」页面获取。</p>
 
       <n-spin :show="state.loading">
-        <n-empty v-if="!state.loading && state.list.length === 0" description="管理员尚未上传客户端安装包" style="margin: 60px 0"/>
+        <n-empty v-if="!state.loading && state.list.length === 0" description="管理员尚未配置客户端下载" style="margin: 60px 0"/>
         <n-grid v-else cols="1 s:2 m:3" responsive="screen" :x-gap="12" :y-gap="12">
           <n-gi v-for="item in state.list" :key="item.name">
             <n-card class="file-card" size="small">
               <div class="file-name">{{ item.name }}</div>
-              <div class="file-desc">{{ fileDesc(item.name) }}</div>
-              <div class="file-meta">{{ sizeText(item.size) }} · 更新于 {{ item.updatedAt }}</div>
-              <n-button tag="a" :href="fileUrl(item.name)" :download="item.name" type="primary" size="small" style="margin-top: 12px">下载</n-button>
+              <div class="file-desc">{{ item.desc || fileDesc(item.name) }}</div>
+              <div class="file-meta" v-if="item.size > 0 || item.updatedAt">
+                <span v-if="item.size > 0">{{ sizeText(item.size) }}</span>
+                <span v-if="item.size > 0 && item.updatedAt"> · </span>
+                <span v-if="item.updatedAt">更新于 {{ item.updatedAt }}</span>
+              </div>
+              <n-button tag="a" :href="fileUrl(item)" :download="item.name" :target="item.url ? '_blank' : undefined" rel="noopener" type="primary" size="small" style="margin-top: 12px">下载</n-button>
             </n-card>
           </n-gi>
         </n-grid>

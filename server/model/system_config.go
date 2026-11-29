@@ -1,15 +1,17 @@
 package model
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const (
-	SYSTEM_CONFIG_KIND_BASE  = "SystemConfigBase"  // 基础配置
-	SYSTEM_CONFIG_KIND_GOST  = "SystemConfigGost"  // Gost配置
-	SYSTEM_CONFIG_KIND_EMAIL = "SystemConfigEmail" // 邮件配置
+	SYSTEM_CONFIG_KIND_BASE     = "SystemConfigBase"     // 基础配置
+	SYSTEM_CONFIG_KIND_GOST     = "SystemConfigGost"     // Gost配置
+	SYSTEM_CONFIG_KIND_EMAIL    = "SystemConfigEmail"    // 邮件配置
+	SYSTEM_CONFIG_KIND_DOWNLOAD = "SystemConfigDownload" // 客户端下载配置
 )
 
 type SystemConfig struct {
@@ -197,4 +199,36 @@ func GetSystemConfigEmail(list []*SystemConfig) (result SystemConfigEmail) {
 		}
 	}
 	return result
+}
+
+// DownloadItem 客户端下载条目：配置外链后下载页直跳外部存储（如OSS），未配外链则走服务器本地下载兜底
+type DownloadItem struct {
+	Name string `json:"name"` // 文件名（建议与安装包一致，用于自动识别平台/类型描述）
+	Url  string `json:"url"`  // 完整外链URL（可空，空则走本地兜底）
+	Size int64  `json:"size"` // 字节大小（可选，0=未知；管理端以MB填写，前端换算）
+	Desc string `json:"desc"` // 安装包说明（可选，空则下载页按文件名自动生成描述）
+}
+
+type SystemConfigDownload struct {
+	List []DownloadItem `json:"list"`
+}
+
+func GetSystemConfigDownload(list []*SystemConfig) (result SystemConfigDownload) {
+	for _, item := range list {
+		if item.Kind != SYSTEM_CONFIG_KIND_DOWNLOAD || item.Key != "list" {
+			continue
+		}
+		var items []DownloadItem
+		if err := json.Unmarshal([]byte(item.Value), &items); err == nil {
+			result.List = items
+		}
+	}
+	return result
+}
+
+func GenerateSystemConfigDownload(items []DownloadItem) []*SystemConfig {
+	value, _ := json.Marshal(items)
+	return []*SystemConfig{
+		{Kind: SYSTEM_CONFIG_KIND_DOWNLOAD, Key: "list", Value: string(value)},
+	}
 }
