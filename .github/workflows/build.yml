@@ -258,6 +258,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          token: ''   # 公共仓库匿名拉取，经 runner git insteadOf 镜像，避免把令牌发给公共镜像
 
       - name: Publish to Gitee and panel
         env:
@@ -266,4 +268,5 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GOSTC_API_KEY: ${{ secrets.GOSTC_API_KEY }}
           GOSTC_API_URL: ${{ secrets.GOSTC_API_URL }}
+          GH_PROXY: 'https://gh-proxy.com'   # 国内 runner 经镜像下载 GitHub 资产
         run: bash scripts/publish-release.sh

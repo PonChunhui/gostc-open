@@ -18,8 +18,9 @@
 #   SKIP_DOWNLOAD=1  跳过 gh 下载，直接用 ASSET_DIR 中已有文件
 #   DRY_RUN=1        只组装并打印 manifest，不上传 Gitee、不上报管理端
 #   DMG_WAIT_SECONDS 覆盖 macOS dmg 轮询等待秒数
+#   GH_PROXY         GitHub 下载镜像前缀（如 https://gh-proxy.com），国内 runner 用；留空直连
 #
-# 依赖：bash、jq、curl、gh、tar、unzip、sha256sum（ubuntu-latest 均预装）。
+# 依赖：bash、jq、curl、tar、unzip、sha256sum（ubuntu-latest 均预装；国内 self-hosted runner 需装 jq/unzip）。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -127,27 +128,57 @@ mkdir -p "$ASSET_DIR"
 shopt -s nullglob
 
 # ---- 下载 GitHub Release 资产（仅映射所需，避免拉取全部 24 目标归档）----
+# 清单经 api.github.com 获取（国内可达）；二进制经 GH_PROXY 镜像下载（github.com 直连在国内不可达）。
+# GH_PROXY 形如 https://gh-proxy.com（前缀拼完整 github.com URL）；留空则直连（GitHub 托管 runner 用）。
+GH_PROXY="${GH_PROXY:-}"; if [ -n "$GH_PROXY" ]; then GH_PROXY="${GH_PROXY%/}/"; fi
+release_meta=""
+fetch_meta() {
+  curl -fsS --connect-timeout 20 --max-time 60 \
+    -H "Authorization: Bearer ${GH_TOKEN:-}" -H 'Accept: application/vnd.github+json' \
+    "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
+}
+# 按资产名下载（browser_download_url 前拼镜像）；公共仓库资产无需鉴权，令牌只发给 api.github.com。
+download_asset() {
+  local aname="$1" url
+  url="$(printf '%s' "$release_meta" | jq -r --arg n "$aname" '.assets[]? | select(.name==$n) | .browser_download_url' | head -1 | tr -d '\r')"
+  [ -n "$url" ] || return 1
+  curl -fsSL --connect-timeout 20 --max-time 300 -o "$ASSET_DIR/$aname" "${GH_PROXY}${url}"
+}
 if [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
-  command -v gh >/dev/null || die "缺少 gh（或设 SKIP_DOWNLOAD=1 用本地资产）"
   : "${GITHUB_REPOSITORY:?缺少 GITHUB_REPOSITORY}"
-  pat_args=()
-  while IFS= read -r p; do pat_args+=(--pattern "$p"); done < <(jq -r '.items[].asset' "$MAP_FILE")
-  log "下载 $GITHUB_REPOSITORY@$TAG 的映射资产…"
+  log "获取 $GITHUB_REPOSITORY@$TAG 资产清单…"
   for attempt in 1 2 3; do
-    if timeout 240 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --clobber "${pat_args[@]}"; then
-      break
-    fi
-    [ "$attempt" = 3 ] && die "下载 GitHub 发布资产失败"
-    log "下载失败，10s 后重试…"; sleep 10
+    if release_meta="$(fetch_meta)"; then break; fi
+    [ "$attempt" = 3 ] && die "获取 GitHub 发布清单失败"
+    log "获取清单失败，10s 后重试…"; sleep 10
   done
-  RELEASE_NOTE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' 2>/dev/null || printf '')"
+  RELEASE_NOTE="$(printf '%s' "$release_meta" | jq -r '.body // ""')"
+  log "下载映射资产（镜像: ${GH_PROXY:-直连}）…"
+  while IFS= read -r pat; do
+    [ -n "$pat" ] || continue
+    matched=0
+    while IFS= read -r aname; do
+      [ -n "$aname" ] || continue
+      case "$aname" in
+        $pat)
+          for attempt in 1 2 3; do
+            if download_asset "$aname"; then matched=1; log "已下载 $aname"; break; fi
+            log "下载 $aname 第 $attempt 次失败，5s 后重试…"; sleep 5
+          done
+          ;;
+      esac
+    done < <(printf '%s' "$release_meta" | jq -r '.assets[].name' | tr -d '\r')
+    if [ "$matched" = 0 ] && [[ "$pat" != *'*'* ]]; then
+      die "Release 中缺少必需资产: $pat"
+    fi
+  done < <(jq -r '.items[].asset' "$MAP_FILE" | tr -d '\r')
 else
   RELEASE_NOTE="${RELEASE_NOTE:-}"
   log "SKIP_DOWNLOAD=1，使用本地资产目录 $ASSET_DIR"
 fi
 
 # ---- macOS dmg 由独立 workflow 产出，轮询等待（超时则跳过并告警）----
-dmg_pat="$(jq -r '.items[] | select(.asset | test("\\*")) | .asset' "$MAP_FILE" | head -1)"
+dmg_pat="$(jq -r '.items[] | select(.asset | test("\\*")) | .asset' "$MAP_FILE" | head -1 | tr -d '\r')"
 if [ -n "$dmg_pat" ]; then
   dmg_matches=( "$ASSET_DIR"/$dmg_pat )
   if [ ${#dmg_matches[@]} -eq 0 ] && [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
@@ -155,10 +186,13 @@ if [ -n "$dmg_pat" ]; then
     waited=0
     while [ "$waited" -lt "$DMG_WAIT" ]; do
       sleep 30; waited=$((waited + 30))
-      if timeout 60 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$ASSET_DIR" --pattern "$dmg_pat" --clobber 2>/dev/null; then
-        dmg_matches=( "$ASSET_DIR"/$dmg_pat )
-        [ ${#dmg_matches[@]} -gt 0 ] && break
-      fi
+      release_meta="$(fetch_meta || printf '%s' "$release_meta")"
+      while IFS= read -r aname; do
+        [ -n "$aname" ] || continue
+        case "$aname" in $dmg_pat) download_asset "$aname" && break ;; esac
+      done < <(printf '%s' "$release_meta" | jq -r '.assets[].name' | tr -d '\r')
+      dmg_matches=( "$ASSET_DIR"/$dmg_pat )
+      [ ${#dmg_matches[@]} -gt 0 ] && break
     done
     dmg_matches=( "$ASSET_DIR"/$dmg_pat )
     if [ ${#dmg_matches[@]} -eq 0 ]; then
