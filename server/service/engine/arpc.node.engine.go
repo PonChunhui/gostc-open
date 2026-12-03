@@ -3,7 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/lesismal/arpc"
 	"go.uber.org/zap"
 	"server/global"

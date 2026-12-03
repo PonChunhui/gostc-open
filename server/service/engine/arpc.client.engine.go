@@ -11,7 +11,7 @@ import (
 	"server/service/common/warn_msg"
 	"time"
 
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/lesismal/arpc"
 	"go.uber.org/zap"
 )

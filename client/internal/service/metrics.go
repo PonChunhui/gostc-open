@@ -2,7 +2,7 @@ package service
 
 import (
 	"errors"
-	"github.com/SianHH/frp-package/server/metrics"
+	"github.com/fatedier/frp/server/metrics"
 	"github.com/lesismal/arpc"
 	"sync/atomic"
 	"time"
@@ -32,7 +32,8 @@ func (m *Metrics) CloseClient() {
 	m.clientCount.Add(-1)
 }
 
-func (m *Metrics) NewProxy(name string, proxyType string) {
+// NewProxy frp >= 0.67 接口新增 user/clientID 参数（节点负载统计无需使用）。
+func (m *Metrics) NewProxy(name string, proxyType string, user string, clientID string) {
 	m.tunnelCount.Add(1)
 }
 

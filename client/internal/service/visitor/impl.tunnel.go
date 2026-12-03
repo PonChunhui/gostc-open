@@ -2,9 +2,9 @@ package service
 
 import (
 	"errors"
-	"github.com/SianHH/frp-package/package"
-	"github.com/SianHH/frp-package/package/frpc"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	"github.com/fatedier/frp/package"
+	"github.com/fatedier/frp/package/frpc"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"gopkg.in/yaml.v3"
 	"gostc-sub/internal/common"
 	service2 "gostc-sub/internal/service"

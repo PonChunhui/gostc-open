@@ -1,10 +1,10 @@
 package event
 
 import (
-	service "github.com/SianHH/frp-package/package"
-	"github.com/SianHH/frp-package/package/frpc"
-	"github.com/SianHH/frp-package/package/frps"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	service "github.com/fatedier/frp/package"
+	"github.com/fatedier/frp/package/frpc"
+	"github.com/fatedier/frp/package/frps"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/lesismal/arpc"
 	"gostc-sub/pkg/keylock"
 	"time"

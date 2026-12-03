@@ -8,7 +8,7 @@ import (
 	"io"
 	"log"
 
-	frpLog "github.com/SianHH/frp-package/pkg/util/log"
+	frpLog "github.com/fatedier/frp/pkg/util/log"
 	log2 "github.com/fatedier/golib/log"
 	"github.com/lesismal/arpc/codec"
 	arpcLog "github.com/lesismal/arpc/log"

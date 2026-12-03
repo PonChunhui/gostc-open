@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"gopkg.in/yaml.v3"
 )
 

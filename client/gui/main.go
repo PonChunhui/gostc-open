@@ -5,7 +5,7 @@ import (
 	"log"
 	"os"
 
-	service2 "github.com/SianHH/frp-package/package"
+	service2 "github.com/fatedier/frp/package"
 	"github.com/energye/systray"
 	"gostc-sub/gui/global"
 	"gostc-sub/gui/registry"

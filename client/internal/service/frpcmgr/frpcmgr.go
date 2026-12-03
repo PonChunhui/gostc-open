@@ -17,8 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SianHH/frp-package/client"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	"github.com/fatedier/frp/client"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
+	"github.com/fatedier/frp/pkg/config/source"
 	"gostc-sub/internal/common"
 )
 
@@ -65,21 +66,18 @@ func getInst(key string) *instance {
 }
 
 // buildService 完成配置补全并构建 frpc 实例（含 auth/webserver/vnet 校验）。不做网络连接。
+// frp >= 0.68：ProxyCfgs/VisitorCfgs 经 ConfigSourceAggregator 注入，
+// Filter/Complete 由 client.NewService 内部完成。
 func buildService(cfg Config) (*client.Service, error) {
 	commonCfg := cfg.Common
 	_ = commonCfg.Complete()
-	proxyCfgs := cfg.ProxyCfgs
-	for _, p := range proxyCfgs {
-		p.Complete("")
-	}
-	visitorCfgs := cfg.VisitorCfgs
-	for _, v := range visitorCfgs {
-		v.Complete(&commonCfg)
+	configSource := source.NewConfigSource()
+	if err := configSource.ReplaceAll(cfg.ProxyCfgs, cfg.VisitorCfgs); err != nil {
+		return nil, err
 	}
 	return client.NewService(client.ServiceOptions{
-		Common:      &commonCfg,
-		ProxyCfgs:   proxyCfgs,
-		VisitorCfgs: visitorCfgs,
+		Common:                 &commonCfg,
+		ConfigSourceAggregator: source.NewAggregator(configSource),
 	})
 }
 

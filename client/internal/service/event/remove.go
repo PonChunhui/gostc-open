@@ -1,7 +1,7 @@
 package event
 
 import (
-	service "github.com/SianHH/frp-package/package"
+	service "github.com/fatedier/frp/package"
 	"github.com/lesismal/arpc"
 	"gostc-sub/internal/service/frpcmgr"
 	"gostc-sub/pkg/keylock"

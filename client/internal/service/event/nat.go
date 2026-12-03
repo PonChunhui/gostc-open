@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SianHH/frp-package/pkg/nathole"
+	"github.com/fatedier/frp/pkg/nathole"
 	"github.com/lesismal/arpc"
 	"gostc-sub/internal/common"
 )

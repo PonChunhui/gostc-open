@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"github.com/SianHH/frp-package/pkg/config/types"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	"github.com/fatedier/frp/pkg/config/types"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 )
 
 type ProxyTransport struct {

@@ -18,10 +18,10 @@ import (
 	"path/filepath"
 	"time"
 
-	service2 "github.com/SianHH/frp-package/package"
-	"github.com/SianHH/frp-package/package/frpc"
-	"github.com/SianHH/frp-package/package/frps"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	service2 "github.com/fatedier/frp/package"
+	"github.com/fatedier/frp/package/frpc"
+	"github.com/fatedier/frp/package/frps"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	system_service "github.com/kardianos/service"
 )
 
