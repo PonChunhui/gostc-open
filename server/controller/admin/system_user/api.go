@@ -78,3 +78,44 @@ func Ban(c *gin.Context) {
 	}
 	bean.Response.Ok(c)
 }
+
+func QuotaQuery(c *gin.Context) {
+	var req service.QuotaQueryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	resp, err := svr.QuotaQuery(req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, resp)
+}
+
+func Detail(c *gin.Context) {
+	var req service.DetailReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	resp, err := svr.Detail(req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, resp)
+}
+
+func QuotaSave(c *gin.Context) {
+	var req service.QuotaSaveReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	if err := svr.QuotaSave(req); err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.Ok(c)
+}

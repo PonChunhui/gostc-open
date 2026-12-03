@@ -6,6 +6,7 @@ import (
 	"github.com/SianHH/frp-package/package/frps"
 	v1 "github.com/SianHH/frp-package/pkg/config/v1"
 	"github.com/lesismal/arpc"
+	"gostc-sub/pkg/keylock"
 	"time"
 )
 
@@ -16,6 +17,11 @@ func CustomCfgHandle(client *arpc.Client, callback func(key, updateTag string), 
 			_ = c.Write(err.Error())
 			return
 		}
+
+		// B2：同 key 串行化，避免并发 Del/Set 触发二次 Stop panic
+		mu := keylock.Get(req.Key)
+		mu.Lock()
+		defer mu.Unlock()
 
 		if !checkUpdate(req.Key, req.UpdateTag) {
 			_ = c.Write("success")

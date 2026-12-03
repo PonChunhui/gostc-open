@@ -8,8 +8,6 @@ type GostClientForward struct {
 	Port           string     `gorm:"column:port;comment:访问端口"`
 	ProxyProtocol  int        `gorm:"column:proxy_protocol;size:1;default:0;comment:代理协议"`
 	NodeCode       string     `gorm:"column:node_code;index;comment:节点编号"`
-	BackupNodeCode string     `gorm:"column:backup_node_code;index;comment:备用节点编号"`
-	FailoverEnable int        `gorm:"column:failover_enable;size:1;default:2;comment:故障转移"`
 	Node           GostNode   `gorm:"foreignKey:NodeCode;references:Code"`
 	ClientCode     string     `gorm:"column:client_code;index;comment:客户端编号"`
 	Client         GostClient `gorm:"foreignKey:ClientCode;references:Code"`

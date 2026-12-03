@@ -22,6 +22,7 @@ type Item struct {
 	Online      int    `json:"online"`
 	LastTime    string `json:"lastTime"`
 	Version     string `json:"version"`
+	Os          string `json:"os"`
 	CreatedAt   string `json:"createdAt"`
 	InputBytes  int64  `json:"inputBytes"`
 	OutputBytes int64  `json:"outputBytes"`
@@ -58,6 +59,7 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			Online:      utils.TrinaryOperation(cache2.GetClientOnline(client.Code), 1, 2),
 			LastTime:    cache2.GetClientLastTime(client.Code),
 			Version:     cache2.GetClientVersion(client.Code),
+			Os:          cache2.GetClientOs(client.Code),
 			CreatedAt:   client.CreatedAt.Format(time.DateTime),
 			InputBytes:  obsInfo.InputBytes,
 			OutputBytes: obsInfo.OutputBytes,

@@ -1,0 +1,50 @@
+version: 2
+
+# 固定项目名，保证 dist/ 下构建目录为 gostc-open_<target>，与 Dockerfile 中的 COPY 路径一致
+project_name: gostc-open
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    targets:
+      - darwin_amd64
+      - darwin_arm64
+      - linux_386
+      - linux_amd64
+      - linux_amd64_v3
+      - linux_arm_5
+      - linux_arm_6
+      - linux_arm_7
+      - linux_arm64
+      - linux_mips64
+      - linux_mips64le
+      - linux_s390x
+      - linux_riscv64
+      - freebsd_386
+      - freebsd_amd64
+      - windows_386
+      - windows_amd64
+      - windows_amd64_v3
+      - windows_arm64
+      - linux_mips_softfloat
+      - linux_mipsle_softfloat
+      - linux_mips_hardfloat
+      - linux_mipsle_hardfloat
+    ldflags:
+      - -s
+      - -w
+    binary: >-
+      review
+    main: main.go
+archives:
+  - format: tar.gz
+    name_template: "review_{{ .Target }}"
+    format_overrides:
+      - goos: windows
+        format: zip
+    files:
+      - LICENSE

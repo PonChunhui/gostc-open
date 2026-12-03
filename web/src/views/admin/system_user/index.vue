@@ -5,7 +5,9 @@ import {
   apiAdminSystemUserDelete,
   apiAdminSystemUserPage,
   apiAdminSystemUserUpdate,
-  apiAdminSystemUserBan
+  apiAdminSystemUserBan,
+  apiAdminSystemUserQuotaQuery,
+  apiAdminSystemUserQuotaSave
 } from "../../../api/admin/system_user.js";
 import {apiAdminSystemUserGroupList} from "../../../api/admin/system_user_group.js";
 import AppCard from "../../../layout/components/AppCard.vue";
@@ -15,6 +17,7 @@ import {generateTableColumns} from "./tableColumns.js";
 import Modal from "../../../components/Modal.vue";
 import {requiredRule} from "../../../utils/formDataRule.js";
 import moment from "moment";
+import router from "../../../router/index.js";
 
 const state = ref({
   table: {
@@ -28,7 +31,7 @@ const state = ref({
     },
     list: [],
     total: 0,
-    minWidth: 1670,
+    minWidth: 1770,
   },
   create: {
     open: false,
@@ -58,6 +61,7 @@ const state = ref({
       remark: '',
       groupCode: '',
       groupExpAt: null,
+      fallbackGroupCode: '',
     },
     dataRules: {
       account: requiredRule('账号不能为空'),
@@ -70,6 +74,27 @@ const state = ref({
       code: '',
       account: '',
       reason: '',
+    },
+  },
+  quota: {
+    open: false,
+    loading: false,
+    account: '',
+    data: {
+      code: '',
+      tunnelLimit: -1,
+      monthTraffic: -1,
+      nodeCodes: '',
+      configCodes: '',
+      remark: '',
+    },
+    info: {
+      groupName: '',
+      groupTunnelLimit: 0,
+      groupMonthTraffic: 0,
+      effectiveName: '',
+      effectiveTunnelLimit: 0,
+      effectiveMonthTraffic: 0,
     },
   }
 })
@@ -121,6 +146,7 @@ const openUpdate = (row) => {
     remark: row.remark || '',
     groupCode: row.groupCode || '',
     groupExpAt: row.groupExpAt ? moment(row.groupExpAt).unix() * 1000 : null,
+    fallbackGroupCode: row.prevGroupCode || '',
   }
 }
 
@@ -217,7 +243,69 @@ const unbanFunc = (row) => {
   })
 }
 
-const tableColumns = generateTableColumns(openUpdate, deleteFunc, openBan, unbanFunc)
+const limitText = (v) => v > 0 ? v : '不限'
+const trafficText = (v) => v > 0 ? v + ' GB' : '不限'
+
+const openQuota = async (row) => {
+  state.value.quota.account = row.account
+  state.value.quota.data = {
+    code: row.code,
+    tunnelLimit: -1,
+    monthTraffic: -1,
+    nodeCodes: '',
+    configCodes: '',
+    remark: '',
+  }
+  state.value.quota.info = {
+    groupName: '', groupTunnelLimit: 0, groupMonthTraffic: 0,
+    effectiveName: '', effectiveTunnelLimit: 0, effectiveMonthTraffic: 0,
+  }
+  state.value.quota.open = true
+  try {
+    state.value.quota.loading = true
+    const res = await apiAdminSystemUserQuotaQuery({code: row.code})
+    const d = res.data || {}
+    state.value.quota.data = {
+      code: row.code,
+      tunnelLimit: d.tunnelLimit ?? -1,
+      monthTraffic: d.monthTraffic ?? -1,
+      nodeCodes: d.nodeCodes || '',
+      configCodes: d.configCodes || '',
+      remark: d.remark || '',
+    }
+    state.value.quota.info = {
+      groupName: d.groupName || '',
+      groupTunnelLimit: d.groupTunnelLimit || 0,
+      groupMonthTraffic: d.groupMonthTraffic || 0,
+      effectiveName: d.effectiveName || '',
+      effectiveTunnelLimit: d.effectiveTunnelLimit || 0,
+      effectiveMonthTraffic: d.effectiveMonthTraffic || 0,
+    }
+  } finally {
+    state.value.quota.loading = false
+  }
+}
+
+const closeQuota = () => {
+  state.value.quota.open = false
+}
+
+const quotaFunc = async () => {
+  try {
+    state.value.quota.loading = true
+    await apiAdminSystemUserQuotaSave({...state.value.quota.data})
+    searchTable()
+    closeQuota()
+  } finally {
+    state.value.quota.loading = false
+  }
+}
+
+const openDetail = (row) => {
+  router.push({name: 'AdminSystemUserDetail', query: {code: row.code}})
+}
+
+const tableColumns = generateTableColumns(openUpdate, deleteFunc, openBan, unbanFunc, openQuota, openDetail)
 
 const groupOptions = ref([{label: '无组(不限制)', value: ''}])
 const loadGroups = async () => {
@@ -388,7 +476,17 @@ onBeforeMount(() => {
                 placeholder="留空表示永久"
                 style="width: 100%"
             ></n-date-picker>
-            <span style="font-size: 12px; color: #999">到期后自动回落原用户组，留空表示永久</span>
+            <span style="font-size: 12px; color: #999">留空表示永久；设置到期时间后，到期自动回落到下方“到期回落组”</span>
+          </n-space>
+        </n-form-item>
+        <n-form-item v-if="state.update.data.groupExpAt > 0" path="fallbackGroupCode" label="到期回落组">
+          <n-space vertical style="width: 100%">
+            <n-select
+                v-model:value="state.update.data.fallbackGroupCode"
+                :options="groupOptions"
+                placeholder="留空=到期回落平台默认免费组"
+            ></n-select>
+            <span style="font-size: 12px; color: #999">到期后自动切换到该组；留空则回落平台默认免费组（基础配置·注册默认用户组）</span>
           </n-space>
         </n-form-item>
         <n-form-item path="remark" label="备注">
@@ -423,6 +521,58 @@ onBeforeMount(() => {
               v-model:value="state.ban.data.reason"
               type="textarea"
               placeholder="选填，最多500字，将展示给被封禁用户"
+              maxlength="500"
+              :autosize="{minRows: 2, maxRows: 4}"
+          ></n-input>
+        </n-form-item>
+      </n-form>
+    </Modal>
+
+    <Modal
+        :show="state.quota.open"
+        :title="`配额覆盖 - ${state.quota.account}`"
+        width="460px"
+        confirm-text="保存"
+        cancel-text="取消"
+        :confirm-loading="state.quota.loading"
+        @on-confirm="quotaFunc"
+        @on-cancel="closeQuota"
+        mask-close
+    >
+      <n-form :model="state.quota.data">
+        <n-form-item label="组基线">
+          <span style="font-size: 12px; color: #999">
+            {{ state.quota.info.groupName || '无组' }}：隧道 {{ limitText(state.quota.info.groupTunnelLimit) }}，月流量 {{ trafficText(state.quota.info.groupMonthTraffic) }}
+          </span>
+        </n-form-item>
+        <n-form-item label="当前生效">
+          <span style="font-size: 12px; color: #999">
+            {{ state.quota.info.effectiveName || '无限制' }}：隧道 {{ limitText(state.quota.info.effectiveTunnelLimit) }}，月流量 {{ trafficText(state.quota.info.effectiveMonthTraffic) }}
+          </span>
+        </n-form-item>
+        <n-form-item label="隧道数量上限">
+          <n-space vertical style="width: 100%">
+            <n-input-number v-model:value="state.quota.data.tunnelLimit" :min="-1" :precision="0" style="width: 100%"></n-input-number>
+            <span style="font-size: 12px; color: #999">-1=继承用户组，0=不限制，&gt;0=显式上限</span>
+          </n-space>
+        </n-form-item>
+        <n-form-item label="每月流量上限(GB)">
+          <n-space vertical style="width: 100%">
+            <n-input-number v-model:value="state.quota.data.monthTraffic" :min="-1" :precision="0" style="width: 100%"></n-input-number>
+            <span style="font-size: 12px; color: #999">-1=继承用户组，0=不限制，&gt;0=显式上限</span>
+          </n-space>
+        </n-form-item>
+        <n-form-item label="节点白名单">
+          <n-input v-model:value="state.quota.data.nodeCodes" placeholder="空=继承，*=全部，逗号分隔=覆盖"></n-input>
+        </n-form-item>
+        <n-form-item label="套餐白名单">
+          <n-input v-model:value="state.quota.data.configCodes" placeholder="空=继承，*=全部，逗号分隔=覆盖"></n-input>
+        </n-form-item>
+        <n-form-item label="备注">
+          <n-input
+              v-model:value="state.quota.data.remark"
+              type="textarea"
+              placeholder="选填，最多500字"
               maxlength="500"
               :autosize="{minRows: 2, maxRows: 4}"
           ></n-input>

@@ -29,7 +29,6 @@ Check 'admin.alert.rule.page' ((Post '/admin/alert/rule/page' $at @{page=1;size=
 Check 'admin.alert.log.page' ((Post '/admin/alert/log/page' $at @{page=1;size=5}).code -eq 0)
 Check 'admin.metric.top' ((Post '/admin/metric/top' $at @{originKind=1;metric='input_rate';limit=5}).code -eq 0)
 Check 'admin.node.page' ((Post '/admin/gost/node/page' $at @{page=1;size=5}).code -eq 0)
-Check 'admin.node.group.page' ((Post '/admin/gost/node/group/page' $at @{page=1;size=5}).code -eq 0)
 Check 'admin.client.version.page' ((Post '/admin/client/version/page' $at @{page=1;size=5}).code -eq 0)
 Check 'admin.audit.page' ((Post '/admin/system/audit/page' $at @{page=1;size=5}).code -eq 0)
 Check 'admin.user.page' ((Post '/admin/system/user/page' $at @{page=1;size=5}).code -eq 0)

@@ -51,7 +51,9 @@ func InitPersistence() {
 	if err = autoMigrate(global.DB,
 		&model.SystemUser{},
 		&model.SystemUserGroup{},
+		&model.SystemUserQuota{},
 		&model.SystemUserEmail{},
+		&model.SystemUserPhone{},
 		&model.SystemUserCheckin{},
 		&model.SystemCdkBatch{},
 		&model.SystemCdk{},
@@ -69,11 +71,10 @@ func InitPersistence() {
 		&model.GostClientP2P{},
 		&model.GostNode{},
 		&model.GostNodeBind{},
+		&model.GostNodeRule{},
 		&model.GostNodeDomain{},
 		&model.GostNodePort{},
 		&model.GostNodeConfig{},
-		&model.GostNodeGroup{},
-		&model.GostFailoverLog{},
 		&model.FrpClientCfg{},
 		&model.GostTunnelHealth{},
 		&model.SystemAlertRule{},
@@ -85,6 +86,8 @@ func InitPersistence() {
 		&model.SystemApiToken{},
 		&model.SystemTunnelTemplate{},
 		&model.SystemClientVersion{},
+		&model.SystemReviewConfig{},
+		&model.SystemReviewHit{},
 	); err != nil {
 		global.Logger.Fatal("init table struct fail", zap.Error(err))
 		Release()

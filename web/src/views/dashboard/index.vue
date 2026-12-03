@@ -10,9 +10,11 @@ import Modal from "../../components/Modal.vue";
 import {requiredRule} from "../../utils/formDataRule.js";
 import {
   apiAuthBindEmail,
+  apiAuthBindPhone,
   apiAuthCdkRedeem,
   apiAuthCloseOtp,
   apiAuthGenBindEmailCode,
+  apiAuthGenBindPhoneCode,
   apiAuthGenOtp,
   apiAuthOpenOtp,
   apiAuthPassword,
@@ -95,6 +97,31 @@ const state = ref({
     },
   },
   unBindEmailLoading: false,
+  bindPhone: {
+    open: false,
+    loading: false,
+    genLoading: false,
+    data: {
+      target: '',
+      key: '',
+      code: '',
+    },
+    dataRules: {
+      target: [
+        requiredRule('请输入绑定的手机号'),
+        {
+          trigger: ['blur', 'input'],
+          validator: (rule, value) => {
+            if (value && !/^1\d{10}$/.test(value)) {
+              return new Error('手机号格式错误')
+            }
+            return true
+          }
+        }
+      ],
+      code: requiredRule('请输入验证码'),
+    },
+  },
   clientObsDate: [],
   clientHostObsDate: [],
   clientForwardObsDate: [],
@@ -116,6 +143,25 @@ const gridColsComputed = computed(() => {
     return 2
   }
   return 1
+})
+
+// 个人信息基本信息描述列数：宽屏双列充分利用横向空间，窄屏单列
+const infoColsComputed = computed(() => (appStore().width > 768 ? 2 : 1))
+// 资源统计瓦片列数：宽屏四列两行，窄屏两列
+const statColsComputed = computed(() => (appStore().width > 768 ? 4 : 2))
+// 资源统计项（数值在上、标签在下，紧凑展示）
+const statItems = computed(() => {
+  const g = state.value.gost || {}
+  return [
+    {label: '客户端', value: g.client ?? 0},
+    {label: '域名解析', value: g.host ?? 0},
+    {label: '端口转发', value: g.forward ?? 0},
+    {label: '私有隧道', value: g.tunnel ?? 0},
+    {label: '代理隧道', value: g.proxy ?? 0},
+    {label: 'P2P隧道', value: g.p2p ?? 0},
+    {label: '下行流量', value: flowFormat(g.inputBytes ?? 0)},
+    {label: '上行流量', value: flowFormat(g.outputBytes ?? 0)},
+  ]
 })
 
 const noticeListFunc = async () => {
@@ -424,6 +470,65 @@ const unBindEmailFunc = async () => {
   }
 }
 
+const openBindPhoneModal = () => {
+  state.value.bindPhone.data = {
+    target: '',
+    key: '',
+    code: ''
+  }
+  state.value.bindPhone.open = true
+}
+
+const closeBindPhoneModal = () => {
+  state.value.bindPhone.open = false
+}
+
+const genBindPhoneCodeFunc = () => {
+  bindPhoneRef.value.validate(async valid => {
+    if (!valid) {
+      try {
+        state.value.bindPhone.genLoading = true
+        state.value.bindPhone.data.code = ''
+        let res = await apiAuthGenBindPhoneCode(state.value.bindPhone.data)
+        state.value.bindPhone.data.key = res.data
+      } finally {
+        state.value.bindPhone.genLoading = false
+      }
+    }
+  })
+}
+
+const bindPhoneRef = ref()
+const bindPhoneFunc = () => {
+  if (state.value.bindPhone.data.key === '') {
+    $message.create('请先发送验证码', {
+      type: "warning",
+      closable: true,
+      duration: 1500,
+    })
+    return
+  }
+  if (state.value.bindPhone.data.code === '') {
+    $message.create('请输入验证码', {
+      type: "warning",
+      closable: true,
+      duration: 1500,
+    })
+    return
+  }
+  bindPhoneRef.value.validate(async valid => {
+    if (!valid) {
+      try {
+        state.value.bindPhone.loading = true
+        await apiAuthBindPhone(state.value.bindPhone.data)
+        window.location.reload()
+      } finally {
+        state.value.bindPhone.loading = false
+      }
+    }
+  })
+}
+
 
 onBeforeMount(() => {
   state.value.userInfo = appStore().userInfo
@@ -460,7 +565,7 @@ const userInfoResize = (arg) => {
           <n-el tag="div" :style="cardStyleComputed">
             <AppCard :show-border="false" v-resize="userInfoResize">
               <n-h4 style="font-weight: bold">个人信息</n-h4>
-              <n-descriptions :column="1" label-placement="left" label-class="userinfo-label">
+              <n-descriptions :column="infoColsComputed" label-placement="left" label-class="userinfo-label">
                 <n-descriptions-item label="账号">{{ state.userInfo.account }}</n-descriptions-item>
                 <n-descriptions-item label="积分">{{ state.userInfo.amount }}</n-descriptions-item>
                 <n-descriptions-item label="用户组">
@@ -473,7 +578,6 @@ const userInfoResize = (arg) => {
                   <template v-else>默认</template>
                 </n-descriptions-item>
                 <n-descriptions-item label="注册时间">{{ state.userInfo.createdAt }}</n-descriptions-item>
-
                 <n-descriptions-item label="邮箱" v-if="state.userInfo.email!==''">
                   {{ state.userInfo.email }}
                   <n-popconfirm
@@ -488,11 +592,17 @@ const userInfoResize = (arg) => {
                 <n-descriptions-item label="邮箱" v-if="state.userInfo.email===''">
                   <n-button text type="info" :focusable="false" size="small" @click="openBindEmailModal">绑定</n-button>
                 </n-descriptions-item>
+                <n-descriptions-item label="手机号" v-if="state.userInfo.phone">
+                  {{ state.userInfo.phone }}
+                  <n-button text type="info" :focusable="false" size="small" @click="openBindPhoneModal">更换</n-button>
+                </n-descriptions-item>
+                <n-descriptions-item label="手机号" v-else>
+                  <n-button text type="info" :focusable="false" size="small" @click="openBindPhoneModal">绑定</n-button>
+                </n-descriptions-item>
               </n-descriptions>
 
-              <div v-if="appStore().siteConfig.checkIn==='1'">
-                <p></p>
-                <n-spin :show="state.checkinLoading">
+              <n-space vertical :size="10" style="margin-top: 14px">
+                <n-spin v-if="appStore().siteConfig.checkIn==='1'" :show="state.checkinLoading">
                   <n-tag type="info" :bordered="false" v-if="state.userInfo.checkinAmount!=='0'">
                     今日已签到，获取{{ state.userInfo?.checkinAmount }}积分
                   </n-tag>
@@ -511,41 +621,28 @@ const userInfoResize = (arg) => {
                     进行签到
                   </n-alert>
                 </n-spin>
-              </div>
-              <p></p>
-              <n-button type="info" size="small" :focusable="false" @click="openCdkModal">兑换卡密</n-button>
-              <p></p>
-              <n-grid :cols="2">
-                <n-grid-item>
-                  <n-thing title="客户端">{{ state.gost.client }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="域名解析">{{ state.gost.host }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="端口转发">{{ state.gost.forward }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="私有隧道">{{ state.gost.tunnel }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="代理隧道">{{ state.gost.proxy }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="P2P隧道">{{ state.gost.p2p }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="下行流量">{{ flowFormat(state.gost.inputBytes) }}</n-thing>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-thing title="上行流量">{{ flowFormat(state.gost.outputBytes) }}</n-thing>
+                <div>
+                  <n-button type="info" size="small" :focusable="false" @click="openCdkModal">兑换卡密</n-button>
+                </div>
+              </n-space>
+
+              <n-divider title-placement="left" style="margin: 18px 0 12px">
+                <span class="section-title">资源统计</span>
+              </n-divider>
+              <n-grid :cols="statColsComputed" :x-gap="8" :y-gap="8">
+                <n-grid-item v-for="s in statItems" :key="s.label">
+                  <div class="stat-tile">
+                    <div class="stat-value">{{ s.value }}</div>
+                    <div class="stat-label">{{ s.label }}</div>
+                  </div>
                 </n-grid-item>
               </n-grid>
+
               <n-alert
                   v-if="state.gost.groupName"
                   type="info"
                   :bordered="false"
-                  style="margin-top: 8px"
+                  style="margin-top: 12px"
                   title="用户组配额"
               >
                 <n-space vertical :size="4">
@@ -554,7 +651,11 @@ const userInfoResize = (arg) => {
                   <span>每月流量(近30天)：{{ flowFormat(state.gost.monthTrafficUsed) }} / {{ state.gost.monthTrafficLimit > 0 ? state.gost.monthTrafficLimit + ' GB' : '不限' }}</span>
                 </n-space>
               </n-alert>
-              <n-space style="margin-top: 8px">
+
+              <n-divider title-placement="left" style="margin: 18px 0 12px">
+                <span class="section-title">账号操作</span>
+              </n-divider>
+              <n-space :size="20">
                 <n-button text type="info" @click="openPwdModal">修改密码</n-button>
                 <n-button text type="warning" v-if="state.userInfo.otp===2" @click="openOtpModal">
                   二步验证(未开启)
@@ -824,6 +925,35 @@ const userInfoResize = (arg) => {
     </Modal>
 
     <Modal
+        :title="state.userInfo.phone ? '更换手机号' : '绑定手机号'"
+        :show="state.bindPhone.open"
+        confirm-text="确定"
+        cancel-text="取消"
+        width="500px"
+        @on-confirm="bindPhoneFunc"
+        @on-cancel="closeBindPhoneModal"
+        :confirm-loading="state.bindPhone.loading"
+    >
+      <n-form ref="bindPhoneRef" :rules="state.bindPhone.dataRules" :model="state.bindPhone.data">
+        <n-form-item label="手机号" path="target">
+          <n-input-group>
+            <n-input v-model:value="state.bindPhone.data.target" placeholder="请输入手机号"></n-input>
+            <n-button :disabled="state.bindPhone.data.target===''" type="info" @click="genBindPhoneCodeFunc"
+                      :loading="state.bindPhone.genLoading">
+              {{ state.bindPhone.data.key === '' ? '发送' : '重新发送' }}
+            </n-button>
+          </n-input-group>
+        </n-form-item>
+
+        <n-form-item label="验证码" path="code" v-if="state.bindPhone.data.key!==''">
+          <n-input :disabled="state.bindPhone.data.key===''" v-model:value="state.bindPhone.data.code"
+                   placeholder="请输入验证码"></n-input>
+        </n-form-item>
+      </n-form>
+      <n-alert type="info">手机号可用于短信验证码登录，更换后原手机号将无法登录</n-alert>
+    </Modal>
+
+    <Modal
         :show="state.cdk.open"
         title="兑换卡密"
         confirm-text="兑换"
@@ -845,11 +975,32 @@ const userInfoResize = (arg) => {
 </template>
 
 <style scoped lang="scss">
-:deep(.userinfo-label), :deep(.n-thing-header__title) {
+:deep(.userinfo-label) {
   font-weight: bold !important;
   font-size: 14px !important;
 }
 :deep(.n-card){
   border: none;
+}
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.stat-tile {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--action-color, rgba(128, 128, 128, 0.06));
+}
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label {
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.65;
 }
 </style>

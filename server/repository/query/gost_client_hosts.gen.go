@@ -47,8 +47,6 @@ func newGostClientHost(db *gorm.DB, opts ...gen.DOOption) gostClientHost {
 	_gostClientHost.CustomDomainMatcher = field.NewInt(tableName, "custom_domain_matcher")
 	_gostClientHost.CertCode = field.NewString(tableName, "cert_code")
 	_gostClientHost.NodeCode = field.NewString(tableName, "node_code")
-	_gostClientHost.BackupNodeCode = field.NewString(tableName, "backup_node_code")
-	_gostClientHost.FailoverEnable = field.NewInt(tableName, "failover_enable")
 	_gostClientHost.ClientCode = field.NewString(tableName, "client_code")
 	_gostClientHost.UserCode = field.NewString(tableName, "user_code")
 	_gostClientHost.Enable = field.NewInt(tableName, "enable")
@@ -150,8 +148,6 @@ type gostClientHost struct {
 	CustomDomainMatcher  field.Int    // 是否为泛域名
 	CertCode             field.String // 引用证书管理证书Code
 	NodeCode             field.String // 节点编号
-	BackupNodeCode       field.String // 备用节点编号
-	FailoverEnable       field.Int    // 故障转移
 	ClientCode           field.String // 客户端编号
 	UserCode             field.String // 用户编号
 	Enable               field.Int    // 启用状态
@@ -221,8 +217,6 @@ func (g *gostClientHost) updateTableName(table string) *gostClientHost {
 	g.CustomDomainMatcher = field.NewInt(table, "custom_domain_matcher")
 	g.CertCode = field.NewString(table, "cert_code")
 	g.NodeCode = field.NewString(table, "node_code")
-	g.BackupNodeCode = field.NewString(table, "backup_node_code")
-	g.FailoverEnable = field.NewInt(table, "failover_enable")
 	g.ClientCode = field.NewString(table, "client_code")
 	g.UserCode = field.NewString(table, "user_code")
 	g.Enable = field.NewInt(table, "enable")
@@ -268,7 +262,7 @@ func (g *gostClientHost) GetFieldByName(fieldName string) (field.OrderExpr, bool
 }
 
 func (g *gostClientHost) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 53)
+	g.fieldMap = make(map[string]field.Expr, 51)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -288,8 +282,6 @@ func (g *gostClientHost) fillFieldMap() {
 	g.fieldMap["custom_domain_matcher"] = g.CustomDomainMatcher
 	g.fieldMap["cert_code"] = g.CertCode
 	g.fieldMap["node_code"] = g.NodeCode
-	g.fieldMap["backup_node_code"] = g.BackupNodeCode
-	g.fieldMap["failover_enable"] = g.FailoverEnable
 	g.fieldMap["client_code"] = g.ClientCode
 	g.fieldMap["user_code"] = g.UserCode
 	g.fieldMap["enable"] = g.Enable

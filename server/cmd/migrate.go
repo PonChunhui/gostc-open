@@ -149,6 +149,9 @@ var MigrateCmd = cobra.Command{
 			if err := Migrate(dbMap[sourceDbType].GetDB(), tx, model.SystemUserEmail{}); err != nil {
 				return err
 			}
+			if err := Migrate(dbMap[sourceDbType].GetDB(), tx, model.SystemUserPhone{}); err != nil {
+				return err
+			}
 			if err := Migrate(dbMap[sourceDbType].GetDB(), tx, model.SystemUserCheckin{}); err != nil {
 				return err
 			}
@@ -188,6 +191,7 @@ func Migrate[Model model.GostAuth |
 	model.SystemNotice |
 	model.SystemUser |
 	model.SystemUserEmail |
+	model.SystemUserPhone |
 	model.FrpClientCfg |
 	model.SystemCdkBatch |
 	model.SystemCdk |

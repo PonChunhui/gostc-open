@@ -1,13 +1,12 @@
 package event
 
 import (
-	service "github.com/SianHH/frp-package/package"
-	"github.com/SianHH/frp-package/package/frpc"
 	v1 "github.com/SianHH/frp-package/pkg/config/v1"
 	"github.com/lesismal/arpc"
+	"gostc-sub/internal/service/frpcmgr"
+	"gostc-sub/pkg/keylock"
 	"os"
 	"strconv"
-	"time"
 )
 
 func HostHandle(client *arpc.Client, callback func(key, updateTag string), checkUpdate func(key, updateTag string) bool) {
@@ -17,6 +16,11 @@ func HostHandle(client *arpc.Client, callback func(key, updateTag string), check
 			_ = c.Write(err.Error())
 			return
 		}
+
+		// B2：同 key 串行化，避免并发 Del/Set 触发二次 Stop panic
+		mu := keylock.Get(req.Key)
+		mu.Lock()
+		defer mu.Unlock()
 
 		if !checkUpdate(req.Key, req.UpdateTag) {
 			_ = c.Write("success")
@@ -36,20 +40,9 @@ func HostHandle(client *arpc.Client, callback func(key, updateTag string), check
 		if req.Http.Name != "" {
 			proxyCfgs = append(proxyCfgs, req.Http.To())
 		}
-		service.Del(req.Key)
-		time.Sleep(time.Second)
 		req.BaseCfg.Transport.ProxyURL = os.Getenv("GOSTC_TRANSPORT_PROXY_URL")
-		svc, err := frpc.NewService(req.BaseCfg, proxyCfgs, nil)
-		if err != nil {
-			_ = c.Write(err)
-			return
-		}
-		if err := svc.Start(); err != nil {
-			_ = c.Write(err.Error())
-			return
-		}
-		if err := service.Set(req.Key, svc); err != nil {
-			svc.Stop()
+		// B1/B2/B3：自管 frpc 生命周期（先校验后拆旧 + 失败回滚 + 监管重启）
+		if err := frpcmgr.Apply(req.Key, frpcmgr.Config{Common: req.BaseCfg, ProxyCfgs: proxyCfgs}); err != nil {
 			_ = c.Write(err.Error())
 			return
 		}

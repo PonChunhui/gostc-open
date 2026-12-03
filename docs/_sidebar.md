@@ -12,6 +12,8 @@
   - [入口跟随产品文档](product/入口跟随-产品文档.md)
   - [入口跟随 PRD](product/入口跟随-PRD.md)
   - [故障转移场景与入口跟随](product/故障转移场景与入口跟随.md)
+  - [隧道审查产品文档](product/隧道审查-产品文档.md)
+  - [隧道审查 PRD](product/隧道审查-PRD.md)
 - 常见案例
   - [DeepSeek Harness AI-HUB 插件移动端公网直连](cases/ai-hub-mobile.md)
 - [常见问题](faq.md)

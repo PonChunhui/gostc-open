@@ -4,6 +4,7 @@ import (
 	service "github.com/SianHH/frp-package/package"
 	"github.com/SianHH/frp-package/package/frps"
 	"github.com/lesismal/arpc"
+	"gostc-sub/pkg/keylock"
 	"time"
 )
 
@@ -14,6 +15,11 @@ func ServerHandle(client *arpc.Client, httpUrl string, callback func(key, update
 			_ = c.Write(err.Error())
 			return
 		}
+
+		// B2：同 key 串行化，避免并发 Del/Set 触发二次 Stop panic（节点 frps 与 frpc 同理）
+		mu := keylock.Get(req.Key)
+		mu.Lock()
+		defer mu.Unlock()
 
 		if !checkUpdate(req.Key, req.UpdateTag) {
 			_ = c.Write("success")

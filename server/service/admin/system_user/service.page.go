@@ -30,7 +30,9 @@ type Item struct {
 	GroupCode     string          `json:"groupCode"`
 	GroupName     string          `json:"groupName"`
 	GroupExpAt    string          `json:"groupExpAt"`
+	PrevGroupCode string          `json:"prevGroupCode"`
 	PrevGroupName string          `json:"prevGroupName"`
+	HasQuota      bool            `json:"hasQuota"`
 	Status        int             `json:"status"`
 	BanReason     string          `json:"banReason"`
 }
@@ -53,6 +55,18 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 	for _, group := range groups {
 		groupNames[group.Code] = group.Name
 	}
+	// 批量查当页用户的配额覆盖行，标记 HasQuota。
+	var userCodes []string
+	for _, user := range users {
+		userCodes = append(userCodes, user.Code)
+	}
+	var quotaSet = make(map[string]bool)
+	if len(userCodes) > 0 {
+		quotas, _ := db.SystemUserQuota.Where(db.SystemUserQuota.UserCode.In(userCodes...)).Find()
+		for _, q := range quotas {
+			quotaSet[q.UserCode] = true
+		}
+	}
 	for _, user := range users {
 		obsInfo := cache.GetUserObsDateRange(cache.MONTH_DATEONLY_LIST, user.Code)
 		var groupExpAt string
@@ -72,7 +86,9 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			GroupCode:     user.GroupCode,
 			GroupName:     groupNames[user.GroupCode],
 			GroupExpAt:    groupExpAt,
+			PrevGroupCode: user.PrevGroupCode,
 			PrevGroupName: groupNames[user.PrevGroupCode],
+			HasQuota:      quotaSet[user.Code],
 			Status:        user.Status,
 			BanReason:     user.BanReason,
 		})

@@ -24,9 +24,8 @@ func main() {
 		model.GostClientP2P{},
 		model.GostNode{},
 		model.GostNodeBind{},
+		model.GostNodeRule{},
 		model.GostNodeConfig{},
-		model.GostNodeGroup{},
-		model.GostFailoverLog{},
 		model.GostNodeDomain{},
 		model.GostNodePort{},
 		model.GostObs{},
@@ -34,8 +33,10 @@ func main() {
 		model.SystemNotice{},
 		model.SystemUser{},
 		model.SystemUserGroup{},
+		model.SystemUserQuota{},
 		model.SystemUserCheckin{},
 		model.SystemUserEmail{},
+		model.SystemUserPhone{},
 		model.SystemCdkBatch{},
 		model.SystemCdk{},
 		model.SystemAuditLog{},
@@ -50,6 +51,8 @@ func main() {
 		model.SystemApiToken{},
 		model.SystemTunnelTemplate{},
 		model.SystemClientVersion{},
+		model.SystemReviewConfig{},
+		model.SystemReviewHit{},
 	)
 	g.Execute()
 }

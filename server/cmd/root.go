@@ -56,6 +56,7 @@ var RootCmd = cobra.Command{
 		bootstrap.InitConfig()
 		bootstrap.InitJwt()
 		bootstrap.InitPersistence()
+		bootstrap.InitNodeRules()
 		bootstrap.InitMemory()
 		bootstrap.InitPay()
 		bootstrap.InitTodo()

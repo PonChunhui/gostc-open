@@ -221,6 +221,67 @@ jobs:
           push: true
           tags: ${{ steps.docker_meta.outputs.tags }}
 
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: review/go.mod
+
+      - name: Build review
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --snapshot --clean --timeout 300m --parallelism=2
+          workdir: ./review
+
+      - name: Upload release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            ./review/dist/*.tar.gz
+            ./review/dist/*.zip
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Prepare image tags
+        id: docker_meta
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="${TAG#v}"
+          IMAGE="${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKER_USERNAME }}/gostc-review"
+          TAGS="${IMAGE}:${TAG}"
+          # 仅稳定版本（无 -beta/-rc 等后缀）追加 latest 标签
+          if [[ "${TAG}" != *-* ]]; then
+            TAGS="${TAGS},${IMAGE}:latest"
+          fi
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push review image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./review
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.docker_meta.outputs.tags }}
+
   gui-windows:
     runs-on: ubuntu-latest
     steps:

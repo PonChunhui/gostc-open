@@ -9,7 +9,6 @@ import (
 	"gostc-sub/internal/common"
 	service2 "gostc-sub/internal/service"
 	"io"
-	"net/http"
 	"os"
 	"time"
 )
@@ -33,12 +32,18 @@ func NewTunnel(url common.GenerateUrl, key, bindAddr string, bindPort int) *Tunn
 	}
 }
 
-func (svc *Tunnel) Start() (err error) {
+func (svc *Tunnel) Start() error {
 	if service2.State.Get(svc.key) {
 		return errors.New("私有隧道已在运行中")
 	}
+	// D4：State 必须在 goroutine 内、run 之前置位——否则首轮 run 快速失败时
+	// 重试循环因 State 尚未置位而直接退出，visitor 永不重试。
+	// 首轮结果经 channel 传递，避免命名返回值 err 的数据竞态。
+	firstResult := make(chan error, 1)
 	go func() {
-		err = svc.run()
+		service2.State.Set(svc.key, true)
+		err := svc.run()
+		firstResult <- err
 		for service2.State.Get(svc.key) {
 			if err := svc.run(); err != nil {
 				common.Logger.AddLog("client", svc.key+"私有隧道异常停止，等待5秒重试，err:"+err.Error())
@@ -46,21 +51,17 @@ func (svc *Tunnel) Start() (err error) {
 			}
 		}
 	}()
-	time.Sleep(time.Second * 2)
-	if err != nil {
-		service2.State.Set(svc.key, false)
-	} else {
-		service2.State.Set(svc.key, true)
+	select {
+	case err := <-firstResult:
+		return err
+	case <-time.After(time.Second * 2):
+		return nil
 	}
-	return err
 }
 
 func (svc *Tunnel) Stop() {
 	service2.State.Set(svc.key, false)
-	if svc.stopFunc != nil {
-		svc.stopFunc()
-	}
-	svc.stopFunc = nil
+	svc.stopCore()
 }
 
 func (svc *Tunnel) IsRunning() bool {
@@ -71,10 +72,47 @@ func (svc *Tunnel) run() (err error) {
 	if svc.key == "" {
 		return errors.New("please entry key")
 	}
-	config, err := svc.loadConfig(svc.generate.HttpUrl() + "/api/v1/public/frp/visitorTunnel?key=" + svc.key)
+	url := svc.generate.HttpUrl() + "/api/v1/public/frp/visitorTunnel?key=" + svc.key
+	config, err := svc.loadConfig(url)
 	if err != nil {
 		return err
 	}
+	lastSig := configSig(config)
+	if err := svc.startCore(config); err != nil {
+		return err
+	}
+	// D3：周期重拉配置并与当前比对，serverAddr/关键参数变化（如节点 failover）则重建 visitor；
+	// 拉取失败保持旧配置继续运行。每秒轮询运行态以便 Stop 后及时退出。
+	poll := time.NewTicker(time.Second)
+	refresh := time.NewTicker(visitorRefreshInterval)
+	defer poll.Stop()
+	defer refresh.Stop()
+	for service2.State.Get(svc.key) {
+		select {
+		case <-poll.C:
+			// 仅用于及时复查运行态
+		case <-refresh.C:
+			newConfig, err := svc.loadConfig(url)
+			if err != nil {
+				common.Logger.AddLog("client", svc.key+"私有隧道刷新配置失败，保持旧配置，err:"+err.Error())
+				continue
+			}
+			newSig := configSig(newConfig)
+			if newSig != lastSig {
+				common.Logger.AddLog("client", svc.key+"私有隧道配置变更（如节点转移），重建 visitor")
+				svc.stopCore()
+				if err := svc.startCore(newConfig); err != nil {
+					common.Logger.AddLog("client", svc.key+"私有隧道重建失败，err:"+err.Error())
+				}
+				lastSig = newSig
+			}
+		}
+	}
+	return nil
+}
+
+// startCore 由配置构建并启动 visitor frpc 实例。
+func (svc *Tunnel) startCore(config TunnelConfig) error {
 	var visitorCfgs []v1.VisitorConfigurer
 	if config.STCP.Name != "" {
 		config.STCP.BindAddr = svc.bindAddr
@@ -89,22 +127,28 @@ func (svc *Tunnel) run() (err error) {
 		visitorCfgs = append(visitorCfgs, &config.SUDP)
 	}
 	config.Common.Transport.ProxyURL = os.Getenv("GOSTC_TRANSPORT_PROXY_URL")
-	svc.core, err = frpc.NewService(config.Common, nil, visitorCfgs)
+	core, err := frpc.NewService(config.Common, nil, visitorCfgs)
 	if err != nil {
 		return err
 	}
-	if err := svc.core.Start(); err != nil {
+	if err := core.Start(); err != nil {
 		return err
 	}
-	svc.stopFunc = func() {
-		svc.core.Stop()
-	}
-	svc.core.Wait()
+	svc.core = core
+	svc.stopFunc = func() { core.Stop() }
 	return nil
 }
 
+func (svc *Tunnel) stopCore() {
+	if svc.stopFunc != nil {
+		svc.stopFunc()
+		svc.stopFunc = nil
+	}
+	svc.core = nil
+}
+
 func (svc *Tunnel) loadConfig(url string) (result TunnelConfig, err error) {
-	response, err := http.Get(url)
+	response, err := visitorHTTPClient.Get(url)
 	if err != nil {
 		return result, err
 	}

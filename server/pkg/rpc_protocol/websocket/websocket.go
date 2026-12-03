@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -76,6 +77,9 @@ type Conn struct {
 	*websocket.Conn
 	chHandler chan func()
 	buffer    []byte
+	// writeMu 串行化对底层 websocket 的写，避免 arpc 心跳 ping 与 sendLoop 并发写
+	// 触发 gorilla/websocket "concurrent write to websocket connection" panic。
+	writeMu sync.Mutex
 }
 
 // HandleWebsocket .
@@ -111,6 +115,8 @@ func (c *Conn) Read(b []byte) (int, error) {
 
 // Write .
 func (c *Conn) Write(b []byte) (int, error) {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	err := c.WriteMessage(websocket.BinaryMessage, b)
 	if err == nil {
 		return len(b), nil

@@ -47,6 +47,7 @@ type IClient interface {
 	RemoveProxy(tx *query.Query, proxy model.GostClientProxy) error                         // 删除代理隧道
 	CustomCfgConfig(tx *query.Query, cfgCode string) error                                  // 自定义配置隧道
 	RemoveCustomCfg(tx *query.Query, cfgCode string) error                                  // 删除自定义配置
+	RemoveByKey(key string) error                                                           // 通用按 key 删除（C6 期望态对账清理多余隧道）
 }
 
 type INode interface {
@@ -118,6 +119,18 @@ func (reg EngineRegister) Get(code string) (*Engine, bool) {
 	return engine, ok
 }
 
+// ClientEngineReady 客户端引擎已注册且运行中（一期 FR4 推送对账判定可否重推）。
+func ClientEngineReady(code string) bool {
+	e, ok := EngineRegistry.Get(code)
+	return ok && e.GetClient().IsRunning()
+}
+
+// NodeEngineReady 节点引擎已注册且运行中（一期 FR4 推送对账判定可否重推）。
+func NodeEngineReady(code string) bool {
+	e, ok := EngineRegistry.Get(code)
+	return ok && e.GetNode().IsRunning()
+}
+
 type DefaultClientImpl struct {
 }
 
@@ -181,6 +194,10 @@ func (d DefaultClientImpl) ProxyConfig(tx *query.Query, proxyCode string) error 
 }
 
 func (d DefaultClientImpl) RemoveProxy(tx *query.Query, proxy model.GostClientProxy) error {
+	return nil
+}
+
+func (d DefaultClientImpl) RemoveByKey(key string) error {
 	return nil
 }
 

@@ -123,8 +123,6 @@ const state = ref({
     healthCheckInterval: 0,
     healthCheckTimeout: 0,
     healthCheckMaxFailed: 0,
-    backupNodeCode: '',
-    failoverEnable: 0,
   },
 })
 
@@ -166,8 +164,6 @@ const openUpdate = (row) => {
     healthCheckInterval: row.healthCheckInterval || 0,
     healthCheckTimeout: row.healthCheckTimeout || 0,
     healthCheckMaxFailed: row.healthCheckMaxFailed || 0,
-    backupNodeCode: row.backupNodeCode || '',
-    failoverEnable: row.failoverEnable || 0,
   }
   state.value.update.open = true
 }
@@ -197,8 +193,6 @@ const updateFunc = () => {
           healthCheckInterval: adv.healthCheckInterval,
           healthCheckTimeout: adv.healthCheckTimeout,
           healthCheckMaxFailed: adv.healthCheckMaxFailed,
-          backupNodeCode: adv.backupNodeCode,
-          failoverEnable: adv.failoverEnable,
         })
         refreshTable()
         closeUpdate()
@@ -695,12 +689,6 @@ const operatorRenderLabel = (option) => {
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckMaxFailed')">
               <n-input-number v-model:value="state.advanced.healthCheckMaxFailed" :min="0"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.backupNodeCode')">
-              <n-input v-model:value="state.advanced.backupNodeCode"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.failoverEnable')">
-              <n-switch v-model:value="state.advanced.failoverEnable" :checked-value="1" :unchecked-value="0"/>
             </n-form-item>
           </n-collapse-item>
         </n-collapse>

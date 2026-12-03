@@ -17,6 +17,7 @@ type UserInfoResp struct {
 	Otp           int    `json:"otp"`
 	CreatedAt     string `json:"createdAt"`
 	Email         string `json:"email"`
+	Phone         string `json:"phone"`
 	GroupCode     string `json:"groupCode"`
 	GroupName     string `json:"groupName"`
 	GroupExpAt    string `json:"groupExpAt"`
@@ -47,6 +48,11 @@ func (service *service) UserInfo(claims jwt.Claims) (result UserInfoResp, err er
 		groupExpAt = time.Unix(user.GroupExpAt, 0).Format(time.DateTime)
 	}
 
+	var phone string
+	if bindPhone, _ := db.SystemUserPhone.Where(db.SystemUserPhone.UserCode.Eq(user.Code)).First(); bindPhone != nil {
+		phone = bindPhone.Phone
+	}
+
 	return UserInfoResp{
 		Account:       user.Account,
 		Amount:        user.Amount.String(),
@@ -55,6 +61,7 @@ func (service *service) UserInfo(claims jwt.Claims) (result UserInfoResp, err er
 		CheckinAmount: checkIn.Amount.String(),
 		CreatedAt:     user.CreatedAt.Format(time.DateTime),
 		Email:         user.BindEmail.Email,
+		Phone:         phone,
 		GroupCode:     user.GroupCode,
 		GroupName:     groupName,
 		GroupExpAt:    groupExpAt,

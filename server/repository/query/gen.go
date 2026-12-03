@@ -28,14 +28,13 @@ var (
 	GostClientP2P        *gostClientP2P
 	GostClientProxy      *gostClientProxy
 	GostClientTunnel     *gostClientTunnel
-	GostFailoverLog      *gostFailoverLog
 	GostMetric           *gostMetric
 	GostNode             *gostNode
 	GostNodeBind         *gostNodeBind
 	GostNodeConfig       *gostNodeConfig
 	GostNodeDomain       *gostNodeDomain
-	GostNodeGroup        *gostNodeGroup
 	GostNodePort         *gostNodePort
+	GostNodeRule         *gostNodeRule
 	GostObs              *gostObs
 	GostTunnelHealth     *gostTunnelHealth
 	SystemAlertLog       *systemAlertLog
@@ -50,11 +49,15 @@ var (
 	SystemConfig         *systemConfig
 	SystemNotice         *systemNotice
 	SystemOrder          *systemOrder
+	SystemReviewConfig   *systemReviewConfig
+	SystemReviewHit      *systemReviewHit
 	SystemTunnelTemplate *systemTunnelTemplate
 	SystemUser           *systemUser
 	SystemUserCheckin    *systemUserCheckin
 	SystemUserEmail      *systemUserEmail
 	SystemUserGroup      *systemUserGroup
+	SystemUserPhone      *systemUserPhone
+	SystemUserQuota      *systemUserQuota
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
@@ -70,14 +73,13 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	GostClientP2P = &Q.GostClientP2P
 	GostClientProxy = &Q.GostClientProxy
 	GostClientTunnel = &Q.GostClientTunnel
-	GostFailoverLog = &Q.GostFailoverLog
 	GostMetric = &Q.GostMetric
 	GostNode = &Q.GostNode
 	GostNodeBind = &Q.GostNodeBind
 	GostNodeConfig = &Q.GostNodeConfig
 	GostNodeDomain = &Q.GostNodeDomain
-	GostNodeGroup = &Q.GostNodeGroup
 	GostNodePort = &Q.GostNodePort
+	GostNodeRule = &Q.GostNodeRule
 	GostObs = &Q.GostObs
 	GostTunnelHealth = &Q.GostTunnelHealth
 	SystemAlertLog = &Q.SystemAlertLog
@@ -92,11 +94,15 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	SystemConfig = &Q.SystemConfig
 	SystemNotice = &Q.SystemNotice
 	SystemOrder = &Q.SystemOrder
+	SystemReviewConfig = &Q.SystemReviewConfig
+	SystemReviewHit = &Q.SystemReviewHit
 	SystemTunnelTemplate = &Q.SystemTunnelTemplate
 	SystemUser = &Q.SystemUser
 	SystemUserCheckin = &Q.SystemUserCheckin
 	SystemUserEmail = &Q.SystemUserEmail
 	SystemUserGroup = &Q.SystemUserGroup
+	SystemUserPhone = &Q.SystemUserPhone
+	SystemUserQuota = &Q.SystemUserQuota
 }
 
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
@@ -113,14 +119,13 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		GostClientP2P:        newGostClientP2P(db, opts...),
 		GostClientProxy:      newGostClientProxy(db, opts...),
 		GostClientTunnel:     newGostClientTunnel(db, opts...),
-		GostFailoverLog:      newGostFailoverLog(db, opts...),
 		GostMetric:           newGostMetric(db, opts...),
 		GostNode:             newGostNode(db, opts...),
 		GostNodeBind:         newGostNodeBind(db, opts...),
 		GostNodeConfig:       newGostNodeConfig(db, opts...),
 		GostNodeDomain:       newGostNodeDomain(db, opts...),
-		GostNodeGroup:        newGostNodeGroup(db, opts...),
 		GostNodePort:         newGostNodePort(db, opts...),
+		GostNodeRule:         newGostNodeRule(db, opts...),
 		GostObs:              newGostObs(db, opts...),
 		GostTunnelHealth:     newGostTunnelHealth(db, opts...),
 		SystemAlertLog:       newSystemAlertLog(db, opts...),
@@ -135,11 +140,15 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		SystemConfig:         newSystemConfig(db, opts...),
 		SystemNotice:         newSystemNotice(db, opts...),
 		SystemOrder:          newSystemOrder(db, opts...),
+		SystemReviewConfig:   newSystemReviewConfig(db, opts...),
+		SystemReviewHit:      newSystemReviewHit(db, opts...),
 		SystemTunnelTemplate: newSystemTunnelTemplate(db, opts...),
 		SystemUser:           newSystemUser(db, opts...),
 		SystemUserCheckin:    newSystemUserCheckin(db, opts...),
 		SystemUserEmail:      newSystemUserEmail(db, opts...),
 		SystemUserGroup:      newSystemUserGroup(db, opts...),
+		SystemUserPhone:      newSystemUserPhone(db, opts...),
+		SystemUserQuota:      newSystemUserQuota(db, opts...),
 	}
 }
 
@@ -157,14 +166,13 @@ type Query struct {
 	GostClientP2P        gostClientP2P
 	GostClientProxy      gostClientProxy
 	GostClientTunnel     gostClientTunnel
-	GostFailoverLog      gostFailoverLog
 	GostMetric           gostMetric
 	GostNode             gostNode
 	GostNodeBind         gostNodeBind
 	GostNodeConfig       gostNodeConfig
 	GostNodeDomain       gostNodeDomain
-	GostNodeGroup        gostNodeGroup
 	GostNodePort         gostNodePort
+	GostNodeRule         gostNodeRule
 	GostObs              gostObs
 	GostTunnelHealth     gostTunnelHealth
 	SystemAlertLog       systemAlertLog
@@ -179,11 +187,15 @@ type Query struct {
 	SystemConfig         systemConfig
 	SystemNotice         systemNotice
 	SystemOrder          systemOrder
+	SystemReviewConfig   systemReviewConfig
+	SystemReviewHit      systemReviewHit
 	SystemTunnelTemplate systemTunnelTemplate
 	SystemUser           systemUser
 	SystemUserCheckin    systemUserCheckin
 	SystemUserEmail      systemUserEmail
 	SystemUserGroup      systemUserGroup
+	SystemUserPhone      systemUserPhone
+	SystemUserQuota      systemUserQuota
 }
 
 func (q *Query) Available() bool { return q.db != nil }
@@ -202,14 +214,13 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		GostClientP2P:        q.GostClientP2P.clone(db),
 		GostClientProxy:      q.GostClientProxy.clone(db),
 		GostClientTunnel:     q.GostClientTunnel.clone(db),
-		GostFailoverLog:      q.GostFailoverLog.clone(db),
 		GostMetric:           q.GostMetric.clone(db),
 		GostNode:             q.GostNode.clone(db),
 		GostNodeBind:         q.GostNodeBind.clone(db),
 		GostNodeConfig:       q.GostNodeConfig.clone(db),
 		GostNodeDomain:       q.GostNodeDomain.clone(db),
-		GostNodeGroup:        q.GostNodeGroup.clone(db),
 		GostNodePort:         q.GostNodePort.clone(db),
+		GostNodeRule:         q.GostNodeRule.clone(db),
 		GostObs:              q.GostObs.clone(db),
 		GostTunnelHealth:     q.GostTunnelHealth.clone(db),
 		SystemAlertLog:       q.SystemAlertLog.clone(db),
@@ -224,11 +235,15 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		SystemConfig:         q.SystemConfig.clone(db),
 		SystemNotice:         q.SystemNotice.clone(db),
 		SystemOrder:          q.SystemOrder.clone(db),
+		SystemReviewConfig:   q.SystemReviewConfig.clone(db),
+		SystemReviewHit:      q.SystemReviewHit.clone(db),
 		SystemTunnelTemplate: q.SystemTunnelTemplate.clone(db),
 		SystemUser:           q.SystemUser.clone(db),
 		SystemUserCheckin:    q.SystemUserCheckin.clone(db),
 		SystemUserEmail:      q.SystemUserEmail.clone(db),
 		SystemUserGroup:      q.SystemUserGroup.clone(db),
+		SystemUserPhone:      q.SystemUserPhone.clone(db),
+		SystemUserQuota:      q.SystemUserQuota.clone(db),
 	}
 }
 
@@ -254,14 +269,13 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		GostClientP2P:        q.GostClientP2P.replaceDB(db),
 		GostClientProxy:      q.GostClientProxy.replaceDB(db),
 		GostClientTunnel:     q.GostClientTunnel.replaceDB(db),
-		GostFailoverLog:      q.GostFailoverLog.replaceDB(db),
 		GostMetric:           q.GostMetric.replaceDB(db),
 		GostNode:             q.GostNode.replaceDB(db),
 		GostNodeBind:         q.GostNodeBind.replaceDB(db),
 		GostNodeConfig:       q.GostNodeConfig.replaceDB(db),
 		GostNodeDomain:       q.GostNodeDomain.replaceDB(db),
-		GostNodeGroup:        q.GostNodeGroup.replaceDB(db),
 		GostNodePort:         q.GostNodePort.replaceDB(db),
+		GostNodeRule:         q.GostNodeRule.replaceDB(db),
 		GostObs:              q.GostObs.replaceDB(db),
 		GostTunnelHealth:     q.GostTunnelHealth.replaceDB(db),
 		SystemAlertLog:       q.SystemAlertLog.replaceDB(db),
@@ -276,11 +290,15 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		SystemConfig:         q.SystemConfig.replaceDB(db),
 		SystemNotice:         q.SystemNotice.replaceDB(db),
 		SystemOrder:          q.SystemOrder.replaceDB(db),
+		SystemReviewConfig:   q.SystemReviewConfig.replaceDB(db),
+		SystemReviewHit:      q.SystemReviewHit.replaceDB(db),
 		SystemTunnelTemplate: q.SystemTunnelTemplate.replaceDB(db),
 		SystemUser:           q.SystemUser.replaceDB(db),
 		SystemUserCheckin:    q.SystemUserCheckin.replaceDB(db),
 		SystemUserEmail:      q.SystemUserEmail.replaceDB(db),
 		SystemUserGroup:      q.SystemUserGroup.replaceDB(db),
+		SystemUserPhone:      q.SystemUserPhone.replaceDB(db),
+		SystemUserQuota:      q.SystemUserQuota.replaceDB(db),
 	}
 }
 
@@ -296,14 +314,13 @@ type queryCtx struct {
 	GostClientP2P        IGostClientP2PDo
 	GostClientProxy      IGostClientProxyDo
 	GostClientTunnel     IGostClientTunnelDo
-	GostFailoverLog      IGostFailoverLogDo
 	GostMetric           IGostMetricDo
 	GostNode             IGostNodeDo
 	GostNodeBind         IGostNodeBindDo
 	GostNodeConfig       IGostNodeConfigDo
 	GostNodeDomain       IGostNodeDomainDo
-	GostNodeGroup        IGostNodeGroupDo
 	GostNodePort         IGostNodePortDo
+	GostNodeRule         IGostNodeRuleDo
 	GostObs              IGostObsDo
 	GostTunnelHealth     IGostTunnelHealthDo
 	SystemAlertLog       ISystemAlertLogDo
@@ -318,11 +335,15 @@ type queryCtx struct {
 	SystemConfig         ISystemConfigDo
 	SystemNotice         ISystemNoticeDo
 	SystemOrder          ISystemOrderDo
+	SystemReviewConfig   ISystemReviewConfigDo
+	SystemReviewHit      ISystemReviewHitDo
 	SystemTunnelTemplate ISystemTunnelTemplateDo
 	SystemUser           ISystemUserDo
 	SystemUserCheckin    ISystemUserCheckinDo
 	SystemUserEmail      ISystemUserEmailDo
 	SystemUserGroup      ISystemUserGroupDo
+	SystemUserPhone      ISystemUserPhoneDo
+	SystemUserQuota      ISystemUserQuotaDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
@@ -338,14 +359,13 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		GostClientP2P:        q.GostClientP2P.WithContext(ctx),
 		GostClientProxy:      q.GostClientProxy.WithContext(ctx),
 		GostClientTunnel:     q.GostClientTunnel.WithContext(ctx),
-		GostFailoverLog:      q.GostFailoverLog.WithContext(ctx),
 		GostMetric:           q.GostMetric.WithContext(ctx),
 		GostNode:             q.GostNode.WithContext(ctx),
 		GostNodeBind:         q.GostNodeBind.WithContext(ctx),
 		GostNodeConfig:       q.GostNodeConfig.WithContext(ctx),
 		GostNodeDomain:       q.GostNodeDomain.WithContext(ctx),
-		GostNodeGroup:        q.GostNodeGroup.WithContext(ctx),
 		GostNodePort:         q.GostNodePort.WithContext(ctx),
+		GostNodeRule:         q.GostNodeRule.WithContext(ctx),
 		GostObs:              q.GostObs.WithContext(ctx),
 		GostTunnelHealth:     q.GostTunnelHealth.WithContext(ctx),
 		SystemAlertLog:       q.SystemAlertLog.WithContext(ctx),
@@ -360,11 +380,15 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		SystemConfig:         q.SystemConfig.WithContext(ctx),
 		SystemNotice:         q.SystemNotice.WithContext(ctx),
 		SystemOrder:          q.SystemOrder.WithContext(ctx),
+		SystemReviewConfig:   q.SystemReviewConfig.WithContext(ctx),
+		SystemReviewHit:      q.SystemReviewHit.WithContext(ctx),
 		SystemTunnelTemplate: q.SystemTunnelTemplate.WithContext(ctx),
 		SystemUser:           q.SystemUser.WithContext(ctx),
 		SystemUserCheckin:    q.SystemUserCheckin.WithContext(ctx),
 		SystemUserEmail:      q.SystemUserEmail.WithContext(ctx),
 		SystemUserGroup:      q.SystemUserGroup.WithContext(ctx),
+		SystemUserPhone:      q.SystemUserPhone.WithContext(ctx),
+		SystemUserQuota:      q.SystemUserQuota.WithContext(ctx),
 	}
 }
 

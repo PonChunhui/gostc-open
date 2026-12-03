@@ -10,21 +10,62 @@ import (
 	"server/repository/query"
 )
 
-// Load 直查数据库返回用户所属组；管理员、无组或组不存在返回 nil(=不限制)。
-// 用于创建隧道、节点列表、管理端等低频路径，保证即时生效。
+// Load 直查数据库返回用户生效配额：用户组基线 + 用户级覆盖(SystemUserQuota)合并后的副本。
+// 管理员返回 nil(=不限制)；无组且无有效覆盖返回 nil；无组但有显式覆盖返回合成组(Name=自定义配额)。
+// 合并点集中于此，创建隧道/节点列表/仪表盘/FRP 钩子等全部调用方零改动自动生效。
 func Load(db *query.Query, userCode string) *model.SystemUserGroup {
 	user, err := db.SystemUser.Where(db.SystemUser.Code.Eq(userCode)).First()
 	if err != nil || user == nil {
 		return nil
 	}
-	if user.Admin == model.SYSTEM_IS_ADMIN || user.GroupCode == "" {
+	if user.Admin == model.SYSTEM_IS_ADMIN {
 		return nil
 	}
-	group, err := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(user.GroupCode)).First()
-	if err != nil || group == nil {
+	var group *model.SystemUserGroup
+	if user.GroupCode != "" {
+		group, _ = db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(user.GroupCode)).First()
+	}
+	quota, _ := db.SystemUserQuota.Where(db.SystemUserQuota.UserCode.Eq(userCode)).First()
+	return mergeQuota(group, quota)
+}
+
+// mergeQuota 将用户级覆盖叠加到组基线，返回合并副本(不修改入参)。
+// 数值三态：-1=继承组，0=无限制，>0=显式上限；白名单：空=继承组，*=全部，否则逗号分隔覆盖。
+func mergeQuota(group *model.SystemUserGroup, quota *model.SystemUserQuota) *model.SystemUserGroup {
+	if quota == nil {
+		return group
+	}
+	var merged model.SystemUserGroup
+	if group != nil {
+		merged = *group
+	} else {
+		merged.Name = "自定义配额"
+	}
+	if quota.TunnelLimit != model.QUOTA_INHERIT {
+		merged.TunnelLimit = quota.TunnelLimit
+	}
+	if quota.MonthTraffic != model.QUOTA_INHERIT {
+		merged.MonthTraffic = quota.MonthTraffic
+	}
+	if quota.NodeCodes != "" {
+		if quota.NodeCodes == "*" {
+			merged.NodeCodes = ""
+		} else {
+			merged.NodeCodes = quota.NodeCodes
+		}
+	}
+	if quota.ConfigCodes != "" {
+		if quota.ConfigCodes == "*" {
+			merged.ConfigCodes = ""
+		} else {
+			merged.ConfigCodes = quota.ConfigCodes
+		}
+	}
+	// 无组且合并后仍完全无限制 → 视为无覆盖。
+	if group == nil && merged.TunnelLimit <= 0 && merged.MonthTraffic <= 0 && merged.NodeCodes == "" && merged.ConfigCodes == "" {
 		return nil
 	}
-	return group
+	return &merged
 }
 
 // AllowNode 节点白名单：组为 nil 或白名单为空表示全部允许。
@@ -106,7 +147,7 @@ func VerifyCreate(tx *query.Query, userCode, nodeCode, configCode string) error 
 		}
 	}
 	if group.TunnelLimit > 0 && TunnelCount(tx, userCode) >= int64(group.TunnelLimit) {
-		return errors.New("隧道数量已达用户组上限")
+		return errors.New("隧道数量已达上限")
 	}
 	if group.MonthTraffic > 0 && MonthExhausted(userCode, group.MonthTraffic) {
 		return errors.New("本月流量已用完")

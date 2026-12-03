@@ -27,7 +27,7 @@ type CdkRedeemResp struct {
 //  1. 已是目标组且永久(GroupExpAt==0) → 保持不变；
 //  2. 永久卡(days==0) → 升级为目标组，永久有效；
 //  3. 已是目标组且未到期 → 在原到期时间上续期；
-//  4. 其他 → 记录原组用于到期回落，升级为目标组并设置到期时间。
+//  4. 其他 → 记录回落基准组（当前组永久则以它为基准；当前组本身限时则保留既有基准，防链式升级丢失原免费组），升级为目标组并设置到期时间。
 func applyGroupGrant(user *model.SystemUser, groupCode string, days int, now time.Time) {
 	if user.GroupCode == groupCode && user.GroupExpAt == 0 {
 		return
@@ -42,9 +42,10 @@ func applyGroupGrant(user *model.SystemUser, groupCode string, days int, now tim
 		user.GroupExpAt += int64(days) * 86400
 		return
 	}
-	if user.GroupCode == groupCode {
-		user.PrevGroupCode = ""
+	if user.GroupExpAt > 0 {
+		// 当前组本身是限时组（链式升级 / 同组已过期重发）：保留既有回落基准组，避免丢失最初的免费组。
 	} else {
+		// 当前组是永久组：它成为到期回落基准。
 		user.PrevGroupCode = user.GroupCode
 	}
 	user.GroupCode = groupCode

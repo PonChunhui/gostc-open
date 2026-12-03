@@ -49,7 +49,7 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 
 	_, serverPort := node.GetOriginAddress()
 	var data = ServerConfig{
-		UpdateTag: node.UpdatedAt.Format(time.DateTime),
+		UpdateTag: singleTag(node.UpdatedAt),
 		Key:       node.Code,
 		ServerConfig: v1.ServerConfig{
 			Auth: v1.AuthServerConfig{
@@ -130,7 +130,7 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 		data.ServerConfig.QUICBindPort = 0
 	}
 
-	go utils.Retry(func() error {
+	retryPush("node", e.code, func() error {
 		var relay string
 		if err := e.client.Call("server_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -138,9 +138,10 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -161,7 +162,7 @@ func (e *ARpcNodeEngine) CustomDomain(tx *query.Query, domain, cert, key string,
 		Key:        key,
 		ForceHttps: forceHttps,
 	}
-	go utils.Retry(func() error {
+	retryPush("node", e.code, func() error {
 		var relay string
 		if err := e.client.Call("server_domain_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -169,15 +170,16 @@ func (e *ARpcNodeEngine) CustomDomain(tx *query.Query, domain, cert, key string,
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcNodeEngine) RemoveDomain(tx *query.Query, domain string, purgeCert bool) error {
 	var data = ServerDomainRemove{Domain: domain, PurgeCert: purgeCert}
-	go utils.Retry(func() error {
+	retryPush("node", e.code, func() error {
 		var relay string
 		if err := e.client.Call("server_domain_remove", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -185,9 +187,10 @@ func (e *ARpcNodeEngine) RemoveDomain(tx *query.Query, domain string, purgeCert 
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 

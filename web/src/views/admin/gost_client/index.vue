@@ -166,6 +166,12 @@ const statusText = (row) => {
   return row?.online === 1 ? '在线' : '离线'
 }
 
+const osText = (os) => {
+  if (!os) return '未知'
+  const map = {windows: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android'}
+  return map[os] || os
+}
+
 const openObsModal = (row) => {
   state.value.obs.code = row.code
   obsFunc()
@@ -255,6 +261,7 @@ onBeforeMount(() => {
             <div>
               <span>所属用户：{{ row.userAccount }}</span><br>
               <span>版本：{{ row.version || '未知' }}</span><br>
+              <span>系统：{{ osText(row.os) }}</span><br>
               <span>上线时间：{{ row.lastTime || '未知' }}</span><br>
               <span>流量( IN | OUT )：{{ flowFormat(row.inputBytes) + ' | ' + flowFormat(row.outputBytes) }}</span><br>
             </div>

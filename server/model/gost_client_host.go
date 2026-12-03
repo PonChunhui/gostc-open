@@ -16,8 +16,6 @@ type GostClientHost struct {
 	CustomDomainMatcher int        `gorm:"column:custom_domain_matcher;size:1;comment:是否为泛域名"`
 	CertCode            string     `gorm:"column:cert_code;index;comment:引用证书管理证书Code"`
 	NodeCode            string     `gorm:"column:node_code;index;comment:节点编号"`
-	BackupNodeCode      string     `gorm:"column:backup_node_code;index;comment:备用节点编号"`
-	FailoverEnable      int        `gorm:"column:failover_enable;size:1;default:2;comment:故障转移"`
 	Node                GostNode   `gorm:"foreignKey:NodeCode;references:Code"`
 	ClientCode          string     `gorm:"column:client_code;index;comment:客户端编号"`
 	Client              GostClient `gorm:"foreignKey:ClientCode;references:Code"`

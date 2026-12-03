@@ -4,6 +4,7 @@ import (
 	"net"
 	"proxy/global"
 	"proxy/pkg/proxy"
+	"proxy/pkg/review"
 	"proxy/pkg/utils"
 	"proxy/service"
 
@@ -11,6 +12,11 @@ import (
 )
 
 func InitServer() {
+	// 隧道审查镜像：无 review 段/enable=false/addr 空＝不启动；Release 时 Close（幂等）。
+	review.SetLogger(global.Logger)
+	review.Init(global.Config.Review)
+	releaseFunc = append(releaseFunc, review.Close)
+
 	httpListen, httpPort, _ := net.SplitHostPort(global.Config.HTTPAddr)
 	httpsListen, httpsPort, _ := net.SplitHostPort(global.Config.HTTPSAddr)
 

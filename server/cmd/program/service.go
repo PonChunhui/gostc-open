@@ -27,6 +27,7 @@ func (p *program) run() {
 	bootstrap.InitConfig()
 	bootstrap.InitJwt()
 	bootstrap.InitPersistence()
+	bootstrap.InitNodeRules()
 	bootstrap.InitMemory()
 	bootstrap.InitTodo()
 	bootstrap.InitTask()

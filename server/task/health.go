@@ -163,6 +163,17 @@ func probeOne(db *query.Query, it probeItem, node *model.GostNode, timeout time.
 		cache2.SetTunnelRegistered(it.Code, registered)
 	}
 
+	// D2：proxy/tunnel/p2p 面板侧无法直接探测，用客户端上报的真实运行态作 ground truth。
+	// 仅在上报新鲜且含该隧道时校正，避免面板重启后注册缓存丢失被误判为未注册。
+	if it.Type == model.TUNNEL_HEALTH_TYPE_PROXY || it.Type == model.TUNNEL_HEALTH_TYPE_TUNNEL || it.Type == model.TUNNEL_HEALTH_TYPE_P2P {
+		if runMap, fresh := cache2.GetClientRunning(it.ClientCode); fresh {
+			if r, ok := runMap[it.Code]; ok {
+				registered = r
+				cache2.SetTunnelRegistered(it.Code, registered)
+			}
+		}
+	}
+
 	status := decideHealth(online, registered, reachable)
 	if !online {
 		lastErr = "客户端离线"

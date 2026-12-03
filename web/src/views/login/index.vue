@@ -1,8 +1,8 @@
 <script setup>
-import {onBeforeMount, ref} from "vue";
+import {computed, onBeforeMount, onBeforeUnmount, ref} from "vue";
 import {useRoute} from "vue-router";
 import {useThemeVars} from "naive-ui";
-import {apiAuthCaptcha, apiAuthLogin, apiAuthLoginOtp, apiAuthRegister} from "../../api/auth/index.js";
+import {apiAuthCaptcha, apiAuthGenLoginSmsCode, apiAuthGenRegisterEmailCode, apiAuthGenRegisterSmsCode, apiAuthLogin, apiAuthLoginOtp, apiAuthLoginSms, apiAuthRegister} from "../../api/auth/index.js";
 import {localStore} from "../../store/local.js";
 import {appStore} from "../../store/app.js";
 import {requiredRule} from "../../utils/formDataRule.js";
@@ -35,17 +35,30 @@ const state = ref({
   },
   register: {
     loading: false,
+    genLoading: false,
     data: {
       account: '',
       password: '',
       captchaKey: '',
       captchaValue: '',
+      email: '',
+      emailKey: '',
+      emailCode: '',
+      phone: '',
+      phoneKey: '',
+      phoneCode: '',
     },
-    dataRules: {
-      account: requiredRule('请输入账号'),
-      password: requiredRule('请输入密码'),
-      captchaValue: requiredRule('请输入验证码'),
-    }
+  },
+  smsLogin: {
+    loading: false,
+    genLoading: false,
+    data: {
+      phone: '',
+      captchaKey: '',
+      captchaValue: '',
+      key: '',
+      code: '',
+    },
   },
   loginOtp: {
     data: {
@@ -59,12 +72,132 @@ const state = ref({
   }
 })
 
+const emailVerify = computed(() => appStore().siteConfig.registerEmailVerify === '1')
+const smsVerify = computed(() => appStore().siteConfig.registerSmsVerify === '1')
+const loginSmsVerify = computed(() => appStore().siteConfig.loginSmsVerify === '1')
+
+// 邮箱+短信验证都开启时由用户选择验证通道；只开启其一时固定为该通道
+const registerChannel = ref('email')
+const activeChannel = computed(() => {
+  if (emailVerify.value && smsVerify.value) return registerChannel.value
+  if (emailVerify.value) return 'email'
+  if (smsVerify.value) return 'sms'
+  return ''
+})
+
+const phoneRule = {
+  key: 'phone',
+  trigger: ['blur', 'input'],
+  validator: (rule, value) => {
+    if (value && !/^1\d{10}$/.test(value)) {
+      return new Error('手机号格式错误')
+    }
+    return true
+  }
+}
+
+const registerRules = computed(() => {
+  const rules = {
+    account: {...requiredRule('请输入账号'), key: 'account'},
+    password: {...requiredRule('请输入密码'), key: 'password'},
+  }
+  const ch = activeChannel.value
+  if (ch === 'email') {
+    rules.email = [
+      {...requiredRule('请输入邮箱'), key: 'email'},
+      {
+        key: 'email',
+        trigger: ['blur', 'input'],
+        validator: (rule, value) => {
+          if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+            return new Error('邮箱格式错误')
+          }
+          return true
+        }
+      }
+    ]
+    // 发送邮箱验证码后图形验证码已被消费，最终注册不再必填；重新发送时由按钮禁用条件保证填写
+    if (state.value.register.data.emailKey === '') {
+      rules.captchaValue = {...requiredRule('请输入图形验证码'), key: 'captchaValue'}
+    }
+    rules.emailCode = {...requiredRule('请输入邮箱验证码'), key: 'emailCode'}
+  } else if (ch === 'sms') {
+    rules.phone = [
+      {...requiredRule('请输入手机号'), key: 'phone'},
+      phoneRule
+    ]
+    if (state.value.register.data.phoneKey === '') {
+      rules.captchaValue = {...requiredRule('请输入图形验证码'), key: 'captchaValue'}
+    }
+    rules.phoneCode = {...requiredRule('请输入短信验证码'), key: 'phoneCode'}
+  } else {
+    rules.captchaValue = {...requiredRule('请输入验证码'), key: 'captchaValue'}
+  }
+  return rules
+})
+
+const smsLoginRules = computed(() => {
+  const rules = {
+    phone: [
+      {...requiredRule('请输入手机号'), key: 'phone'},
+      phoneRule
+    ],
+    code: {...requiredRule('请输入短信验证码'), key: 'code'},
+  }
+  if (state.value.smsLogin.data.key === '') {
+    rules.captchaValue = {...requiredRule('请输入图形验证码'), key: 'captchaValue'}
+  }
+  return rules
+})
+
+// 60秒重发倒计时工厂（注册邮箱/注册短信/短信登录各一份）
+const makeCountdown = () => {
+  const value = ref(0)
+  let timer = null
+  const stop = () => {
+    if (timer) {
+      clearInterval(timer)
+      timer = null
+    }
+    value.value = 0
+  }
+  const start = () => {
+    stop()
+    value.value = 60
+    timer = setInterval(() => {
+      value.value -= 1
+      if (value.value <= 0) {
+        stop()
+      }
+    }, 1000)
+  }
+  return {value, start, stop}
+}
+const emailCd = makeCountdown()
+const emailCountdown = emailCd.value
+const startEmailCountdown = emailCd.start
+const stopEmailCountdown = emailCd.stop
+const registerSmsCd = makeCountdown()
+const registerSmsCountdown = registerSmsCd.value
+const startRegisterSmsCountdown = registerSmsCd.start
+const stopRegisterSmsCountdown = registerSmsCd.stop
+const loginSmsCd = makeCountdown()
+const loginSmsCountdown = loginSmsCd.value
+const startLoginSmsCountdown = loginSmsCd.start
+const stopLoginSmsCountdown = loginSmsCd.stop
+onBeforeUnmount(() => {
+  stopEmailCountdown()
+  stopRegisterSmsCountdown()
+  stopLoginSmsCountdown()
+})
+
 const refreshCaptchaFunc = async () => {
   try {
     state.value.captcha.loading = true
     let res = await apiAuthCaptcha()
     state.value.login.data.captchaKey = res.data.key
     state.value.register.data.captchaKey = res.data.key
+    state.value.smsLogin.data.captchaKey = res.data.key
     state.value.captcha.src = res.data?.bs64
     state.value.captcha.security = res.data?.security
   } finally {
@@ -113,23 +246,183 @@ const loginFunc = () => {
 }
 
 const registerRef = ref()
+const genRegisterEmailCodeFunc = () => {
+  registerRef.value.validate(async (errors) => {
+    if (!errors) {
+      try {
+        state.value.register.genLoading = true
+        let res = await apiAuthGenRegisterEmailCode({
+          target: state.value.register.data.email,
+          captchaKey: state.value.register.data.captchaKey,
+          captchaValue: state.value.register.data.captchaValue,
+        })
+        state.value.register.data.emailKey = res.data
+        state.value.register.data.captchaValue = ''
+        await refreshCaptchaFunc()
+        startEmailCountdown()
+        $message.create('验证码已发送，请查收邮件', {
+          type: "success",
+          duration: 3000
+        })
+      } catch (err) {
+        await refreshCaptchaFunc()
+      } finally {
+        state.value.register.genLoading = false
+      }
+    }
+  }, (rule) => rule.key === 'email' || rule.key === 'captchaValue')
+}
+
+const genRegisterSmsCodeFunc = () => {
+  registerRef.value.validate(async (errors) => {
+    if (!errors) {
+      try {
+        state.value.register.genLoading = true
+        let res = await apiAuthGenRegisterSmsCode({
+          target: state.value.register.data.phone,
+          captchaKey: state.value.register.data.captchaKey,
+          captchaValue: state.value.register.data.captchaValue,
+        })
+        state.value.register.data.phoneKey = res.data
+        state.value.register.data.captchaValue = ''
+        await refreshCaptchaFunc()
+        startRegisterSmsCountdown()
+        $message.create('验证码已发送，请查收短信', {
+          type: "success",
+          duration: 3000
+        })
+      } catch (err) {
+        await refreshCaptchaFunc()
+      } finally {
+        state.value.register.genLoading = false
+      }
+    }
+  }, (rule) => rule.key === 'phone' || rule.key === 'captchaValue')
+}
+
+const loginSmsRef = ref()
+const genLoginSmsCodeFunc = () => {
+  loginSmsRef.value.validate(async (errors) => {
+    if (!errors) {
+      try {
+        state.value.smsLogin.genLoading = true
+        let res = await apiAuthGenLoginSmsCode({
+          target: state.value.smsLogin.data.phone,
+          captchaKey: state.value.smsLogin.data.captchaKey,
+          captchaValue: state.value.smsLogin.data.captchaValue,
+        })
+        state.value.smsLogin.data.key = res.data
+        state.value.smsLogin.data.captchaValue = ''
+        await refreshCaptchaFunc()
+        startLoginSmsCountdown()
+        $message.create('验证码已发送，请查收短信', {
+          type: "success",
+          duration: 3000
+        })
+      } catch (err) {
+        await refreshCaptchaFunc()
+      } finally {
+        state.value.smsLogin.genLoading = false
+      }
+    }
+  }, (rule) => rule.key === 'phone' || rule.key === 'captchaValue')
+}
+
+const loginSmsFunc = () => {
+  if (state.value.smsLogin.data.key === '') {
+    $message.create('请先发送短信验证码', {
+      type: "warning",
+      duration: 3000
+    })
+    return
+  }
+  loginSmsRef.value.validate(async (errors) => {
+    if (!errors) {
+      try {
+        state.value.smsLogin.loading = true
+        let res = await apiAuthLoginSms({
+          phone: state.value.smsLogin.data.phone,
+          key: state.value.smsLogin.data.key,
+          code: state.value.smsLogin.data.code,
+        })
+        if (res.data.otp === 1) {
+          // 开启TOTP的账号：切到登录页签复用两步验证表单
+          state.value.loginOtp.data.key = res.data.token
+          state.value.tabsValue = 'login'
+        } else {
+          localStore().auth.token = res.data.token
+          localStore().auth.expAt = res.data.expAt
+          window.location.reload()
+        }
+      } catch (err) {
+        // 验证码错误等失败保留key，用户可重输验证码
+      } finally {
+        state.value.smsLogin.loading = false
+      }
+    }
+  })
+}
+
 const registerFunc = () => {
-  registerRef.value.validate(async (valid) => {
-    if (!valid) {
+  const ch = activeChannel.value
+  if (ch === 'email' && state.value.register.data.emailKey === '') {
+    $message.create('请先发送邮箱验证码', {
+      type: "warning",
+      duration: 3000
+    })
+    return
+  }
+  if (ch === 'sms' && state.value.register.data.phoneKey === '') {
+    $message.create('请先发送短信验证码', {
+      type: "warning",
+      duration: 3000
+    })
+    return
+  }
+  registerRef.value.validate(async (errors) => {
+    if (!errors) {
       try {
         state.value.register.loading = true
-        await apiAuthRegister(state.value.register.data)
+        const d = state.value.register.data
+        // 只提交活动验证通道的字段
+        const payload = {account: d.account, password: d.password}
+        if (ch === 'email') {
+          payload.email = d.email
+          payload.emailKey = d.emailKey
+          payload.emailCode = d.emailCode
+        } else if (ch === 'sms') {
+          payload.phone = d.phone
+          payload.phoneKey = d.phoneKey
+          payload.phoneCode = d.phoneCode
+        } else {
+          payload.captchaKey = d.captchaKey
+          payload.captchaValue = d.captchaValue
+        }
+        await apiAuthRegister(payload)
         $message.create('注册成功', {
           type: "success",
           showIcon: false,
           duration: 3000
         })
-        state.value.login.data.account = state.value.register.data.account
-        state.value.login.data.password = state.value.register.data.password
+        state.value.login.data.account = d.account
+        state.value.login.data.password = d.password
         state.value.tabsValue = 'login'
-        state.value.register.data.account = ''
-        state.value.register.data.password = ''
+        d.account = ''
+        d.password = ''
+        d.email = ''
+        d.emailKey = ''
+        d.emailCode = ''
+        d.phone = ''
+        d.phoneKey = ''
+        d.phoneCode = ''
+        d.captchaValue = ''
+        stopEmailCountdown()
+        stopRegisterSmsCountdown()
         await refreshCaptchaFunc()
+      } catch (err) {
+        if (ch === '') {
+          await refreshCaptchaFunc()
+        }
       } finally {
         state.value.register.loading = false
       }
@@ -261,11 +554,73 @@ onBeforeMount(() => {
             </div>
           </n-tab-pane>
 
+          <n-tab-pane name="smsLogin" tab="短信登录" v-if="loginSmsVerify">
+            <n-form
+                ref="loginSmsRef"
+                :model="state.smsLogin.data"
+                :rules="smsLoginRules"
+            >
+              <n-form-item path="phone" label="手机号">
+                <n-input
+                    v-model:value="state.smsLogin.data.phone"
+                    placeholder="已绑定的手机号"
+                >
+                  <template #prefix><HomeIcon name="phone" :size="16" class="input-icon"/></template>
+                </n-input>
+              </n-form-item>
+              <n-form-item path="captchaValue" label="验证码">
+                <n-input
+                    v-model:value="state.smsLogin.data.captchaValue"
+                    placeholder="验证码"
+                />
+                <n-tooltip trigger="hover">
+                  <template #trigger>
+                    <n-spin :show="state.captcha.loading" size="small" :delay="200" style="height: 40px">
+                      <n-image
+                          height="40"
+                          @click="refreshCaptchaFunc"
+                          class="captcha-img"
+                          :src="'data:image/jpeg;base64,' + state.captcha.src"
+                          preview-disabled
+                      />
+                    </n-spin>
+                  </template>
+                  点击刷新
+                </n-tooltip>
+              </n-form-item>
+              <n-button
+                  style="width: 100%"
+                  type="primary"
+                  @click="genLoginSmsCodeFunc"
+                  :loading="state.smsLogin.genLoading"
+                  :disabled="state.smsLogin.data.phone === '' || state.smsLogin.data.captchaValue === '' || loginSmsCountdown > 0"
+              >
+                {{ loginSmsCountdown > 0 ? `重新发送(${loginSmsCountdown}s)` : (state.smsLogin.data.key ? '重新发送' : '发送短信验证码') }}
+              </n-button>
+              <div v-if="state.smsLogin.data.key !== ''" style="margin-top: 16px">
+                <n-form-item path="code" label="短信验证码">
+                  <n-input v-model:value="state.smsLogin.data.code" placeholder="短信验证码">
+                    <template #prefix><HomeIcon name="shield" :size="16" class="input-icon"/></template>
+                  </n-input>
+                </n-form-item>
+              </div>
+              <n-button :style="{width: '100%', marginTop: state.smsLogin.data.key !== '' ? '16px' : ''}" type="primary" @click="loginSmsFunc" :loading="state.smsLogin.loading">
+                登录
+              </n-button>
+            </n-form>
+            <div class="links-row">
+              <div class="links-left">
+                <n-button text size="small" @click="router.push({name: 'Home'})">返回首页</n-button>
+                <n-button text size="small" tag="a" href="/docs/" target="_blank">帮助文档</n-button>
+              </div>
+            </div>
+          </n-tab-pane>
+
           <n-tab-pane name="register" tab="注册" v-if="appStore().siteConfig.register === '1'">
             <n-form
                 ref="registerRef"
                 :model="state.register.data"
-                :rules="state.register.dataRules"
+                :rules="registerRules"
                 :show-label="false"
                 size="large"
             >
@@ -285,6 +640,28 @@ onBeforeMount(() => {
                     show-password-on="click"
                 >
                   <template #prefix><HomeIcon name="lock" :size="16" class="input-icon"/></template>
+                </n-input>
+              </n-form-item>
+              <n-form-item v-if="emailVerify && smsVerify" label="验证方式">
+                <n-radio-group v-model:value="registerChannel">
+                  <n-radio-button value="email">邮箱验证</n-radio-button>
+                  <n-radio-button value="sms">短信验证</n-radio-button>
+                </n-radio-group>
+              </n-form-item>
+              <n-form-item v-if="activeChannel === 'email'" path="email" label="邮箱">
+                <n-input
+                    v-model:value="state.register.data.email"
+                    placeholder="邮箱"
+                >
+                  <template #prefix><HomeIcon name="mail" :size="16" class="input-icon"/></template>
+                </n-input>
+              </n-form-item>
+              <n-form-item v-if="activeChannel === 'sms'" path="phone" label="手机号">
+                <n-input
+                    v-model:value="state.register.data.phone"
+                    placeholder="手机号"
+                >
+                  <template #prefix><HomeIcon name="phone" :size="16" class="input-icon"/></template>
                 </n-input>
               </n-form-item>
               <n-form-item path="captchaValue" label="验证码">
@@ -307,7 +684,41 @@ onBeforeMount(() => {
                   点击刷新
                 </n-tooltip>
               </n-form-item>
-              <n-button style="width: 100%" type="primary" @click="registerFunc" :loading="state.register.loading">
+              <n-button
+                  v-if="activeChannel === 'email'"
+                  style="width: 100%"
+                  type="primary"
+                  @click="genRegisterEmailCodeFunc"
+                  :loading="state.register.genLoading"
+                  :disabled="state.register.data.email === '' || state.register.data.captchaValue === '' || emailCountdown > 0"
+              >
+                {{ emailCountdown > 0 ? `重新发送(${emailCountdown}s)` : (state.register.data.emailKey ? '重新发送' : '发送邮箱验证码') }}
+              </n-button>
+              <n-button
+                  v-if="activeChannel === 'sms'"
+                  style="width: 100%"
+                  type="primary"
+                  @click="genRegisterSmsCodeFunc"
+                  :loading="state.register.genLoading"
+                  :disabled="state.register.data.phone === '' || state.register.data.captchaValue === '' || registerSmsCountdown > 0"
+              >
+                {{ registerSmsCountdown > 0 ? `重新发送(${registerSmsCountdown}s)` : (state.register.data.phoneKey ? '重新发送' : '发送短信验证码') }}
+              </n-button>
+              <div v-if="activeChannel === 'email' && state.register.data.emailKey !== ''" style="margin-top: 16px">
+                <n-form-item path="emailCode" label="邮箱验证码">
+                  <n-input v-model:value="state.register.data.emailCode" placeholder="邮箱验证码">
+                    <template #prefix><HomeIcon name="shield" :size="16" class="input-icon"/></template>
+                  </n-input>
+                </n-form-item>
+              </div>
+              <div v-if="activeChannel === 'sms' && state.register.data.phoneKey !== ''" style="margin-top: 16px">
+                <n-form-item path="phoneCode" label="短信验证码">
+                  <n-input v-model:value="state.register.data.phoneCode" placeholder="短信验证码">
+                    <template #prefix><HomeIcon name="shield" :size="16" class="input-icon"/></template>
+                  </n-input>
+                </n-form-item>
+              </div>
+              <n-button :style="{width: '100%', marginTop: activeChannel !== '' ? '16px' : ''}" type="primary" @click="registerFunc" :loading="state.register.loading">
                 注册
               </n-button>
             </n-form>

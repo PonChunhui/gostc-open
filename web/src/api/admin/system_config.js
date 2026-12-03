@@ -34,6 +34,22 @@ export const apiAdminSystemConfigEmailVerify = (data) => {
     })
 }
 
+export const apiAdminSystemConfigSms = (data) => {
+    return request.request({
+        url: `${baseUrl}/sms`,
+        method: 'POST',
+        data
+    })
+}
+
+export const apiAdminSystemConfigSmsVerify = (data) => {
+    return request.request({
+        url: `${baseUrl}/smsVerify`,
+        method: 'POST',
+        data
+    })
+}
+
 export const apiAdminSystemConfigQuery = (data) => {
     return request.request({
         url: `${baseUrl}/query`,

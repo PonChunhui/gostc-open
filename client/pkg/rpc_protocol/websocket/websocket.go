@@ -9,10 +9,12 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
+	"gostc-sub/pkg/env"
 )
 
 var (
@@ -23,6 +25,14 @@ var (
 	// ErrInvalidMessageType .
 	ErrInvalidMessageType = errors.New("invalid message type")
 )
+
+// InsecureSkipVerify A5：控制 wss 控制面是否跳过 TLS 证书校验，默认 false（校验开启）。
+// 控制面是配置推送通道，被中间人劫持等于全部隧道被劫持，故默认校验。
+// 存量自签证书部署可设环境变量 GOSTC_RPC_INSECURE_SKIP_VERIFY=true 恢复旧行为（发布说明需标注此默认值变化）。
+var InsecureSkipVerify = env.GetEnv("GOSTC_RPC_INSECURE_SKIP_VERIFY", false)
+
+// HandshakeTimeout A5：WebSocket 握手超时，避免默认无超时导致长时间挂起。
+var HandshakeTimeout = time.Duration(env.GetEnv("GOSTC_RPC_HANDSHAKE_TIMEOUT_SEC", 10)) * time.Second
 
 // Listener .
 type Listener struct {
@@ -77,6 +87,10 @@ type Conn struct {
 	*websocket.Conn
 	chHandler chan func()
 	buffer    []byte
+	// writeMu 串行化对底层 websocket 的写。gorilla/websocket 要求同一时刻最多一个
+	// goroutine 调用写方法；arpc 的 Keepalive 心跳 ping 会直接写连接，与 sendLoop
+	// 的消息发送并发，缺锁会触发 "concurrent write to websocket connection" panic。
+	writeMu sync.Mutex
 }
 
 // HandleWebsocket .
@@ -112,6 +126,8 @@ func (c *Conn) Read(b []byte) (int, error) {
 
 // Write .
 func (c *Conn) Write(b []byte) (int, error) {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	err := c.WriteMessage(websocket.BinaryMessage, b)
 	if err == nil {
 		return len(b), nil
@@ -152,14 +168,15 @@ func Listen(addr string, upgrader *websocket.Upgrader) (net.Listener, error) {
 
 // Dial wraps websocket dial
 func Dial(url string, header http.Header, args ...interface{}) (net.Conn, error) {
-	dialer := websocket.DefaultDialer
-	if dialer.TLSClientConfig == nil {
-		dialer.TLSClientConfig = &tls.Config{}
+	// A5：每次 Dial 使用独立 Dialer，不再修改全局 websocket.DefaultDialer，消除并发 Dial 互相覆盖的竞态。
+	dialer := &websocket.Dialer{
+		Proxy:             http.ProxyFromEnvironment,
+		HandshakeTimeout:  HandshakeTimeout,
+		EnableCompression: true,
+		TLSClientConfig:   &tls.Config{InsecureSkipVerify: InsecureSkipVerify},
 	}
-	dialer.TLSClientConfig.InsecureSkipVerify = true
 	if len(args) > 0 {
-		d, ok := args[0].(*websocket.Dialer)
-		if ok {
+		if d, ok := args[0].(*websocket.Dialer); ok {
 			dialer = d
 		}
 	}

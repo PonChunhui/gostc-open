@@ -56,8 +56,6 @@ type Item struct {
 	HealthCheckInterval  int    `json:"healthCheckInterval"`
 	HealthCheckTimeout   int    `json:"healthCheckTimeout"`
 	HealthCheckMaxFailed int    `json:"healthCheckMaxFailed"`
-	BackupNodeCode       string `json:"backupNodeCode"`
-	FailoverEnable       int    `json:"failoverEnable"`
 }
 
 type ItemMatcher struct {
@@ -190,8 +188,6 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 			HealthCheckInterval:  forward.HealthCheckInterval,
 			HealthCheckTimeout:   forward.HealthCheckTimeout,
 			HealthCheckMaxFailed: forward.HealthCheckMaxFailed,
-			BackupNodeCode:       forward.BackupNodeCode,
-			FailoverEnable:       forward.FailoverEnable,
 		})
 	}
 	return list, total

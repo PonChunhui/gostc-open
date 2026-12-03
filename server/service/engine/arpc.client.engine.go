@@ -97,7 +97,7 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 	}
 	var data = HostConfig{
 		Key:       host.Code,
-		UpdateTag: host.UpdatedAt.Format(time.DateTime) + "#" + host.Node.UpdatedAt.Format(time.DateTime),
+		UpdateTag: tunnelTag(host.UpdatedAt, host.Node.UpdatedAt),
 		BaseCfg:   e.generateServerCommonCfg(host.PoolCount, host.Node, *auth),
 		IsHttps:   host.TargetHttps == 1,
 		Http: HTTPProxyConfig{
@@ -137,7 +137,7 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 		},
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("host_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -145,14 +145,15 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveHost(tx *query.Query, host model.GostClientHost, node model.GostNode) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", host.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -160,9 +161,10 @@ func (e *ARpcClientEngine) RemoveHost(tx *query.Query, host model.GostClientHost
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -185,7 +187,7 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 	bwLimit, bwMode := forwardBandwidth(*forward)
 	var data = ForwardConfig{
 		Key:       forward.Code,
-		UpdateTag: forward.UpdatedAt.Format(time.DateTime) + "#" + forward.Node.UpdatedAt.Format(time.DateTime),
+		UpdateTag: tunnelTag(forward.UpdatedAt, forward.Node.UpdatedAt),
 		BaseCfg:   e.generateServerCommonCfg(forward.PoolCount, forward.Node, *auth),
 		PortRange: forward.PortRange,
 		TCP: TCPProxyConfig{
@@ -300,7 +302,7 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 		}(),
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("forward_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -308,14 +310,15 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveForward(tx *query.Query, forward model.GostClientForward) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", forward.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -323,9 +326,10 @@ func (e *ARpcClientEngine) RemoveForward(tx *query.Query, forward model.GostClie
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -345,7 +349,7 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 	}
 	var data = TunnelConfig{
 		Key:       tunnel.Code,
-		UpdateTag: tunnel.UpdatedAt.Format(time.DateTime) + "#" + tunnel.Node.UpdatedAt.Format(time.DateTime),
+		UpdateTag: tunnelTag(tunnel.UpdatedAt, tunnel.Node.UpdatedAt),
 		BaseCfg:   e.generateServerCommonCfg(tunnel.PoolCount, tunnel.Node, *auth),
 		STCP: STCPProxyConfig{
 			STCPProxyConfig: v1.STCPProxyConfig{
@@ -397,7 +401,7 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 		},
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("tunnel_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -405,14 +409,15 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveTunnel(tx *query.Query, tunnel model.GostClientTunnel, node model.GostNode) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", tunnel.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -420,9 +425,10 @@ func (e *ARpcClientEngine) RemoveTunnel(tx *query.Query, tunnel model.GostClient
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -444,7 +450,7 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 
 	var data = P2PConfig{
 		Key:       p2p.Code,
-		UpdateTag: p2p.UpdatedAt.Format(time.DateTime) + "#" + p2p.Node.UpdatedAt.Format(time.DateTime),
+		UpdateTag: tunnelTag(p2p.UpdatedAt, p2p.Node.UpdatedAt),
 		BaseCfg:   e.generateServerCommonCfg(p2p.PoolCount, p2p.Node, *auth),
 		XTCP: XTCPProxyConfig{
 			XTCPProxyConfig: v1.XTCPProxyConfig{
@@ -499,7 +505,7 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		data.STCP = STCPProxyConfig{}
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("p2p_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -507,14 +513,15 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveP2P(tx *query.Query, p2p model.GostClientP2P) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", p2p.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -522,9 +529,10 @@ func (e *ARpcClientEngine) RemoveP2P(tx *query.Query, p2p model.GostClientP2P) e
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -558,10 +566,10 @@ func (e *ARpcClientEngine) ProxyConfig(tx *query.Query, proxyCode string) error 
 		Limiter:        fmt.Sprintf("%dKB", proxy.Limiter*128),
 		UseEncryption:  proxy.UseEncryption,
 		UseCompression: proxy.UseCompression,
-		UpdateTag:      proxy.UpdatedAt.Format(time.DateTime) + "#" + proxy.Node.UpdatedAt.Format(time.DateTime),
+		UpdateTag:      tunnelTag(proxy.UpdatedAt, proxy.Node.UpdatedAt),
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("proxy_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -569,14 +577,15 @@ func (e *ARpcClientEngine) ProxyConfig(tx *query.Query, proxyCode string) error 
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveProxy(tx *query.Query, proxy model.GostClientProxy) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", proxy.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -584,9 +593,10 @@ func (e *ARpcClientEngine) RemoveProxy(tx *query.Query, proxy model.GostClientPr
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -601,6 +611,13 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 		Transport: v1.ClientTransportConfig{
 			Protocol:  node.Protocol,
 			PoolCount: poolCount,
+			// E2：数据面 TLS 开关，nil 沿用 frp 默认（启用），可经配置 data-plane-tls 显式控制。
+			TLS: v1.TLSClientConfig{Enable: global.Config.DataPlaneTLS},
+			// 一期 FR1：调短 frpc 心跳与 tcpmux keepalive，加快客户端对节点静默死亡的感知
+			// （内核默认心跳 30s/90s、tcpmux keepalive 30s；tcpmux 开启时应用层心跳默认禁用）。
+			HeartbeatInterval:       int64(global.Config.Health.HeartbeatIntervalSecOr()),
+			HeartbeatTimeout:        int64(global.Config.Health.HeartbeatTimeoutSecOr()),
+			TCPMuxKeepaliveInterval: int64(global.Config.Health.HeartbeatIntervalSecOr()),
 		},
 		Metadatas: map[string]string{
 			"user":     auth.User,
@@ -624,11 +641,11 @@ func (e *ARpcClientEngine) CustomCfgConfig(tx *query.Query, cfgCode string) erro
 
 	var data = CustomCfgConfig{
 		Key:       cfg.Code,
-		UpdateTag: cfg.UpdatedAt.Format(time.DateTime),
+		UpdateTag: singleTag(cfg.UpdatedAt),
 		Type:      cfg.ContentType,
 		Content:   cfg.Content,
 	}
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("custom_cfg_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -636,14 +653,15 @@ func (e *ARpcClientEngine) CustomCfgConfig(tx *query.Query, cfgCode string) erro
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveCustomCfg(tx *query.Query, cfgCode string) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", cfgCode, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -651,8 +669,9 @@ func (e *ARpcClientEngine) RemoveCustomCfg(tx *query.Query, cfgCode string) erro
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }

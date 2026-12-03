@@ -483,6 +483,9 @@ func newReverseProxy(u *url.URL, rewrite bool, sni, origin string) (*httputil.Re
 				r.Out.Header.Set("Origin", o)
 			}
 		}
+
+		// 隧道审查：请求采样（capped tee，关闭态零开销）
+		sampleRequest(r)
 	}
 	transport := http.Transport{
 		TLSClientConfig: &tls.Config{
@@ -509,6 +512,10 @@ func newReverseProxy(u *url.URL, rewrite bool, sni, origin string) (*httputil.Re
 		if resp.StatusCode == http.StatusSwitchingProtocols {
 			return nil
 		}
+
+		// 隧道审查：响应采样（101 已跳过；capped tee，关闭态零开销）。
+		// 须在 Location 改写分支之前，保证无 Location 的响应也被采样。
+		sampleResponse(resp)
 
 		loc := resp.Header.Get("Location")
 		if loc == "" {

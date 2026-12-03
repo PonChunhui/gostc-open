@@ -60,6 +60,32 @@ func EmailVerify(c *gin.Context) {
 	bean.Response.Ok(c)
 }
 
+func Sms(c *gin.Context) {
+	var req service.SmsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	if err := svr.Sms(req); err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.Ok(c)
+}
+
+func SmsVerify(c *gin.Context) {
+	var req service.SmsVerifyReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	if err := svr.SmsVerify(req); err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.Ok(c)
+}
+
 func Query(c *gin.Context) {
 	var req service.QueryReq
 	if err := c.ShouldBindJSON(&req); err != nil {

@@ -9,3 +9,27 @@ export const apiAdminGostNodeRuleList = (data) => {
         data
     })
 }
+
+export const apiAdminGostNodeRuleCreate = (data) => {
+    return request.request({
+        url: `${baseUrl}/create`,
+        method: 'POST',
+        data
+    })
+}
+
+export const apiAdminGostNodeRuleUpdate = (data) => {
+    return request.request({
+        url: `${baseUrl}/update`,
+        method: 'POST',
+        data
+    })
+}
+
+export const apiAdminGostNodeRuleDelete = (data) => {
+    return request.request({
+        url: `${baseUrl}/delete`,
+        method: 'POST',
+        data
+    })
+}
