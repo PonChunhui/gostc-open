@@ -9,6 +9,7 @@ import (
 	"server/pkg/utils"
 	"server/repository"
 	cache2 "server/repository/cache"
+	"server/repository/query"
 	"server/service/common/warn_msg"
 	"time"
 )
@@ -21,45 +22,46 @@ type PageReq struct {
 }
 
 type Item struct {
-	Code                 string     `json:"code"`
-	Name                 string     `json:"name"`
-	TargetIp             string     `json:"targetIp"`
-	TargetPort           string     `json:"targetPort"`
-	TargetHttps          int        `json:"targetHttps"`
-	DomainPrefix         string     `json:"domainPrefix"`
-	DomainFull           string     `json:"domainFull"`
-	CustomDomain         string     `json:"customDomain"`
-	CustomCert           string     `json:"customCert"`
-	CustomKey            string     `json:"customKey"`
-	CustomEnable         int        `json:"customEnable"`
-	CustomForceHttps     int        `json:"customForceHttps"`
-	CustomDomainMatcher  int        `json:"customDomainMatcher"`
-	CertCode             string     `json:"certCode"`
-	Node                 ItemNode   `json:"node"`
-	Client               ItemClient `json:"client"`
-	Config               ItemConfig `json:"config"`
-	Enable               int        `json:"enable"`
-	Status               int        `json:"status"`
-	WarnMsg              string     `json:"warnMsg"`
-	CreatedAt            string     `json:"createdAt"`
-	InputBytes           int64      `json:"inputBytes"`
-	OutputBytes          int64      `json:"outputBytes"`
-	WhiteEnable          int        `json:"whiteEnable"`
-	WhiteList            []string   `json:"whiteList"`
-	BlackEnable          int        `json:"blackEnable"`
-	BlackList            []string   `json:"blackList"`
-	UseEncryption        int        `json:"useEncryption"`
-	UseCompression       int        `json:"useCompression"`
-	PoolCount            int        `json:"poolCount"`
-	Locations            []string   `json:"locations"`
-	HostHeaderRewrite    string     `json:"hostHeaderRewrite"`
-	LoadBalancerGroup    string     `json:"loadBalancerGroup"`
-	LoadBalancerGroupKey string     `json:"loadBalancerGroupKey"`
-	HealthCheckType      string     `json:"healthCheckType"`
-	HealthCheckPath      string     `json:"healthCheckPath"`
-	HealthCheckInterval  int        `json:"healthCheckInterval"`
-	HealthCheckTimeout   int        `json:"healthCheckTimeout"`
-	HealthCheckMaxFailed int        `json:"healthCheckMaxFailed"`
+	Code                  string     `json:"code"`
+	Name                  string     `json:"name"`
+	TargetIp              string     `json:"targetIp"`
+	TargetPort            string     `json:"targetPort"`
+	TargetHttps           int        `json:"targetHttps"`
+	DomainPrefix          string     `json:"domainPrefix"`
+	DomainFull            string     `json:"domainFull"`
+	CustomDomain          string     `json:"customDomain"`
+	CustomCert            string     `json:"customCert"`
+	CustomKey             string     `json:"customKey"`
+	CustomEnable          int        `json:"customEnable"`
+	CustomForceHttps      int        `json:"customForceHttps"`
+	CustomDomainMatcher   int        `json:"customDomainMatcher"`
+	CertCode              string     `json:"certCode"`
+	Node                  ItemNode   `json:"node"`
+	Client                ItemClient `json:"client"`
+	Config                ItemConfig `json:"config"`
+	Enable                int        `json:"enable"`
+	Status                int        `json:"status"`
+	WarnMsg               string     `json:"warnMsg"`
+	CreatedAt             string     `json:"createdAt"`
+	InputBytes            int64      `json:"inputBytes"`
+	OutputBytes           int64      `json:"outputBytes"`
+	WhiteEnable           int        `json:"whiteEnable"`
+	WhiteList             []string   `json:"whiteList"`
+	BlackEnable           int        `json:"blackEnable"`
+	BlackList             []string   `json:"blackList"`
+	UseEncryption         int        `json:"useEncryption"`
+	UseCompression        int        `json:"useCompression"`
+	PoolCount             int        `json:"poolCount"`
+	Locations             []string   `json:"locations"`
+	HostHeaderRewrite     string     `json:"hostHeaderRewrite"`
+	LoadBalancerGroup     string     `json:"loadBalancerGroup"`
+	LoadBalancerGroupCode string     `json:"loadBalancerGroupCode"`
+	LoadBalancerGroupName string     `json:"loadBalancerGroupName"`
+	HealthCheckType       string     `json:"healthCheckType"`
+	HealthCheckPath       string     `json:"healthCheckPath"`
+	HealthCheckInterval   int        `json:"healthCheckInterval"`
+	HealthCheckTimeout    int        `json:"healthCheckTimeout"`
+	HealthCheckMaxFailed  int        `json:"healthCheckMaxFailed"`
 }
 
 type ItemClient struct {
@@ -156,29 +158,42 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 				//CLimiter:     host.CLimiter,
 				ExpAt: time.Unix(host.ExpAt, 0).Format(time.DateTime),
 			},
-			Enable:               host.Enable,
-			Status:               host.Status,
-			WarnMsg:              warn_msg.GetHostWarnMsg(*host),
-			CreatedAt:            host.CreatedAt.Format(time.DateTime),
-			InputBytes:           obsInfo.InputBytes,
-			OutputBytes:          obsInfo.OutputBytes,
-			WhiteEnable:          host.WhiteEnable,
-			WhiteList:            host.GetWhiteList(),
-			BlackEnable:          host.BlackEnable,
-			BlackList:            host.GetBlackList(),
-			UseEncryption:        host.UseEncryption,
-			UseCompression:       host.UseCompression,
-			PoolCount:            host.PoolCount,
-			Locations:            host.GetLocations(),
-			HostHeaderRewrite:    host.HostHeaderRewrite,
-			LoadBalancerGroup:    host.LoadBalancerGroup,
-			LoadBalancerGroupKey: host.LoadBalancerGroupKey,
-			HealthCheckType:      host.HealthCheckType,
-			HealthCheckPath:      host.HealthCheckPath,
-			HealthCheckInterval:  host.HealthCheckInterval,
-			HealthCheckTimeout:   host.HealthCheckTimeout,
-			HealthCheckMaxFailed: host.HealthCheckMaxFailed,
+			Enable:                host.Enable,
+			Status:                host.Status,
+			WarnMsg:               warn_msg.GetHostWarnMsg(*host),
+			CreatedAt:             host.CreatedAt.Format(time.DateTime),
+			InputBytes:            obsInfo.InputBytes,
+			OutputBytes:           obsInfo.OutputBytes,
+			WhiteEnable:           host.WhiteEnable,
+			WhiteList:             host.GetWhiteList(),
+			BlackEnable:           host.BlackEnable,
+			BlackList:             host.GetBlackList(),
+			UseEncryption:         host.UseEncryption,
+			UseCompression:        host.UseCompression,
+			PoolCount:             host.PoolCount,
+			Locations:             host.GetLocations(),
+			HostHeaderRewrite:     host.HostHeaderRewrite,
+			LoadBalancerGroup:     host.LoadBalancerGroup,
+			LoadBalancerGroupCode: host.LoadBalancerGroupCode,
+			LoadBalancerGroupName: groupName(db, host.LoadBalancerGroupCode),
+			HealthCheckType:       host.HealthCheckType,
+			HealthCheckPath:       host.HealthCheckPath,
+			HealthCheckInterval:   host.HealthCheckInterval,
+			HealthCheckTimeout:    host.HealthCheckTimeout,
+			HealthCheckMaxFailed:  host.HealthCheckMaxFailed,
 		})
 	}
 	return list, total
+}
+
+// groupName 解析托管组展示名（密钥不返回用户）。
+func groupName(db *query.Query, groupCode string) string {
+	if groupCode == "" {
+		return ""
+	}
+	group, _ := db.GostLoadBalancerGroup.Where(db.GostLoadBalancerGroup.Code.Eq(groupCode)).First()
+	if group == nil {
+		return ""
+	}
+	return group.Name
 }

@@ -30,8 +30,9 @@ type GostClientHost struct {
 	PoolCount            int        `gorm:"column:pool_count;default:0;comment:复用连接数量"`
 	Locations            string     `gorm:"column:locations;comment:HTTP路由locations(JSON数组)"`
 	HostHeaderRewrite    string     `gorm:"column:host_header_rewrite;comment:回源Host改写"`
-	LoadBalancerGroup    string     `gorm:"column:load_balancer_group;comment:负载均衡组"`
-	LoadBalancerGroupKey string     `gorm:"column:load_balancer_group_key;comment:负载均衡组密钥"`
+	LoadBalancerGroup    string     `gorm:"column:load_balancer_group;comment:负载均衡组(旧版自由文本)"`
+	LoadBalancerGroupKey string     `gorm:"column:load_balancer_group_key;comment:负载均衡组密钥(旧版自由文本)"`
+	LoadBalancerGroupCode string    `gorm:"column:load_balancer_group_code;index;size:100;comment:所属托管负载均衡组"`
 	HealthCheckType      string     `gorm:"column:health_check_type;comment:健康检查类型tcp/http"`
 	HealthCheckPath      string     `gorm:"column:health_check_path;comment:健康检查路径"`
 	HealthCheckInterval  int        `gorm:"column:health_check_interval;default:0;comment:健康检查间隔秒"`

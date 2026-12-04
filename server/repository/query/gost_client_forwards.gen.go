@@ -60,7 +60,9 @@ func newGostClientForward(db *gorm.DB, opts ...gen.DOOption) gostClientForward {
 	_gostClientForward.PortRange = field.NewString(tableName, "port_range")
 	_gostClientForward.LoadBalancerGroup = field.NewString(tableName, "load_balancer_group")
 	_gostClientForward.LoadBalancerGroupKey = field.NewString(tableName, "load_balancer_group_key")
+	_gostClientForward.LoadBalancerGroupCode = field.NewString(tableName, "load_balancer_group_code")
 	_gostClientForward.HealthCheckType = field.NewString(tableName, "health_check_type")
+	_gostClientForward.HealthCheckPath = field.NewString(tableName, "health_check_path")
 	_gostClientForward.HealthCheckInterval = field.NewInt(tableName, "health_check_interval")
 	_gostClientForward.HealthCheckTimeout = field.NewInt(tableName, "health_check_timeout")
 	_gostClientForward.HealthCheckMaxFailed = field.NewInt(tableName, "health_check_max_failed")
@@ -73,6 +75,7 @@ func newGostClientForward(db *gorm.DB, opts ...gen.DOOption) gostClientForward {
 	_gostClientForward.Amount = field.NewField(tableName, "amount")
 	_gostClientForward.Limiter = field.NewInt(tableName, "limiter")
 	_gostClientForward.RLimiter = field.NewInt(tableName, "r_limiter")
+	_gostClientForward.ConnRate = field.NewInt(tableName, "conn_rate")
 	_gostClientForward.CLimiter = field.NewInt(tableName, "c_limiter")
 	_gostClientForward.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostClientForward.ExpAt = field.NewInt64(tableName, "exp_at")
@@ -128,56 +131,59 @@ func newGostClientForward(db *gorm.DB, opts ...gen.DOOption) gostClientForward {
 type gostClientForward struct {
 	gostClientForwardDo
 
-	ALL                  field.Asterisk
-	Id                   field.Int
-	Code                 field.String // code
-	AllowEdit            field.Int    // 是否可编辑
-	AllowDel             field.Int    // 是否可删除
-	Version              field.Int64
-	CreatedAt            field.Time
-	UpdatedAt            field.Time
-	Name                 field.String // 名称
-	TargetIp             field.String // 内网IP
-	TargetPort           field.String // 内网端口
-	Port                 field.String // 访问端口
-	ProxyProtocol        field.Int    // 代理协议
-	NodeCode             field.String // 节点编号
-	ClientCode           field.String // 客户端编号
-	UserCode             field.String // 用户编号
-	Enable               field.Int    // 启用状态
-	Status               field.Int    // 状态
-	BanReason            field.String // 封禁原因
-	MatcherEnable        field.Int    // 是否开启匹配规则
-	Matcher              field.String // 匹配规则
-	TcpMatcher           field.String // 规则匹配
-	SSHMatcher           field.String // 规则匹配
-	UseEncryption        field.Int    // 加密
-	UseCompression       field.Int    // 压缩
-	PoolCount            field.Int    // 复用连接数量
-	Multiplexer          field.String // 复用器httpconnect/tcpmux
-	RouteByHTTPUser      field.String // 按HTTP用户路由
-	BandwidthLimit       field.String // 带宽限制如1MB(空=套餐限速)
-	BandwidthMode        field.String // 带宽限制端client/server
-	PortRange            field.String // 范围端口如8000-8010
-	LoadBalancerGroup    field.String // 负载均衡组
-	LoadBalancerGroupKey field.String // 负载均衡组密钥
-	HealthCheckType      field.String // 健康检查类型tcp/http
-	HealthCheckInterval  field.Int    // 健康检查间隔秒
-	HealthCheckTimeout   field.Int    // 健康检查超时秒
-	HealthCheckMaxFailed field.Int    // 健康检查最大失败次数
-	WhiteEnable          field.Int    // 是否启用准入控制
-	WhiteList            field.String // 白名单
-	BlackEnable          field.Int    // 是否启用黑名单
-	BlackList            field.String // 黑名单
-	ChargingType         field.Int    // 计费方式
-	Cycle                field.Int    // 计费周期(天)
-	Amount               field.Field  // 费用
-	Limiter              field.Int    // 速度速率限制
-	RLimiter             field.Int    // 并发数量限制
-	CLimiter             field.Int    // 连接数量限制
-	LimitTotal           field.Int    // 流量包(GB),0无限制
-	ExpAt                field.Int64  // 套餐到期时间
-	Node                 gostClientForwardBelongsToNode
+	ALL                   field.Asterisk
+	Id                    field.Int
+	Code                  field.String // code
+	AllowEdit             field.Int    // 是否可编辑
+	AllowDel              field.Int    // 是否可删除
+	Version               field.Int64
+	CreatedAt             field.Time
+	UpdatedAt             field.Time
+	Name                  field.String // 名称
+	TargetIp              field.String // 内网IP
+	TargetPort            field.String // 内网端口
+	Port                  field.String // 访问端口
+	ProxyProtocol         field.Int    // 代理协议
+	NodeCode              field.String // 节点编号
+	ClientCode            field.String // 客户端编号
+	UserCode              field.String // 用户编号
+	Enable                field.Int    // 启用状态
+	Status                field.Int    // 状态
+	BanReason             field.String // 封禁原因
+	MatcherEnable         field.Int    // 是否开启匹配规则
+	Matcher               field.String // 匹配规则
+	TcpMatcher            field.String // 规则匹配
+	SSHMatcher            field.String // 规则匹配
+	UseEncryption         field.Int    // 加密
+	UseCompression        field.Int    // 压缩
+	PoolCount             field.Int    // 复用连接数量
+	Multiplexer           field.String // 复用器httpconnect/tcpmux
+	RouteByHTTPUser       field.String // 按HTTP用户路由
+	BandwidthLimit        field.String // 带宽限制如1MB(空=套餐限速)
+	BandwidthMode         field.String // 带宽限制端client/server
+	PortRange             field.String // 范围端口如8000-8010
+	LoadBalancerGroup     field.String // 负载均衡组(旧版自由文本)
+	LoadBalancerGroupKey  field.String // 负载均衡组密钥(旧版自由文本)
+	LoadBalancerGroupCode field.String // 所属托管负载均衡组
+	HealthCheckType       field.String // 健康检查类型tcp/http
+	HealthCheckPath       field.String // 健康检查路径(http)
+	HealthCheckInterval   field.Int    // 健康检查间隔秒
+	HealthCheckTimeout    field.Int    // 健康检查超时秒
+	HealthCheckMaxFailed  field.Int    // 健康检查最大失败次数
+	WhiteEnable           field.Int    // 是否启用准入控制
+	WhiteList             field.String // 白名单
+	BlackEnable           field.Int    // 是否启用黑名单
+	BlackList             field.String // 黑名单
+	ChargingType          field.Int    // 计费方式
+	Cycle                 field.Int    // 计费周期(天)
+	Amount                field.Field  // 费用
+	Limiter               field.Int    // 速度速率限制
+	RLimiter              field.Int    // 并发数量限制
+	ConnRate              field.Int    // 新建连接速率限制(个/秒),0不限
+	CLimiter              field.Int    // 连接数量限制
+	LimitTotal            field.Int    // 流量包(GB),0无限制
+	ExpAt                 field.Int64  // 套餐到期时间
+	Node                  gostClientForwardBelongsToNode
 
 	Client gostClientForwardBelongsToClient
 
@@ -230,7 +236,9 @@ func (g *gostClientForward) updateTableName(table string) *gostClientForward {
 	g.PortRange = field.NewString(table, "port_range")
 	g.LoadBalancerGroup = field.NewString(table, "load_balancer_group")
 	g.LoadBalancerGroupKey = field.NewString(table, "load_balancer_group_key")
+	g.LoadBalancerGroupCode = field.NewString(table, "load_balancer_group_code")
 	g.HealthCheckType = field.NewString(table, "health_check_type")
+	g.HealthCheckPath = field.NewString(table, "health_check_path")
 	g.HealthCheckInterval = field.NewInt(table, "health_check_interval")
 	g.HealthCheckTimeout = field.NewInt(table, "health_check_timeout")
 	g.HealthCheckMaxFailed = field.NewInt(table, "health_check_max_failed")
@@ -243,6 +251,7 @@ func (g *gostClientForward) updateTableName(table string) *gostClientForward {
 	g.Amount = field.NewField(table, "amount")
 	g.Limiter = field.NewInt(table, "limiter")
 	g.RLimiter = field.NewInt(table, "r_limiter")
+	g.ConnRate = field.NewInt(table, "conn_rate")
 	g.CLimiter = field.NewInt(table, "c_limiter")
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.ExpAt = field.NewInt64(table, "exp_at")
@@ -262,7 +271,7 @@ func (g *gostClientForward) GetFieldByName(fieldName string) (field.OrderExpr, b
 }
 
 func (g *gostClientForward) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 51)
+	g.fieldMap = make(map[string]field.Expr, 54)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -295,7 +304,9 @@ func (g *gostClientForward) fillFieldMap() {
 	g.fieldMap["port_range"] = g.PortRange
 	g.fieldMap["load_balancer_group"] = g.LoadBalancerGroup
 	g.fieldMap["load_balancer_group_key"] = g.LoadBalancerGroupKey
+	g.fieldMap["load_balancer_group_code"] = g.LoadBalancerGroupCode
 	g.fieldMap["health_check_type"] = g.HealthCheckType
+	g.fieldMap["health_check_path"] = g.HealthCheckPath
 	g.fieldMap["health_check_interval"] = g.HealthCheckInterval
 	g.fieldMap["health_check_timeout"] = g.HealthCheckTimeout
 	g.fieldMap["health_check_max_failed"] = g.HealthCheckMaxFailed
@@ -308,6 +319,7 @@ func (g *gostClientForward) fillFieldMap() {
 	g.fieldMap["amount"] = g.Amount
 	g.fieldMap["limiter"] = g.Limiter
 	g.fieldMap["r_limiter"] = g.RLimiter
+	g.fieldMap["conn_rate"] = g.ConnRate
 	g.fieldMap["c_limiter"] = g.CLimiter
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["exp_at"] = g.ExpAt

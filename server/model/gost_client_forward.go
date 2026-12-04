@@ -28,9 +28,11 @@ type GostClientForward struct {
 	BandwidthLimit      string `gorm:"column:bandwidth_limit;comment:带宽限制如1MB(空=套餐限速)"`
 	BandwidthMode       string `gorm:"column:bandwidth_mode;comment:带宽限制端client/server"`
 	PortRange           string `gorm:"column:port_range;comment:范围端口如8000-8010"`
-	LoadBalancerGroup   string `gorm:"column:load_balancer_group;comment:负载均衡组"`
-	LoadBalancerGroupKey string `gorm:"column:load_balancer_group_key;comment:负载均衡组密钥"`
+	LoadBalancerGroup   string `gorm:"column:load_balancer_group;comment:负载均衡组(旧版自由文本)"`
+	LoadBalancerGroupKey string `gorm:"column:load_balancer_group_key;comment:负载均衡组密钥(旧版自由文本)"`
+	LoadBalancerGroupCode string `gorm:"column:load_balancer_group_code;index;size:100;comment:所属托管负载均衡组"`
 	HealthCheckType     string `gorm:"column:health_check_type;comment:健康检查类型tcp/http"`
+	HealthCheckPath     string `gorm:"column:health_check_path;size:255;comment:健康检查路径(http)"`
 	HealthCheckInterval int    `gorm:"column:health_check_interval;default:0;comment:健康检查间隔秒"`
 	HealthCheckTimeout  int    `gorm:"column:health_check_timeout;default:0;comment:健康检查超时秒"`
 	HealthCheckMaxFailed int   `gorm:"column:health_check_max_failed;default:0;comment:健康检查最大失败次数"`

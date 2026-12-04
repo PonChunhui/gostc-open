@@ -75,6 +75,7 @@ func InitPersistence() {
 		&model.GostNodeDomain{},
 		&model.GostNodePort{},
 		&model.GostNodeConfig{},
+		&model.GostLoadBalancerGroup{},
 		&model.FrpClientCfg{},
 		&model.GostTunnelHealth{},
 		&model.SystemAlertRule{},

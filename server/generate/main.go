@@ -26,6 +26,7 @@ func main() {
 		model.GostNodeBind{},
 		model.GostNodeRule{},
 		model.GostNodeConfig{},
+		model.GostLoadBalancerGroup{},
 		model.GostNodeDomain{},
 		model.GostNodePort{},
 		model.GostObs{},

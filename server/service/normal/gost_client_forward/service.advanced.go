@@ -21,6 +21,7 @@ type AdvancedReq struct {
 	LoadBalancerGroup    string `json:"loadBalancerGroup"`
 	LoadBalancerGroupKey string `json:"loadBalancerGroupKey"`
 	HealthCheckType      string `json:"healthCheckType"`
+	HealthCheckPath      string `json:"healthCheckPath"`
 	HealthCheckInterval  int    `json:"healthCheckInterval"`
 	HealthCheckTimeout   int    `json:"healthCheckTimeout"`
 	HealthCheckMaxFailed int    `json:"healthCheckMaxFailed"`
@@ -37,7 +38,7 @@ func (service *service) Advanced(claims jwt.Claims, req AdvancedReq) error {
 	if err := tunnel_adv.ValidatePortRange(req.PortRange); err != nil {
 		return err
 	}
-	if err := tunnel_adv.ValidateHealthCheck(req.HealthCheckType, "", req.HealthCheckInterval, req.HealthCheckTimeout, req.HealthCheckMaxFailed); err != nil {
+	if err := tunnel_adv.ValidateHealthCheck(req.HealthCheckType, req.HealthCheckPath, req.HealthCheckInterval, req.HealthCheckTimeout, req.HealthCheckMaxFailed); err != nil {
 		return err
 	}
 	return db.Transaction(func(tx *query.Query) error {
@@ -56,6 +57,7 @@ func (service *service) Advanced(claims jwt.Claims, req AdvancedReq) error {
 		forward.LoadBalancerGroup = req.LoadBalancerGroup
 		forward.LoadBalancerGroupKey = req.LoadBalancerGroupKey
 		forward.HealthCheckType = req.HealthCheckType
+		forward.HealthCheckPath = req.HealthCheckPath
 		forward.HealthCheckInterval = req.HealthCheckInterval
 		forward.HealthCheckTimeout = req.HealthCheckTimeout
 		forward.HealthCheckMaxFailed = req.HealthCheckMaxFailed

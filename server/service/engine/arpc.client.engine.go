@@ -127,6 +127,20 @@ func proxyProtocolVersion(v int) string {
 	}
 }
 
+// resolveLoadBalancer 解析成员隧道的负载均衡注入。
+// 托管组（groupCode 非空）：以组实体为准，Group=组 Code（全局唯一，防跨用户碰撞）、GroupKey=组密钥；
+// 组被停用（Enable!=1）时不注入负载均衡。未入组时回退旧版自由文本字段（向后兼容）。
+func resolveLoadBalancer(tx *query.Query, groupCode, legacyGroup, legacyKey string) v1.LoadBalancerConfig {
+	if groupCode != "" {
+		group, _ := tx.GostLoadBalancerGroup.Where(tx.GostLoadBalancerGroup.Code.Eq(groupCode)).First()
+		if group != nil && group.Enable == 1 {
+			return v1.LoadBalancerConfig{Group: group.Code, GroupKey: group.GroupKey}
+		}
+		return v1.LoadBalancerConfig{}
+	}
+	return v1.LoadBalancerConfig{Group: legacyGroup, GroupKey: legacyKey}
+}
+
 func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 	host, err := tx.GostClientHost.Preload(tx.GostClientHost.Node).Where(tx.GostClientHost.Code.Eq(hostCode)).First()
 	if err != nil {
@@ -158,11 +172,8 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 						LocalIP:   host.TargetIp,
 						LocalPort: utils.StrMustInt(host.TargetPort),
 					},
-					LoadBalancer: v1.LoadBalancerConfig{
-						Group:    host.LoadBalancerGroup,
-						GroupKey: host.LoadBalancerGroupKey,
-					},
-					HealthCheck: buildHealthCheck(host.HealthCheckType, host.HealthCheckPath, host.HealthCheckInterval, host.HealthCheckTimeout, host.HealthCheckMaxFailed),
+					LoadBalancer: resolveLoadBalancer(tx, host.LoadBalancerGroupCode, host.LoadBalancerGroup, host.LoadBalancerGroupKey),
+					HealthCheck:  buildHealthCheck(host.HealthCheckType, host.HealthCheckPath, host.HealthCheckInterval, host.HealthCheckTimeout, host.HealthCheckMaxFailed),
 				},
 				DomainConfig: v1.DomainConfig{
 					CustomDomains: []string{
@@ -247,11 +258,8 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 						LocalIP:   forward.TargetIp,
 						LocalPort: utils.StrMustInt(forward.TargetPort),
 					},
-					LoadBalancer: v1.LoadBalancerConfig{
-						Group:    forward.LoadBalancerGroup,
-						GroupKey: forward.LoadBalancerGroupKey,
-					},
-					HealthCheck: buildHealthCheck(forward.HealthCheckType, "", forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+					LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+					HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 				},
 				RemotePort: utils.StrMustInt(forward.Port),
 			},
@@ -273,11 +281,8 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 						LocalIP:   forward.TargetIp,
 						LocalPort: utils.StrMustInt(forward.TargetPort),
 					},
-					LoadBalancer: v1.LoadBalancerConfig{
-						Group:    forward.LoadBalancerGroup,
-						GroupKey: forward.LoadBalancerGroupKey,
-					},
-					HealthCheck: buildHealthCheck(forward.HealthCheckType, "", forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+					LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+					HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 				},
 				RemotePort: utils.StrMustInt(forward.Port),
 			},
@@ -303,11 +308,8 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 							LocalIP:   forward.TargetIp,
 							LocalPort: utils.StrMustInt(forward.TargetPort),
 						},
-						LoadBalancer: v1.LoadBalancerConfig{
-							Group:    forward.LoadBalancerGroup,
-							GroupKey: forward.LoadBalancerGroupKey,
-						},
-						HealthCheck: buildHealthCheck(forward.HealthCheckType, "", forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+						LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+						HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 					},
 					Multiplexer:     forward.Multiplexer,
 					RouteByHTTPUser: forward.RouteByHTTPUser,

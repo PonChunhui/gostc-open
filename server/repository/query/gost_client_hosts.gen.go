@@ -39,6 +39,7 @@ func newGostClientHost(db *gorm.DB, opts ...gen.DOOption) gostClientHost {
 	_gostClientHost.TargetIp = field.NewString(tableName, "target_ip")
 	_gostClientHost.TargetPort = field.NewString(tableName, "target_port")
 	_gostClientHost.TargetHttps = field.NewInt(tableName, "target_https")
+	_gostClientHost.ProxyProtocol = field.NewInt(tableName, "proxy_protocol")
 	_gostClientHost.DomainPrefix = field.NewString(tableName, "domain_prefix")
 	_gostClientHost.CustomDomain = field.NewString(tableName, "custom_domain")
 	_gostClientHost.CustomCert = field.NewString(tableName, "custom_cert")
@@ -59,6 +60,7 @@ func newGostClientHost(db *gorm.DB, opts ...gen.DOOption) gostClientHost {
 	_gostClientHost.HostHeaderRewrite = field.NewString(tableName, "host_header_rewrite")
 	_gostClientHost.LoadBalancerGroup = field.NewString(tableName, "load_balancer_group")
 	_gostClientHost.LoadBalancerGroupKey = field.NewString(tableName, "load_balancer_group_key")
+	_gostClientHost.LoadBalancerGroupCode = field.NewString(tableName, "load_balancer_group_code")
 	_gostClientHost.HealthCheckType = field.NewString(tableName, "health_check_type")
 	_gostClientHost.HealthCheckPath = field.NewString(tableName, "health_check_path")
 	_gostClientHost.HealthCheckInterval = field.NewInt(tableName, "health_check_interval")
@@ -73,6 +75,7 @@ func newGostClientHost(db *gorm.DB, opts ...gen.DOOption) gostClientHost {
 	_gostClientHost.Amount = field.NewField(tableName, "amount")
 	_gostClientHost.Limiter = field.NewInt(tableName, "limiter")
 	_gostClientHost.RLimiter = field.NewInt(tableName, "r_limiter")
+	_gostClientHost.ConnRate = field.NewInt(tableName, "conn_rate")
 	_gostClientHost.CLimiter = field.NewInt(tableName, "c_limiter")
 	_gostClientHost.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostClientHost.ExpAt = field.NewInt64(tableName, "exp_at")
@@ -128,56 +131,59 @@ func newGostClientHost(db *gorm.DB, opts ...gen.DOOption) gostClientHost {
 type gostClientHost struct {
 	gostClientHostDo
 
-	ALL                  field.Asterisk
-	Id                   field.Int
-	Code                 field.String // code
-	AllowEdit            field.Int    // 是否可编辑
-	AllowDel             field.Int    // 是否可删除
-	Version              field.Int64
-	CreatedAt            field.Time
-	UpdatedAt            field.Time
-	Name                 field.String // 名称
-	TargetIp             field.String // 内网IP
-	TargetPort           field.String // 内网端口
-	TargetHttps          field.Int    // 是否为Https服务
-	DomainPrefix         field.String // 域名前缀
-	CustomDomain         field.String // 自定义域名
-	CustomCert           field.String // 自定义证书
-	CustomKey            field.String // 自定义证书
-	CustomForceHttps     field.Int    // 强制HTTPS
-	CustomDomainMatcher  field.Int    // 是否为泛域名
-	CertCode             field.String // 引用证书管理证书Code
-	NodeCode             field.String // 节点编号
-	ClientCode           field.String // 客户端编号
-	UserCode             field.String // 用户编号
-	Enable               field.Int    // 启用状态
-	Status               field.Int    // 状态
-	BanReason            field.String // 封禁原因
-	UseEncryption        field.Int    // 加密
-	UseCompression       field.Int    // 压缩
-	PoolCount            field.Int    // 复用连接数量
-	Locations            field.String // HTTP路由locations(JSON数组)
-	HostHeaderRewrite    field.String // 回源Host改写
-	LoadBalancerGroup    field.String // 负载均衡组
-	LoadBalancerGroupKey field.String // 负载均衡组密钥
-	HealthCheckType      field.String // 健康检查类型tcp/http
-	HealthCheckPath      field.String // 健康检查路径
-	HealthCheckInterval  field.Int    // 健康检查间隔秒
-	HealthCheckTimeout   field.Int    // 健康检查超时秒
-	HealthCheckMaxFailed field.Int    // 健康检查最大失败次数
-	WhiteEnable          field.Int    // 是否启用准入控制
-	WhiteList            field.String // 白名单
-	BlackEnable          field.Int    // 是否启用黑名单
-	BlackList            field.String // 黑名单
-	ChargingType         field.Int    // 计费方式
-	Cycle                field.Int    // 计费周期(天)
-	Amount               field.Field  // 费用
-	Limiter              field.Int    // 速度速率限制
-	RLimiter             field.Int    // 并发数量限制
-	CLimiter             field.Int    // 连接数量限制
-	LimitTotal           field.Int    // 流量包(GB),0无限制
-	ExpAt                field.Int64  // 套餐到期时间
-	Node                 gostClientHostBelongsToNode
+	ALL                   field.Asterisk
+	Id                    field.Int
+	Code                  field.String // code
+	AllowEdit             field.Int    // 是否可编辑
+	AllowDel              field.Int    // 是否可删除
+	Version               field.Int64
+	CreatedAt             field.Time
+	UpdatedAt             field.Time
+	Name                  field.String // 名称
+	TargetIp              field.String // 内网IP
+	TargetPort            field.String // 内网端口
+	TargetHttps           field.Int    // 是否为Https服务
+	ProxyProtocol         field.Int    // 代理协议
+	DomainPrefix          field.String // 域名前缀
+	CustomDomain          field.String // 自定义域名
+	CustomCert            field.String // 自定义证书
+	CustomKey             field.String // 自定义证书
+	CustomForceHttps      field.Int    // 强制HTTPS
+	CustomDomainMatcher   field.Int    // 是否为泛域名
+	CertCode              field.String // 引用证书管理证书Code
+	NodeCode              field.String // 节点编号
+	ClientCode            field.String // 客户端编号
+	UserCode              field.String // 用户编号
+	Enable                field.Int    // 启用状态
+	Status                field.Int    // 状态
+	BanReason             field.String // 封禁原因
+	UseEncryption         field.Int    // 加密
+	UseCompression        field.Int    // 压缩
+	PoolCount             field.Int    // 复用连接数量
+	Locations             field.String // HTTP路由locations(JSON数组)
+	HostHeaderRewrite     field.String // 回源Host改写
+	LoadBalancerGroup     field.String // 负载均衡组(旧版自由文本)
+	LoadBalancerGroupKey  field.String // 负载均衡组密钥(旧版自由文本)
+	LoadBalancerGroupCode field.String // 所属托管负载均衡组
+	HealthCheckType       field.String // 健康检查类型tcp/http
+	HealthCheckPath       field.String // 健康检查路径
+	HealthCheckInterval   field.Int    // 健康检查间隔秒
+	HealthCheckTimeout    field.Int    // 健康检查超时秒
+	HealthCheckMaxFailed  field.Int    // 健康检查最大失败次数
+	WhiteEnable           field.Int    // 是否启用准入控制
+	WhiteList             field.String // 白名单
+	BlackEnable           field.Int    // 是否启用黑名单
+	BlackList             field.String // 黑名单
+	ChargingType          field.Int    // 计费方式
+	Cycle                 field.Int    // 计费周期(天)
+	Amount                field.Field  // 费用
+	Limiter               field.Int    // 速度速率限制
+	RLimiter              field.Int    // 并发数量限制
+	ConnRate              field.Int    // 新建连接速率限制(个/秒),0不限
+	CLimiter              field.Int    // 连接数量限制
+	LimitTotal            field.Int    // 流量包(GB),0无限制
+	ExpAt                 field.Int64  // 套餐到期时间
+	Node                  gostClientHostBelongsToNode
 
 	Client gostClientHostBelongsToClient
 
@@ -209,6 +215,7 @@ func (g *gostClientHost) updateTableName(table string) *gostClientHost {
 	g.TargetIp = field.NewString(table, "target_ip")
 	g.TargetPort = field.NewString(table, "target_port")
 	g.TargetHttps = field.NewInt(table, "target_https")
+	g.ProxyProtocol = field.NewInt(table, "proxy_protocol")
 	g.DomainPrefix = field.NewString(table, "domain_prefix")
 	g.CustomDomain = field.NewString(table, "custom_domain")
 	g.CustomCert = field.NewString(table, "custom_cert")
@@ -229,6 +236,7 @@ func (g *gostClientHost) updateTableName(table string) *gostClientHost {
 	g.HostHeaderRewrite = field.NewString(table, "host_header_rewrite")
 	g.LoadBalancerGroup = field.NewString(table, "load_balancer_group")
 	g.LoadBalancerGroupKey = field.NewString(table, "load_balancer_group_key")
+	g.LoadBalancerGroupCode = field.NewString(table, "load_balancer_group_code")
 	g.HealthCheckType = field.NewString(table, "health_check_type")
 	g.HealthCheckPath = field.NewString(table, "health_check_path")
 	g.HealthCheckInterval = field.NewInt(table, "health_check_interval")
@@ -243,6 +251,7 @@ func (g *gostClientHost) updateTableName(table string) *gostClientHost {
 	g.Amount = field.NewField(table, "amount")
 	g.Limiter = field.NewInt(table, "limiter")
 	g.RLimiter = field.NewInt(table, "r_limiter")
+	g.ConnRate = field.NewInt(table, "conn_rate")
 	g.CLimiter = field.NewInt(table, "c_limiter")
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.ExpAt = field.NewInt64(table, "exp_at")
@@ -262,7 +271,7 @@ func (g *gostClientHost) GetFieldByName(fieldName string) (field.OrderExpr, bool
 }
 
 func (g *gostClientHost) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 51)
+	g.fieldMap = make(map[string]field.Expr, 54)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -274,6 +283,7 @@ func (g *gostClientHost) fillFieldMap() {
 	g.fieldMap["target_ip"] = g.TargetIp
 	g.fieldMap["target_port"] = g.TargetPort
 	g.fieldMap["target_https"] = g.TargetHttps
+	g.fieldMap["proxy_protocol"] = g.ProxyProtocol
 	g.fieldMap["domain_prefix"] = g.DomainPrefix
 	g.fieldMap["custom_domain"] = g.CustomDomain
 	g.fieldMap["custom_cert"] = g.CustomCert
@@ -294,6 +304,7 @@ func (g *gostClientHost) fillFieldMap() {
 	g.fieldMap["host_header_rewrite"] = g.HostHeaderRewrite
 	g.fieldMap["load_balancer_group"] = g.LoadBalancerGroup
 	g.fieldMap["load_balancer_group_key"] = g.LoadBalancerGroupKey
+	g.fieldMap["load_balancer_group_code"] = g.LoadBalancerGroupCode
 	g.fieldMap["health_check_type"] = g.HealthCheckType
 	g.fieldMap["health_check_path"] = g.HealthCheckPath
 	g.fieldMap["health_check_interval"] = g.HealthCheckInterval
@@ -308,6 +319,7 @@ func (g *gostClientHost) fillFieldMap() {
 	g.fieldMap["amount"] = g.Amount
 	g.fieldMap["limiter"] = g.Limiter
 	g.fieldMap["r_limiter"] = g.RLimiter
+	g.fieldMap["conn_rate"] = g.ConnRate
 	g.fieldMap["c_limiter"] = g.CLimiter
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["exp_at"] = g.ExpAt

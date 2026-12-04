@@ -33,6 +33,7 @@ func newGostClientConfig(db *gorm.DB, opts ...gen.DOOption) gostClientConfig {
 	_gostClientConfig.Amount = field.NewField(tableName, "amount")
 	_gostClientConfig.Limiter = field.NewInt(tableName, "limiter")
 	_gostClientConfig.RLimiter = field.NewInt(tableName, "r_limiter")
+	_gostClientConfig.ConnRate = field.NewInt(tableName, "conn_rate")
 	_gostClientConfig.CLimiter = field.NewInt(tableName, "c_limiter")
 	_gostClientConfig.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostClientConfig.ExpAt = field.NewInt64(tableName, "exp_at")
@@ -51,6 +52,7 @@ type gostClientConfig struct {
 	Amount       field.Field // 费用
 	Limiter      field.Int   // 速度速率限制
 	RLimiter     field.Int   // 并发数量限制
+	ConnRate     field.Int   // 新建连接速率限制(个/秒),0不限
 	CLimiter     field.Int   // 连接数量限制
 	LimitTotal   field.Int   // 流量包(GB),0无限制
 	ExpAt        field.Int64 // 套餐到期时间
@@ -75,6 +77,7 @@ func (g *gostClientConfig) updateTableName(table string) *gostClientConfig {
 	g.Amount = field.NewField(table, "amount")
 	g.Limiter = field.NewInt(table, "limiter")
 	g.RLimiter = field.NewInt(table, "r_limiter")
+	g.ConnRate = field.NewInt(table, "conn_rate")
 	g.CLimiter = field.NewInt(table, "c_limiter")
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.ExpAt = field.NewInt64(table, "exp_at")
@@ -94,12 +97,13 @@ func (g *gostClientConfig) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (g *gostClientConfig) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 8)
+	g.fieldMap = make(map[string]field.Expr, 9)
 	g.fieldMap["charging_type"] = g.ChargingType
 	g.fieldMap["cycle"] = g.Cycle
 	g.fieldMap["amount"] = g.Amount
 	g.fieldMap["limiter"] = g.Limiter
 	g.fieldMap["r_limiter"] = g.RLimiter
+	g.fieldMap["conn_rate"] = g.ConnRate
 	g.fieldMap["c_limiter"] = g.CLimiter
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["exp_at"] = g.ExpAt

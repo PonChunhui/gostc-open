@@ -19,17 +19,18 @@ import (
 )
 
 type CreateReq struct {
-	Name           string `binding:"required" json:"name" label:"名称"`
-	TargetIp       string `binding:"required" json:"targetIp" label:"内网IP"`
-	TargetPort     string `binding:"required" json:"targetPort" label:"内网端口"`
-	ProxyProtocol  int    `json:"proxyProtocol"`
-	Port           string `json:"port"`
-	ClientCode     string `binding:"required" json:"clientCode" label:"客户端编号"`
-	NodeCode       string `binding:"required" json:"nodeCode" label:"节点编号"`
-	ConfigCode     string `binding:"required" json:"configCode" label:"套餐配置"`
-	UseEncryption  int    `json:"useEncryption"`
-	UseCompression int    `json:"useCompression"`
-	PoolCount      int    `json:"poolCount"`
+	Name                  string `binding:"required" json:"name" label:"名称"`
+	TargetIp              string `binding:"required" json:"targetIp" label:"内网IP"`
+	TargetPort            string `binding:"required" json:"targetPort" label:"内网端口"`
+	ProxyProtocol         int    `json:"proxyProtocol"`
+	Port                  string `json:"port"`
+	ClientCode            string `binding:"required" json:"clientCode" label:"客户端编号"`
+	NodeCode              string `binding:"required" json:"nodeCode" label:"节点编号"`
+	ConfigCode            string `binding:"required" json:"configCode" label:"套餐配置"`
+	UseEncryption         int    `json:"useEncryption"`
+	UseCompression        int    `json:"useCompression"`
+	PoolCount             int    `json:"poolCount"`
+	LoadBalancerGroupCode string `json:"loadBalancerGroupCode"`
 }
 
 func (service *service) Create(claims jwt.Claims, req CreateReq) (err error) {
@@ -124,43 +125,66 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) (err error) {
 		}
 
 		var port = req.Port
-		if port == "" {
-			port, err = GetPort(tx, *node)
-			if err != nil {
-				return err
+		var groupCode string
+		if req.LoadBalancerGroupCode != "" {
+			group, _ := tx.GostLoadBalancerGroup.Where(
+				tx.GostLoadBalancerGroup.Code.Eq(req.LoadBalancerGroupCode),
+				tx.GostLoadBalancerGroup.UserCode.Eq(claims.Code),
+			).First()
+			if group == nil {
+				return errors.New("负载均衡组不存在")
 			}
+			if group.Enable != 1 {
+				return errors.New("负载均衡组已停用")
+			}
+			if group.Type != model.GOST_LB_TYPE_TCP {
+				return errors.New("端口转发仅支持 TCP 负载均衡组")
+			}
+			if group.NodeCode != node.Code {
+				return errors.New("负载均衡组与所选节点不一致")
+			}
+			// 共享端口由组拥有，成员复用，不单独分配、不新建 GostNodePort。
+			port = group.Port
+			groupCode = group.Code
 		} else {
-			if !node_port.ValidPort(node.Code, req.Port, true) {
-				return errors.New("端口未开放或已被占用")
-			}
-			if cache2.GetNodeOnline(req.NodeCode) {
-				if !validPortAvailable(tx, node.Code, req.Port) {
-					return errors.New("端口已被占用")
+			if port == "" {
+				port, err = GetPort(tx, *node)
+				if err != nil {
+					return err
+				}
+			} else {
+				if !node_port.ValidPort(node.Code, req.Port, true) {
+					return errors.New("端口未开放或已被占用")
+				}
+				if cache2.GetNodeOnline(req.NodeCode) {
+					if !validPortAvailable(tx, node.Code, req.Port) {
+						return errors.New("端口已被占用")
+					}
 				}
 			}
-		}
-
-		if err = tx.GostNodePort.Create(&model.GostNodePort{
-			Port:     port,
-			NodeCode: node.Code,
-		}); err != nil {
-			node_port.ReleasePort(node.Code, port)
-			log.Error("端口转发，端口冲突", zap.Error(err))
-			return errors.New("操作失败")
+			if err = tx.GostNodePort.Create(&model.GostNodePort{
+				Port:     port,
+				NodeCode: node.Code,
+			}); err != nil {
+				node_port.ReleasePort(node.Code, port)
+				log.Error("端口转发，端口冲突", zap.Error(err))
+				return errors.New("操作失败")
+			}
 		}
 
 		var forward = model.GostClientForward{
-			Name:           req.Name,
-			TargetIp:       req.TargetIp,
-			TargetPort:     req.TargetPort,
-			Port:           port,
-			ProxyProtocol:  req.ProxyProtocol,
-			NodeCode:       req.NodeCode,
-			ClientCode:     req.ClientCode,
-			UserCode:       claims.Code,
-			UseEncryption:  req.UseEncryption,
-			UseCompression: req.UseCompression,
-			PoolCount:      req.PoolCount,
+			Name:                  req.Name,
+			TargetIp:              req.TargetIp,
+			TargetPort:            req.TargetPort,
+			Port:                  port,
+			ProxyProtocol:         req.ProxyProtocol,
+			NodeCode:              req.NodeCode,
+			ClientCode:            req.ClientCode,
+			UserCode:              claims.Code,
+			UseEncryption:         req.UseEncryption,
+			UseCompression:        req.UseCompression,
+			PoolCount:             req.PoolCount,
+			LoadBalancerGroupCode: groupCode,
 			GostClientConfig: model.GostClientConfig{
 				ChargingType: cfg.ChargingType,
 				Cycle:        cfg.Cycle,
@@ -174,7 +198,9 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) (err error) {
 			},
 		}
 		if err = tx.GostClientForward.Create(&forward); err != nil {
-			node_port.ReleasePort(node.Code, port)
+			if groupCode == "" {
+				node_port.ReleasePort(node.Code, port)
+			}
 			log.Error("新增用户端口转发失败", zap.Error(err))
 			return errors.New("操作失败")
 		}
@@ -185,7 +211,9 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) (err error) {
 			Password:   utils.RandStr(10, utils.AllDict),
 		}
 		if err = tx.GostAuth.Create(&auth); err != nil {
-			node_port.ReleasePort(node.Code, port)
+			if groupCode == "" {
+				node_port.ReleasePort(node.Code, port)
+			}
 			log.Error("生成授权信息失败", zap.Error(err))
 			return errors.New("操作失败")
 		}

@@ -16,48 +16,49 @@ import (
 )
 
 var (
-	Q                    = new(Query)
-	FrpClientCfg         *frpClientCfg
-	GostAuth             *gostAuth
-	GostClient           *gostClient
-	GostClientAdmission  *gostClientAdmission
-	GostClientConfig     *gostClientConfig
-	GostClientForward    *gostClientForward
-	GostClientHost       *gostClientHost
-	GostClientHostDomain *gostClientHostDomain
-	GostClientP2P        *gostClientP2P
-	GostClientProxy      *gostClientProxy
-	GostClientTunnel     *gostClientTunnel
-	GostMetric           *gostMetric
-	GostNode             *gostNode
-	GostNodeBind         *gostNodeBind
-	GostNodeConfig       *gostNodeConfig
-	GostNodeDomain       *gostNodeDomain
-	GostNodePort         *gostNodePort
-	GostNodeRule         *gostNodeRule
-	GostObs              *gostObs
-	GostTunnelHealth     *gostTunnelHealth
-	SystemAlertLog       *systemAlertLog
-	SystemAlertRule      *systemAlertRule
-	SystemApiToken       *systemApiToken
-	SystemAuditLog       *systemAuditLog
-	SystemBill           *systemBill
-	SystemCdk            *systemCdk
-	SystemCdkBatch       *systemCdkBatch
-	SystemCert           *systemCert
-	SystemClientVersion  *systemClientVersion
-	SystemConfig         *systemConfig
-	SystemNotice         *systemNotice
-	SystemOrder          *systemOrder
-	SystemReviewConfig   *systemReviewConfig
-	SystemReviewHit      *systemReviewHit
-	SystemTunnelTemplate *systemTunnelTemplate
-	SystemUser           *systemUser
-	SystemUserCheckin    *systemUserCheckin
-	SystemUserEmail      *systemUserEmail
-	SystemUserGroup      *systemUserGroup
-	SystemUserPhone      *systemUserPhone
-	SystemUserQuota      *systemUserQuota
+	Q                     = new(Query)
+	FrpClientCfg          *frpClientCfg
+	GostAuth              *gostAuth
+	GostClient            *gostClient
+	GostClientAdmission   *gostClientAdmission
+	GostClientConfig      *gostClientConfig
+	GostClientForward     *gostClientForward
+	GostClientHost        *gostClientHost
+	GostClientHostDomain  *gostClientHostDomain
+	GostClientP2P         *gostClientP2P
+	GostClientProxy       *gostClientProxy
+	GostClientTunnel      *gostClientTunnel
+	GostLoadBalancerGroup *gostLoadBalancerGroup
+	GostMetric            *gostMetric
+	GostNode              *gostNode
+	GostNodeBind          *gostNodeBind
+	GostNodeConfig        *gostNodeConfig
+	GostNodeDomain        *gostNodeDomain
+	GostNodePort          *gostNodePort
+	GostNodeRule          *gostNodeRule
+	GostObs               *gostObs
+	GostTunnelHealth      *gostTunnelHealth
+	SystemAlertLog        *systemAlertLog
+	SystemAlertRule       *systemAlertRule
+	SystemApiToken        *systemApiToken
+	SystemAuditLog        *systemAuditLog
+	SystemBill            *systemBill
+	SystemCdk             *systemCdk
+	SystemCdkBatch        *systemCdkBatch
+	SystemCert            *systemCert
+	SystemClientVersion   *systemClientVersion
+	SystemConfig          *systemConfig
+	SystemNotice          *systemNotice
+	SystemOrder           *systemOrder
+	SystemReviewConfig    *systemReviewConfig
+	SystemReviewHit       *systemReviewHit
+	SystemTunnelTemplate  *systemTunnelTemplate
+	SystemUser            *systemUser
+	SystemUserCheckin     *systemUserCheckin
+	SystemUserEmail       *systemUserEmail
+	SystemUserGroup       *systemUserGroup
+	SystemUserPhone       *systemUserPhone
+	SystemUserQuota       *systemUserQuota
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
@@ -73,6 +74,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	GostClientP2P = &Q.GostClientP2P
 	GostClientProxy = &Q.GostClientProxy
 	GostClientTunnel = &Q.GostClientTunnel
+	GostLoadBalancerGroup = &Q.GostLoadBalancerGroup
 	GostMetric = &Q.GostMetric
 	GostNode = &Q.GostNode
 	GostNodeBind = &Q.GostNodeBind
@@ -107,143 +109,146 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
-		db:                   db,
-		FrpClientCfg:         newFrpClientCfg(db, opts...),
-		GostAuth:             newGostAuth(db, opts...),
-		GostClient:           newGostClient(db, opts...),
-		GostClientAdmission:  newGostClientAdmission(db, opts...),
-		GostClientConfig:     newGostClientConfig(db, opts...),
-		GostClientForward:    newGostClientForward(db, opts...),
-		GostClientHost:       newGostClientHost(db, opts...),
-		GostClientHostDomain: newGostClientHostDomain(db, opts...),
-		GostClientP2P:        newGostClientP2P(db, opts...),
-		GostClientProxy:      newGostClientProxy(db, opts...),
-		GostClientTunnel:     newGostClientTunnel(db, opts...),
-		GostMetric:           newGostMetric(db, opts...),
-		GostNode:             newGostNode(db, opts...),
-		GostNodeBind:         newGostNodeBind(db, opts...),
-		GostNodeConfig:       newGostNodeConfig(db, opts...),
-		GostNodeDomain:       newGostNodeDomain(db, opts...),
-		GostNodePort:         newGostNodePort(db, opts...),
-		GostNodeRule:         newGostNodeRule(db, opts...),
-		GostObs:              newGostObs(db, opts...),
-		GostTunnelHealth:     newGostTunnelHealth(db, opts...),
-		SystemAlertLog:       newSystemAlertLog(db, opts...),
-		SystemAlertRule:      newSystemAlertRule(db, opts...),
-		SystemApiToken:       newSystemApiToken(db, opts...),
-		SystemAuditLog:       newSystemAuditLog(db, opts...),
-		SystemBill:           newSystemBill(db, opts...),
-		SystemCdk:            newSystemCdk(db, opts...),
-		SystemCdkBatch:       newSystemCdkBatch(db, opts...),
-		SystemCert:           newSystemCert(db, opts...),
-		SystemClientVersion:  newSystemClientVersion(db, opts...),
-		SystemConfig:         newSystemConfig(db, opts...),
-		SystemNotice:         newSystemNotice(db, opts...),
-		SystemOrder:          newSystemOrder(db, opts...),
-		SystemReviewConfig:   newSystemReviewConfig(db, opts...),
-		SystemReviewHit:      newSystemReviewHit(db, opts...),
-		SystemTunnelTemplate: newSystemTunnelTemplate(db, opts...),
-		SystemUser:           newSystemUser(db, opts...),
-		SystemUserCheckin:    newSystemUserCheckin(db, opts...),
-		SystemUserEmail:      newSystemUserEmail(db, opts...),
-		SystemUserGroup:      newSystemUserGroup(db, opts...),
-		SystemUserPhone:      newSystemUserPhone(db, opts...),
-		SystemUserQuota:      newSystemUserQuota(db, opts...),
+		db:                    db,
+		FrpClientCfg:          newFrpClientCfg(db, opts...),
+		GostAuth:              newGostAuth(db, opts...),
+		GostClient:            newGostClient(db, opts...),
+		GostClientAdmission:   newGostClientAdmission(db, opts...),
+		GostClientConfig:      newGostClientConfig(db, opts...),
+		GostClientForward:     newGostClientForward(db, opts...),
+		GostClientHost:        newGostClientHost(db, opts...),
+		GostClientHostDomain:  newGostClientHostDomain(db, opts...),
+		GostClientP2P:         newGostClientP2P(db, opts...),
+		GostClientProxy:       newGostClientProxy(db, opts...),
+		GostClientTunnel:      newGostClientTunnel(db, opts...),
+		GostLoadBalancerGroup: newGostLoadBalancerGroup(db, opts...),
+		GostMetric:            newGostMetric(db, opts...),
+		GostNode:              newGostNode(db, opts...),
+		GostNodeBind:          newGostNodeBind(db, opts...),
+		GostNodeConfig:        newGostNodeConfig(db, opts...),
+		GostNodeDomain:        newGostNodeDomain(db, opts...),
+		GostNodePort:          newGostNodePort(db, opts...),
+		GostNodeRule:          newGostNodeRule(db, opts...),
+		GostObs:               newGostObs(db, opts...),
+		GostTunnelHealth:      newGostTunnelHealth(db, opts...),
+		SystemAlertLog:        newSystemAlertLog(db, opts...),
+		SystemAlertRule:       newSystemAlertRule(db, opts...),
+		SystemApiToken:        newSystemApiToken(db, opts...),
+		SystemAuditLog:        newSystemAuditLog(db, opts...),
+		SystemBill:            newSystemBill(db, opts...),
+		SystemCdk:             newSystemCdk(db, opts...),
+		SystemCdkBatch:        newSystemCdkBatch(db, opts...),
+		SystemCert:            newSystemCert(db, opts...),
+		SystemClientVersion:   newSystemClientVersion(db, opts...),
+		SystemConfig:          newSystemConfig(db, opts...),
+		SystemNotice:          newSystemNotice(db, opts...),
+		SystemOrder:           newSystemOrder(db, opts...),
+		SystemReviewConfig:    newSystemReviewConfig(db, opts...),
+		SystemReviewHit:       newSystemReviewHit(db, opts...),
+		SystemTunnelTemplate:  newSystemTunnelTemplate(db, opts...),
+		SystemUser:            newSystemUser(db, opts...),
+		SystemUserCheckin:     newSystemUserCheckin(db, opts...),
+		SystemUserEmail:       newSystemUserEmail(db, opts...),
+		SystemUserGroup:       newSystemUserGroup(db, opts...),
+		SystemUserPhone:       newSystemUserPhone(db, opts...),
+		SystemUserQuota:       newSystemUserQuota(db, opts...),
 	}
 }
 
 type Query struct {
 	db *gorm.DB
 
-	FrpClientCfg         frpClientCfg
-	GostAuth             gostAuth
-	GostClient           gostClient
-	GostClientAdmission  gostClientAdmission
-	GostClientConfig     gostClientConfig
-	GostClientForward    gostClientForward
-	GostClientHost       gostClientHost
-	GostClientHostDomain gostClientHostDomain
-	GostClientP2P        gostClientP2P
-	GostClientProxy      gostClientProxy
-	GostClientTunnel     gostClientTunnel
-	GostMetric           gostMetric
-	GostNode             gostNode
-	GostNodeBind         gostNodeBind
-	GostNodeConfig       gostNodeConfig
-	GostNodeDomain       gostNodeDomain
-	GostNodePort         gostNodePort
-	GostNodeRule         gostNodeRule
-	GostObs              gostObs
-	GostTunnelHealth     gostTunnelHealth
-	SystemAlertLog       systemAlertLog
-	SystemAlertRule      systemAlertRule
-	SystemApiToken       systemApiToken
-	SystemAuditLog       systemAuditLog
-	SystemBill           systemBill
-	SystemCdk            systemCdk
-	SystemCdkBatch       systemCdkBatch
-	SystemCert           systemCert
-	SystemClientVersion  systemClientVersion
-	SystemConfig         systemConfig
-	SystemNotice         systemNotice
-	SystemOrder          systemOrder
-	SystemReviewConfig   systemReviewConfig
-	SystemReviewHit      systemReviewHit
-	SystemTunnelTemplate systemTunnelTemplate
-	SystemUser           systemUser
-	SystemUserCheckin    systemUserCheckin
-	SystemUserEmail      systemUserEmail
-	SystemUserGroup      systemUserGroup
-	SystemUserPhone      systemUserPhone
-	SystemUserQuota      systemUserQuota
+	FrpClientCfg          frpClientCfg
+	GostAuth              gostAuth
+	GostClient            gostClient
+	GostClientAdmission   gostClientAdmission
+	GostClientConfig      gostClientConfig
+	GostClientForward     gostClientForward
+	GostClientHost        gostClientHost
+	GostClientHostDomain  gostClientHostDomain
+	GostClientP2P         gostClientP2P
+	GostClientProxy       gostClientProxy
+	GostClientTunnel      gostClientTunnel
+	GostLoadBalancerGroup gostLoadBalancerGroup
+	GostMetric            gostMetric
+	GostNode              gostNode
+	GostNodeBind          gostNodeBind
+	GostNodeConfig        gostNodeConfig
+	GostNodeDomain        gostNodeDomain
+	GostNodePort          gostNodePort
+	GostNodeRule          gostNodeRule
+	GostObs               gostObs
+	GostTunnelHealth      gostTunnelHealth
+	SystemAlertLog        systemAlertLog
+	SystemAlertRule       systemAlertRule
+	SystemApiToken        systemApiToken
+	SystemAuditLog        systemAuditLog
+	SystemBill            systemBill
+	SystemCdk             systemCdk
+	SystemCdkBatch        systemCdkBatch
+	SystemCert            systemCert
+	SystemClientVersion   systemClientVersion
+	SystemConfig          systemConfig
+	SystemNotice          systemNotice
+	SystemOrder           systemOrder
+	SystemReviewConfig    systemReviewConfig
+	SystemReviewHit       systemReviewHit
+	SystemTunnelTemplate  systemTunnelTemplate
+	SystemUser            systemUser
+	SystemUserCheckin     systemUserCheckin
+	SystemUserEmail       systemUserEmail
+	SystemUserGroup       systemUserGroup
+	SystemUserPhone       systemUserPhone
+	SystemUserQuota       systemUserQuota
 }
 
 func (q *Query) Available() bool { return q.db != nil }
 
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
-		db:                   db,
-		FrpClientCfg:         q.FrpClientCfg.clone(db),
-		GostAuth:             q.GostAuth.clone(db),
-		GostClient:           q.GostClient.clone(db),
-		GostClientAdmission:  q.GostClientAdmission.clone(db),
-		GostClientConfig:     q.GostClientConfig.clone(db),
-		GostClientForward:    q.GostClientForward.clone(db),
-		GostClientHost:       q.GostClientHost.clone(db),
-		GostClientHostDomain: q.GostClientHostDomain.clone(db),
-		GostClientP2P:        q.GostClientP2P.clone(db),
-		GostClientProxy:      q.GostClientProxy.clone(db),
-		GostClientTunnel:     q.GostClientTunnel.clone(db),
-		GostMetric:           q.GostMetric.clone(db),
-		GostNode:             q.GostNode.clone(db),
-		GostNodeBind:         q.GostNodeBind.clone(db),
-		GostNodeConfig:       q.GostNodeConfig.clone(db),
-		GostNodeDomain:       q.GostNodeDomain.clone(db),
-		GostNodePort:         q.GostNodePort.clone(db),
-		GostNodeRule:         q.GostNodeRule.clone(db),
-		GostObs:              q.GostObs.clone(db),
-		GostTunnelHealth:     q.GostTunnelHealth.clone(db),
-		SystemAlertLog:       q.SystemAlertLog.clone(db),
-		SystemAlertRule:      q.SystemAlertRule.clone(db),
-		SystemApiToken:       q.SystemApiToken.clone(db),
-		SystemAuditLog:       q.SystemAuditLog.clone(db),
-		SystemBill:           q.SystemBill.clone(db),
-		SystemCdk:            q.SystemCdk.clone(db),
-		SystemCdkBatch:       q.SystemCdkBatch.clone(db),
-		SystemCert:           q.SystemCert.clone(db),
-		SystemClientVersion:  q.SystemClientVersion.clone(db),
-		SystemConfig:         q.SystemConfig.clone(db),
-		SystemNotice:         q.SystemNotice.clone(db),
-		SystemOrder:          q.SystemOrder.clone(db),
-		SystemReviewConfig:   q.SystemReviewConfig.clone(db),
-		SystemReviewHit:      q.SystemReviewHit.clone(db),
-		SystemTunnelTemplate: q.SystemTunnelTemplate.clone(db),
-		SystemUser:           q.SystemUser.clone(db),
-		SystemUserCheckin:    q.SystemUserCheckin.clone(db),
-		SystemUserEmail:      q.SystemUserEmail.clone(db),
-		SystemUserGroup:      q.SystemUserGroup.clone(db),
-		SystemUserPhone:      q.SystemUserPhone.clone(db),
-		SystemUserQuota:      q.SystemUserQuota.clone(db),
+		db:                    db,
+		FrpClientCfg:          q.FrpClientCfg.clone(db),
+		GostAuth:              q.GostAuth.clone(db),
+		GostClient:            q.GostClient.clone(db),
+		GostClientAdmission:   q.GostClientAdmission.clone(db),
+		GostClientConfig:      q.GostClientConfig.clone(db),
+		GostClientForward:     q.GostClientForward.clone(db),
+		GostClientHost:        q.GostClientHost.clone(db),
+		GostClientHostDomain:  q.GostClientHostDomain.clone(db),
+		GostClientP2P:         q.GostClientP2P.clone(db),
+		GostClientProxy:       q.GostClientProxy.clone(db),
+		GostClientTunnel:      q.GostClientTunnel.clone(db),
+		GostLoadBalancerGroup: q.GostLoadBalancerGroup.clone(db),
+		GostMetric:            q.GostMetric.clone(db),
+		GostNode:              q.GostNode.clone(db),
+		GostNodeBind:          q.GostNodeBind.clone(db),
+		GostNodeConfig:        q.GostNodeConfig.clone(db),
+		GostNodeDomain:        q.GostNodeDomain.clone(db),
+		GostNodePort:          q.GostNodePort.clone(db),
+		GostNodeRule:          q.GostNodeRule.clone(db),
+		GostObs:               q.GostObs.clone(db),
+		GostTunnelHealth:      q.GostTunnelHealth.clone(db),
+		SystemAlertLog:        q.SystemAlertLog.clone(db),
+		SystemAlertRule:       q.SystemAlertRule.clone(db),
+		SystemApiToken:        q.SystemApiToken.clone(db),
+		SystemAuditLog:        q.SystemAuditLog.clone(db),
+		SystemBill:            q.SystemBill.clone(db),
+		SystemCdk:             q.SystemCdk.clone(db),
+		SystemCdkBatch:        q.SystemCdkBatch.clone(db),
+		SystemCert:            q.SystemCert.clone(db),
+		SystemClientVersion:   q.SystemClientVersion.clone(db),
+		SystemConfig:          q.SystemConfig.clone(db),
+		SystemNotice:          q.SystemNotice.clone(db),
+		SystemOrder:           q.SystemOrder.clone(db),
+		SystemReviewConfig:    q.SystemReviewConfig.clone(db),
+		SystemReviewHit:       q.SystemReviewHit.clone(db),
+		SystemTunnelTemplate:  q.SystemTunnelTemplate.clone(db),
+		SystemUser:            q.SystemUser.clone(db),
+		SystemUserCheckin:     q.SystemUserCheckin.clone(db),
+		SystemUserEmail:       q.SystemUserEmail.clone(db),
+		SystemUserGroup:       q.SystemUserGroup.clone(db),
+		SystemUserPhone:       q.SystemUserPhone.clone(db),
+		SystemUserQuota:       q.SystemUserQuota.clone(db),
 	}
 }
 
@@ -257,138 +262,141 @@ func (q *Query) WriteDB() *Query {
 
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
-		db:                   db,
-		FrpClientCfg:         q.FrpClientCfg.replaceDB(db),
-		GostAuth:             q.GostAuth.replaceDB(db),
-		GostClient:           q.GostClient.replaceDB(db),
-		GostClientAdmission:  q.GostClientAdmission.replaceDB(db),
-		GostClientConfig:     q.GostClientConfig.replaceDB(db),
-		GostClientForward:    q.GostClientForward.replaceDB(db),
-		GostClientHost:       q.GostClientHost.replaceDB(db),
-		GostClientHostDomain: q.GostClientHostDomain.replaceDB(db),
-		GostClientP2P:        q.GostClientP2P.replaceDB(db),
-		GostClientProxy:      q.GostClientProxy.replaceDB(db),
-		GostClientTunnel:     q.GostClientTunnel.replaceDB(db),
-		GostMetric:           q.GostMetric.replaceDB(db),
-		GostNode:             q.GostNode.replaceDB(db),
-		GostNodeBind:         q.GostNodeBind.replaceDB(db),
-		GostNodeConfig:       q.GostNodeConfig.replaceDB(db),
-		GostNodeDomain:       q.GostNodeDomain.replaceDB(db),
-		GostNodePort:         q.GostNodePort.replaceDB(db),
-		GostNodeRule:         q.GostNodeRule.replaceDB(db),
-		GostObs:              q.GostObs.replaceDB(db),
-		GostTunnelHealth:     q.GostTunnelHealth.replaceDB(db),
-		SystemAlertLog:       q.SystemAlertLog.replaceDB(db),
-		SystemAlertRule:      q.SystemAlertRule.replaceDB(db),
-		SystemApiToken:       q.SystemApiToken.replaceDB(db),
-		SystemAuditLog:       q.SystemAuditLog.replaceDB(db),
-		SystemBill:           q.SystemBill.replaceDB(db),
-		SystemCdk:            q.SystemCdk.replaceDB(db),
-		SystemCdkBatch:       q.SystemCdkBatch.replaceDB(db),
-		SystemCert:           q.SystemCert.replaceDB(db),
-		SystemClientVersion:  q.SystemClientVersion.replaceDB(db),
-		SystemConfig:         q.SystemConfig.replaceDB(db),
-		SystemNotice:         q.SystemNotice.replaceDB(db),
-		SystemOrder:          q.SystemOrder.replaceDB(db),
-		SystemReviewConfig:   q.SystemReviewConfig.replaceDB(db),
-		SystemReviewHit:      q.SystemReviewHit.replaceDB(db),
-		SystemTunnelTemplate: q.SystemTunnelTemplate.replaceDB(db),
-		SystemUser:           q.SystemUser.replaceDB(db),
-		SystemUserCheckin:    q.SystemUserCheckin.replaceDB(db),
-		SystemUserEmail:      q.SystemUserEmail.replaceDB(db),
-		SystemUserGroup:      q.SystemUserGroup.replaceDB(db),
-		SystemUserPhone:      q.SystemUserPhone.replaceDB(db),
-		SystemUserQuota:      q.SystemUserQuota.replaceDB(db),
+		db:                    db,
+		FrpClientCfg:          q.FrpClientCfg.replaceDB(db),
+		GostAuth:              q.GostAuth.replaceDB(db),
+		GostClient:            q.GostClient.replaceDB(db),
+		GostClientAdmission:   q.GostClientAdmission.replaceDB(db),
+		GostClientConfig:      q.GostClientConfig.replaceDB(db),
+		GostClientForward:     q.GostClientForward.replaceDB(db),
+		GostClientHost:        q.GostClientHost.replaceDB(db),
+		GostClientHostDomain:  q.GostClientHostDomain.replaceDB(db),
+		GostClientP2P:         q.GostClientP2P.replaceDB(db),
+		GostClientProxy:       q.GostClientProxy.replaceDB(db),
+		GostClientTunnel:      q.GostClientTunnel.replaceDB(db),
+		GostLoadBalancerGroup: q.GostLoadBalancerGroup.replaceDB(db),
+		GostMetric:            q.GostMetric.replaceDB(db),
+		GostNode:              q.GostNode.replaceDB(db),
+		GostNodeBind:          q.GostNodeBind.replaceDB(db),
+		GostNodeConfig:        q.GostNodeConfig.replaceDB(db),
+		GostNodeDomain:        q.GostNodeDomain.replaceDB(db),
+		GostNodePort:          q.GostNodePort.replaceDB(db),
+		GostNodeRule:          q.GostNodeRule.replaceDB(db),
+		GostObs:               q.GostObs.replaceDB(db),
+		GostTunnelHealth:      q.GostTunnelHealth.replaceDB(db),
+		SystemAlertLog:        q.SystemAlertLog.replaceDB(db),
+		SystemAlertRule:       q.SystemAlertRule.replaceDB(db),
+		SystemApiToken:        q.SystemApiToken.replaceDB(db),
+		SystemAuditLog:        q.SystemAuditLog.replaceDB(db),
+		SystemBill:            q.SystemBill.replaceDB(db),
+		SystemCdk:             q.SystemCdk.replaceDB(db),
+		SystemCdkBatch:        q.SystemCdkBatch.replaceDB(db),
+		SystemCert:            q.SystemCert.replaceDB(db),
+		SystemClientVersion:   q.SystemClientVersion.replaceDB(db),
+		SystemConfig:          q.SystemConfig.replaceDB(db),
+		SystemNotice:          q.SystemNotice.replaceDB(db),
+		SystemOrder:           q.SystemOrder.replaceDB(db),
+		SystemReviewConfig:    q.SystemReviewConfig.replaceDB(db),
+		SystemReviewHit:       q.SystemReviewHit.replaceDB(db),
+		SystemTunnelTemplate:  q.SystemTunnelTemplate.replaceDB(db),
+		SystemUser:            q.SystemUser.replaceDB(db),
+		SystemUserCheckin:     q.SystemUserCheckin.replaceDB(db),
+		SystemUserEmail:       q.SystemUserEmail.replaceDB(db),
+		SystemUserGroup:       q.SystemUserGroup.replaceDB(db),
+		SystemUserPhone:       q.SystemUserPhone.replaceDB(db),
+		SystemUserQuota:       q.SystemUserQuota.replaceDB(db),
 	}
 }
 
 type queryCtx struct {
-	FrpClientCfg         IFrpClientCfgDo
-	GostAuth             IGostAuthDo
-	GostClient           IGostClientDo
-	GostClientAdmission  IGostClientAdmissionDo
-	GostClientConfig     IGostClientConfigDo
-	GostClientForward    IGostClientForwardDo
-	GostClientHost       IGostClientHostDo
-	GostClientHostDomain IGostClientHostDomainDo
-	GostClientP2P        IGostClientP2PDo
-	GostClientProxy      IGostClientProxyDo
-	GostClientTunnel     IGostClientTunnelDo
-	GostMetric           IGostMetricDo
-	GostNode             IGostNodeDo
-	GostNodeBind         IGostNodeBindDo
-	GostNodeConfig       IGostNodeConfigDo
-	GostNodeDomain       IGostNodeDomainDo
-	GostNodePort         IGostNodePortDo
-	GostNodeRule         IGostNodeRuleDo
-	GostObs              IGostObsDo
-	GostTunnelHealth     IGostTunnelHealthDo
-	SystemAlertLog       ISystemAlertLogDo
-	SystemAlertRule      ISystemAlertRuleDo
-	SystemApiToken       ISystemApiTokenDo
-	SystemAuditLog       ISystemAuditLogDo
-	SystemBill           ISystemBillDo
-	SystemCdk            ISystemCdkDo
-	SystemCdkBatch       ISystemCdkBatchDo
-	SystemCert           ISystemCertDo
-	SystemClientVersion  ISystemClientVersionDo
-	SystemConfig         ISystemConfigDo
-	SystemNotice         ISystemNoticeDo
-	SystemOrder          ISystemOrderDo
-	SystemReviewConfig   ISystemReviewConfigDo
-	SystemReviewHit      ISystemReviewHitDo
-	SystemTunnelTemplate ISystemTunnelTemplateDo
-	SystemUser           ISystemUserDo
-	SystemUserCheckin    ISystemUserCheckinDo
-	SystemUserEmail      ISystemUserEmailDo
-	SystemUserGroup      ISystemUserGroupDo
-	SystemUserPhone      ISystemUserPhoneDo
-	SystemUserQuota      ISystemUserQuotaDo
+	FrpClientCfg          IFrpClientCfgDo
+	GostAuth              IGostAuthDo
+	GostClient            IGostClientDo
+	GostClientAdmission   IGostClientAdmissionDo
+	GostClientConfig      IGostClientConfigDo
+	GostClientForward     IGostClientForwardDo
+	GostClientHost        IGostClientHostDo
+	GostClientHostDomain  IGostClientHostDomainDo
+	GostClientP2P         IGostClientP2PDo
+	GostClientProxy       IGostClientProxyDo
+	GostClientTunnel      IGostClientTunnelDo
+	GostLoadBalancerGroup IGostLoadBalancerGroupDo
+	GostMetric            IGostMetricDo
+	GostNode              IGostNodeDo
+	GostNodeBind          IGostNodeBindDo
+	GostNodeConfig        IGostNodeConfigDo
+	GostNodeDomain        IGostNodeDomainDo
+	GostNodePort          IGostNodePortDo
+	GostNodeRule          IGostNodeRuleDo
+	GostObs               IGostObsDo
+	GostTunnelHealth      IGostTunnelHealthDo
+	SystemAlertLog        ISystemAlertLogDo
+	SystemAlertRule       ISystemAlertRuleDo
+	SystemApiToken        ISystemApiTokenDo
+	SystemAuditLog        ISystemAuditLogDo
+	SystemBill            ISystemBillDo
+	SystemCdk             ISystemCdkDo
+	SystemCdkBatch        ISystemCdkBatchDo
+	SystemCert            ISystemCertDo
+	SystemClientVersion   ISystemClientVersionDo
+	SystemConfig          ISystemConfigDo
+	SystemNotice          ISystemNoticeDo
+	SystemOrder           ISystemOrderDo
+	SystemReviewConfig    ISystemReviewConfigDo
+	SystemReviewHit       ISystemReviewHitDo
+	SystemTunnelTemplate  ISystemTunnelTemplateDo
+	SystemUser            ISystemUserDo
+	SystemUserCheckin     ISystemUserCheckinDo
+	SystemUserEmail       ISystemUserEmailDo
+	SystemUserGroup       ISystemUserGroupDo
+	SystemUserPhone       ISystemUserPhoneDo
+	SystemUserQuota       ISystemUserQuotaDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		FrpClientCfg:         q.FrpClientCfg.WithContext(ctx),
-		GostAuth:             q.GostAuth.WithContext(ctx),
-		GostClient:           q.GostClient.WithContext(ctx),
-		GostClientAdmission:  q.GostClientAdmission.WithContext(ctx),
-		GostClientConfig:     q.GostClientConfig.WithContext(ctx),
-		GostClientForward:    q.GostClientForward.WithContext(ctx),
-		GostClientHost:       q.GostClientHost.WithContext(ctx),
-		GostClientHostDomain: q.GostClientHostDomain.WithContext(ctx),
-		GostClientP2P:        q.GostClientP2P.WithContext(ctx),
-		GostClientProxy:      q.GostClientProxy.WithContext(ctx),
-		GostClientTunnel:     q.GostClientTunnel.WithContext(ctx),
-		GostMetric:           q.GostMetric.WithContext(ctx),
-		GostNode:             q.GostNode.WithContext(ctx),
-		GostNodeBind:         q.GostNodeBind.WithContext(ctx),
-		GostNodeConfig:       q.GostNodeConfig.WithContext(ctx),
-		GostNodeDomain:       q.GostNodeDomain.WithContext(ctx),
-		GostNodePort:         q.GostNodePort.WithContext(ctx),
-		GostNodeRule:         q.GostNodeRule.WithContext(ctx),
-		GostObs:              q.GostObs.WithContext(ctx),
-		GostTunnelHealth:     q.GostTunnelHealth.WithContext(ctx),
-		SystemAlertLog:       q.SystemAlertLog.WithContext(ctx),
-		SystemAlertRule:      q.SystemAlertRule.WithContext(ctx),
-		SystemApiToken:       q.SystemApiToken.WithContext(ctx),
-		SystemAuditLog:       q.SystemAuditLog.WithContext(ctx),
-		SystemBill:           q.SystemBill.WithContext(ctx),
-		SystemCdk:            q.SystemCdk.WithContext(ctx),
-		SystemCdkBatch:       q.SystemCdkBatch.WithContext(ctx),
-		SystemCert:           q.SystemCert.WithContext(ctx),
-		SystemClientVersion:  q.SystemClientVersion.WithContext(ctx),
-		SystemConfig:         q.SystemConfig.WithContext(ctx),
-		SystemNotice:         q.SystemNotice.WithContext(ctx),
-		SystemOrder:          q.SystemOrder.WithContext(ctx),
-		SystemReviewConfig:   q.SystemReviewConfig.WithContext(ctx),
-		SystemReviewHit:      q.SystemReviewHit.WithContext(ctx),
-		SystemTunnelTemplate: q.SystemTunnelTemplate.WithContext(ctx),
-		SystemUser:           q.SystemUser.WithContext(ctx),
-		SystemUserCheckin:    q.SystemUserCheckin.WithContext(ctx),
-		SystemUserEmail:      q.SystemUserEmail.WithContext(ctx),
-		SystemUserGroup:      q.SystemUserGroup.WithContext(ctx),
-		SystemUserPhone:      q.SystemUserPhone.WithContext(ctx),
-		SystemUserQuota:      q.SystemUserQuota.WithContext(ctx),
+		FrpClientCfg:          q.FrpClientCfg.WithContext(ctx),
+		GostAuth:              q.GostAuth.WithContext(ctx),
+		GostClient:            q.GostClient.WithContext(ctx),
+		GostClientAdmission:   q.GostClientAdmission.WithContext(ctx),
+		GostClientConfig:      q.GostClientConfig.WithContext(ctx),
+		GostClientForward:     q.GostClientForward.WithContext(ctx),
+		GostClientHost:        q.GostClientHost.WithContext(ctx),
+		GostClientHostDomain:  q.GostClientHostDomain.WithContext(ctx),
+		GostClientP2P:         q.GostClientP2P.WithContext(ctx),
+		GostClientProxy:       q.GostClientProxy.WithContext(ctx),
+		GostClientTunnel:      q.GostClientTunnel.WithContext(ctx),
+		GostLoadBalancerGroup: q.GostLoadBalancerGroup.WithContext(ctx),
+		GostMetric:            q.GostMetric.WithContext(ctx),
+		GostNode:              q.GostNode.WithContext(ctx),
+		GostNodeBind:          q.GostNodeBind.WithContext(ctx),
+		GostNodeConfig:        q.GostNodeConfig.WithContext(ctx),
+		GostNodeDomain:        q.GostNodeDomain.WithContext(ctx),
+		GostNodePort:          q.GostNodePort.WithContext(ctx),
+		GostNodeRule:          q.GostNodeRule.WithContext(ctx),
+		GostObs:               q.GostObs.WithContext(ctx),
+		GostTunnelHealth:      q.GostTunnelHealth.WithContext(ctx),
+		SystemAlertLog:        q.SystemAlertLog.WithContext(ctx),
+		SystemAlertRule:       q.SystemAlertRule.WithContext(ctx),
+		SystemApiToken:        q.SystemApiToken.WithContext(ctx),
+		SystemAuditLog:        q.SystemAuditLog.WithContext(ctx),
+		SystemBill:            q.SystemBill.WithContext(ctx),
+		SystemCdk:             q.SystemCdk.WithContext(ctx),
+		SystemCdkBatch:        q.SystemCdkBatch.WithContext(ctx),
+		SystemCert:            q.SystemCert.WithContext(ctx),
+		SystemClientVersion:   q.SystemClientVersion.WithContext(ctx),
+		SystemConfig:          q.SystemConfig.WithContext(ctx),
+		SystemNotice:          q.SystemNotice.WithContext(ctx),
+		SystemOrder:           q.SystemOrder.WithContext(ctx),
+		SystemReviewConfig:    q.SystemReviewConfig.WithContext(ctx),
+		SystemReviewHit:       q.SystemReviewHit.WithContext(ctx),
+		SystemTunnelTemplate:  q.SystemTunnelTemplate.WithContext(ctx),
+		SystemUser:            q.SystemUser.WithContext(ctx),
+		SystemUserCheckin:     q.SystemUserCheckin.WithContext(ctx),
+		SystemUserEmail:       q.SystemUserEmail.WithContext(ctx),
+		SystemUserGroup:       q.SystemUserGroup.WithContext(ctx),
+		SystemUserPhone:       q.SystemUserPhone.WithContext(ctx),
+		SystemUserQuota:       q.SystemUserQuota.WithContext(ctx),
 	}
 }
 
