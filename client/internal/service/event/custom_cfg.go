@@ -1,6 +1,7 @@
 package event
 
 import (
+	"errors"
 	service "github.com/fatedier/frp/package"
 	"github.com/fatedier/frp/package/frpc"
 	"github.com/fatedier/frp/package/frps"
@@ -28,38 +29,44 @@ func CustomCfgHandle(client *arpc.Client, callback func(key, updateTag string), 
 			return
 		}
 
-		service.Del(req.Key)
-		time.Sleep(time.Second)
-		var svc service.Service
-		var err error
-		switch req.Type {
-		case "frps":
-			svc, err = frps.NewService(v1.ServerConfig{}, frps.FromBytes([]byte(req.Content)))
-			if err != nil {
-				_ = c.Write(err.Error())
-				return
-			}
-		case "frpc":
-			svc, err = frpc.NewService(v1.ClientCommonConfig{}, nil, nil, frpc.FromBytes([]byte(req.Content)))
-			if err != nil {
-				_ = c.Write(err.Error())
-				return
-			}
-		default:
-			_ = c.Write("unknown type")
-			return
-		}
-
-		if err := svc.Start(); err != nil {
+		if err := ApplyCustomCfg(req); err != nil {
 			_ = c.Write(err.Error())
 			return
 		}
-		if err := service.Set(req.Key, svc); err != nil {
-			svc.Stop()
-			_ = c.Write(err.Error())
-			return
-		}
+		// F：应用成功后持久化原始请求，供离线启动回放。
+		CacheSave(req.Key, "custom_cfg", req)
 		callback(req.Key, req.UpdateTag)
 		_ = c.Write("success")
 	})
+}
+
+// ApplyCustomCfg 应用自定义 frpc/frps 配置（推送与离线回放共用）。
+func ApplyCustomCfg(req CustomCfgConfig) error {
+	service.Del(req.Key)
+	time.Sleep(time.Second)
+	var svc service.Service
+	var err error
+	switch req.Type {
+	case "frps":
+		svc, err = frps.NewService(v1.ServerConfig{}, frps.FromBytes([]byte(req.Content)))
+		if err != nil {
+			return err
+		}
+	case "frpc":
+		svc, err = frpc.NewService(v1.ClientCommonConfig{}, nil, nil, frpc.FromBytes([]byte(req.Content)))
+		if err != nil {
+			return err
+		}
+	default:
+		return errors.New("unknown type")
+	}
+
+	if err := svc.Start(); err != nil {
+		return err
+	}
+	if err := service.Set(req.Key, svc); err != nil {
+		svc.Stop()
+		return err
+	}
+	return nil
 }

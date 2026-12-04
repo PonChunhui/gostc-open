@@ -44,6 +44,9 @@ func (svc *Client) Start() error {
 	firstResult := make(chan error, 1)
 	go func() {
 		State.Set(svc.key, true)
+		// F：先回放离线缓存再连接平台——平台不可达时隧道也能自愈；
+		// 连接成功后平台期望态对账（C2/C6）仍是最终事实源。
+		svc.replayCache()
 		backoff := reconnectBaseBackoff
 		first := true
 		for State.Get(svc.key) {
@@ -103,6 +106,31 @@ func (svc *Client) Stop() {
 
 func (svc *Client) IsRunning() bool {
 	return State.Get(svc.key)
+}
+
+// replayCache F：启动时回放离线缓存（仅客户端隧道类型）。
+// 在首轮 run 之前同步执行，避免与平台推送竞争；应用态记入 svcUpdateMap，
+// 平台随后推送相同 UpdateTag 会被 checkUpdate 跳过，更新则正常覆盖。
+func (svc *Client) replayCache() {
+	for key, entry := range event.CacheLoadAll() {
+		if entry.Kind == "server" {
+			continue // 节点 frps 配置不属于客户端
+		}
+		if _, ok := svc.svcUpdateMap.Load(key); ok {
+			continue
+		}
+		mu := keylock.Get(key)
+		mu.Lock()
+		tag, err := event.ReplayEntry(entry.Kind, entry.Req, "")
+		mu.Unlock()
+		if err != nil {
+			common.Logger.AddLog("client", key+" 离线缓存回放失败: "+err.Error())
+			continue
+		}
+		svc.svcMap.Store(key, true)
+		svc.svcUpdateMap.Store(key, tag)
+		common.Logger.AddLog("client", key+" 离线缓存回放成功")
+	}
 }
 
 func (svc *Client) run() (err error) {

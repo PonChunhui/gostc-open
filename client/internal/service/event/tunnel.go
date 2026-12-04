@@ -26,20 +26,27 @@ func TunnelHandle(client *arpc.Client, callback func(key, updateTag string), che
 			return
 		}
 
-		var proxyCfgs []v1.ProxyConfigurer
-		if req.STCP.Name != "" {
-			proxyCfgs = append(proxyCfgs, req.STCP.To())
-		}
-		if req.SUDP.Name != "" {
-			proxyCfgs = append(proxyCfgs, req.SUDP.To())
-		}
-		req.BaseCfg.Transport.ProxyURL = os.Getenv("GOSTC_TRANSPORT_PROXY_URL")
 		// B1/B2/B3：自管 frpc 生命周期（先校验后拆旧 + 失败回滚 + 监管重启）
-		if err := frpcmgr.Apply(req.Key, frpcmgr.Config{Common: req.BaseCfg, ProxyCfgs: proxyCfgs}); err != nil {
+		if err := ApplyTunnel(req); err != nil {
 			_ = c.Write(err.Error())
 			return
 		}
+		// F：应用成功后持久化原始请求，供离线启动回放。
+		CacheSave(req.Key, "tunnel", req)
 		callback(req.Key, req.UpdateTag)
 		_ = c.Write("success")
 	})
+}
+
+// ApplyTunnel 构建并应用私有隧道（推送与离线回放共用）。
+func ApplyTunnel(req TunnelConfig) error {
+	var proxyCfgs []v1.ProxyConfigurer
+	if req.STCP.Name != "" {
+		proxyCfgs = append(proxyCfgs, req.STCP.To())
+	}
+	if req.SUDP.Name != "" {
+		proxyCfgs = append(proxyCfgs, req.SUDP.To())
+	}
+	req.BaseCfg.Transport.ProxyURL = os.Getenv("GOSTC_TRANSPORT_PROXY_URL")
+	return frpcmgr.Apply(req.Key, frpcmgr.Config{Common: req.BaseCfg, ProxyCfgs: proxyCfgs})
 }

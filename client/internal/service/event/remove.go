@@ -20,6 +20,8 @@ func RemoveHandle(client *arpc.Client, callback func(key string)) {
 		// 结构化隧道由 frpcmgr 自管；custom_cfg/节点 frps 仍在 wrapper 注册表。两者均幂等。
 		frpcmgr.Remove(req)
 		service.Del(req)
+		// F：隧道删除同步清理离线缓存，避免下次启动回放已删除的隧道。
+		CacheDelete(req)
 		callback(req)
 		mu.Unlock()
 		_ = c.Write("success")

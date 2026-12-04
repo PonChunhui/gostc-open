@@ -43,6 +43,8 @@ func (svc *Node) Start() error {
 	firstResult := make(chan error, 1)
 	go func() {
 		State.Set(svc.key, true)
+		// F：先回放离线缓存再连接平台——平台不可达时节点 frps 也能自愈。
+		svc.replayCache()
 		backoff := reconnectBaseBackoff
 		first := true
 		for State.Get(svc.key) {
@@ -102,6 +104,31 @@ func (svc *Node) IsRunning() bool {
 	return State.Get(svc.key)
 }
 
+// replayCache F：启动时回放离线缓存（仅节点 frps 配置）。
+// 在首轮 run 之前同步执行；应用态记入 svcUpdateMap，平台随后推送相同
+// UpdateTag 会被 checkUpdate 跳过，更新则正常覆盖。
+func (svc *Node) replayCache() {
+	for key, entry := range event.CacheLoadAll() {
+		if entry.Kind != "server" {
+			continue
+		}
+		if _, ok := svc.svcUpdateMap.Load(key); ok {
+			continue
+		}
+		mu := keylock.Get(key)
+		mu.Lock()
+		tag, err := event.ReplayEntry(entry.Kind, entry.Req, svc.generate.HttpUrl())
+		mu.Unlock()
+		if err != nil {
+			common.Logger.AddLog("client", key+" 节点离线缓存回放失败: "+err.Error())
+			continue
+		}
+		svc.svcMap.Store(key, true)
+		svc.svcUpdateMap.Store(key, tag)
+		common.Logger.AddLog("client", key+" 节点离线缓存回放成功")
+	}
+}
+
 func (svc *Node) run() (err error) {
 	if svc.key == "" {
 		return errors.New("please entry key")
@@ -126,7 +153,7 @@ func (svc *Node) run() (err error) {
 		runErr = e
 		errMu.Unlock()
 	}
-	client.Keepalive(rpcKeepalive)             // 一期 FR1：启用 keepalive，加快断连感知（A6 可配）
+	client.Keepalive(rpcKeepalive)                // 一期 FR1：启用 keepalive，加快断连感知（A6 可配）
 	client.Handler.SetReadTimeout(rpcReadTimeout) // 一期 FR1：读超时由 50s 收紧到 20s（A6 可配）
 	// 缓冲 1 + 非阻塞发送：run 已返回后 defered Stop 触发的断连回调不再阻塞泄漏
 	var stopChan = make(chan struct{}, 1)

@@ -26,26 +26,34 @@ func ServerHandle(client *arpc.Client, httpUrl string, callback func(key, update
 			return
 		}
 
-		service.Del(req.Key)
-		time.Sleep(time.Second)
-		for i := 0; i < len(req.ServerConfig.HTTPPlugins); i++ {
-			req.ServerConfig.HTTPPlugins[i].Addr = httpUrl
-		}
-		svc, err := frps.NewService(req.ServerConfig)
-		if err != nil {
-			_ = c.Write(err)
-			return
-		}
-		if err := svc.Start(); err != nil {
+		if err := ApplyServer(req, httpUrl); err != nil {
 			_ = c.Write(err.Error())
 			return
 		}
-		if err := service.Set(req.Key, svc); err != nil {
-			svc.Stop()
-			_ = c.Write(err.Error())
-			return
-		}
+		// F：应用成功后持久化原始请求，供离线启动回放。
+		CacheSave(req.Key, "server", req)
 		callback(req.Key, req.UpdateTag)
 		_ = c.Write("success")
 	})
+}
+
+// ApplyServer 构建并启动节点 frps（推送与离线回放共用）。
+func ApplyServer(req ServerConfig, httpUrl string) error {
+	service.Del(req.Key)
+	time.Sleep(time.Second)
+	for i := 0; i < len(req.ServerConfig.HTTPPlugins); i++ {
+		req.ServerConfig.HTTPPlugins[i].Addr = httpUrl
+	}
+	svc, err := frps.NewService(req.ServerConfig)
+	if err != nil {
+		return err
+	}
+	if err := svc.Start(); err != nil {
+		return err
+	}
+	if err := service.Set(req.Key, svc); err != nil {
+		svc.Stop()
+		return err
+	}
+	return nil
 }

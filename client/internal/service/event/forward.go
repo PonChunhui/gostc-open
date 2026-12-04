@@ -29,34 +29,41 @@ func ForwardHandle(client *arpc.Client, callback func(key, updateTag string), ch
 			return
 		}
 
-		var proxyCfgs []v1.ProxyConfigurer
-		if req.TCP.Name != "" {
-			proxyCfgs = append(proxyCfgs, req.TCP.To())
-		}
-		if req.UDP.Name != "" {
-			proxyCfgs = append(proxyCfgs, req.UDP.To())
-		}
-		if req.TCPMux.Name != "" {
-			proxyCfgs = append(proxyCfgs, req.TCPMux.To())
-		}
-		// 范围端口：展开为多个 TCP 代理（每个远端端口一个，名称唯一）
-		if ports := parsePortRange(req.PortRange); len(ports) > 0 && req.TCP.Name != "" {
-			for _, port := range ports {
-				tcp := req.TCP
-				tcp.TCPProxyConfig.RemotePort = port
-				tcp.TCPProxyConfig.ProxyBaseConfig.Name = fmt.Sprintf("%s_range_%d", req.Key, port)
-				proxyCfgs = append(proxyCfgs, tcp.To())
-			}
-		}
-		req.BaseCfg.Transport.ProxyURL = os.Getenv("GOSTC_TRANSPORT_PROXY_URL")
 		// B1/B2/B3：自管 frpc 生命周期（先校验后拆旧 + 失败回滚 + 监管重启）
-		if err := frpcmgr.Apply(req.Key, frpcmgr.Config{Common: req.BaseCfg, ProxyCfgs: proxyCfgs}); err != nil {
+		if err := ApplyForward(req); err != nil {
 			_ = c.Write(err.Error())
 			return
 		}
+		// F：应用成功后持久化原始请求，供离线启动回放。
+		CacheSave(req.Key, "forward", req)
 		callback(req.Key, req.UpdateTag)
 		_ = c.Write("success")
 	})
+}
+
+// ApplyForward 构建并应用端口转发隧道（推送与离线回放共用）。
+func ApplyForward(req ForwardConfig) error {
+	var proxyCfgs []v1.ProxyConfigurer
+	if req.TCP.Name != "" {
+		proxyCfgs = append(proxyCfgs, req.TCP.To())
+	}
+	if req.UDP.Name != "" {
+		proxyCfgs = append(proxyCfgs, req.UDP.To())
+	}
+	if req.TCPMux.Name != "" {
+		proxyCfgs = append(proxyCfgs, req.TCPMux.To())
+	}
+	// 范围端口：展开为多个 TCP 代理（每个远端端口一个，名称唯一）
+	if ports := parsePortRange(req.PortRange); len(ports) > 0 && req.TCP.Name != "" {
+		for _, port := range ports {
+			tcp := req.TCP
+			tcp.TCPProxyConfig.RemotePort = port
+			tcp.TCPProxyConfig.ProxyBaseConfig.Name = fmt.Sprintf("%s_range_%d", req.Key, port)
+			proxyCfgs = append(proxyCfgs, tcp.To())
+		}
+	}
+	req.BaseCfg.Transport.ProxyURL = os.Getenv("GOSTC_TRANSPORT_PROXY_URL")
+	return frpcmgr.Apply(req.Key, frpcmgr.Config{Common: req.BaseCfg, ProxyCfgs: proxyCfgs})
 }
 
 // parsePortRange 解析 "8000-8010" 形式的范围端口；非法或超过 1000 个端口时返回 nil。
