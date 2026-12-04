@@ -49,6 +49,8 @@ const state = ref({
 })
 
 const createRef = ref()
+const pendingGroupCode = ref(router.currentRoute.value.query.groupCode || '')
+const pendingNodeCode = router.currentRoute.value.query.nodeCode || ''
 const createFunc = () => {
   createRef.value.validate(async valid => {
     if (!valid) {
@@ -93,7 +95,9 @@ const nodeListFunc = async () => {
 
     state.value.data.nodeCode = ''
     const availableNodes = state.value.nodes.filter(item => !nodeFull(item))
-    if (availableNodes.length > 0) {
+    if (pendingNodeCode && availableNodes.some(item => item.code === pendingNodeCode)) {
+      state.value.data.nodeCode = pendingNodeCode
+    } else if (availableNodes.length > 0) {
       state.value.data.nodeCode = availableNodes[0].code
     }
     if (state.value.data.nodeCode === '') {
@@ -136,6 +140,13 @@ const loadGroups = async () => {
   }
   let res = await apiNormalGostLoadBalancerPage({page: 1, size: 100, type: 'tcp'})
   state.value.groups = (res.data.list || []).filter(g => g.nodeCode === state.value.data.nodeCode && g.enable === 1)
+  if (pendingGroupCode.value) {
+    const g = state.value.groups.find(x => x.code === pendingGroupCode.value)
+    if (g) {
+      state.value.data.loadBalancerGroupCode = g.code
+    }
+    pendingGroupCode.value = ''
+  }
 }
 
 const groupOptions = () => {

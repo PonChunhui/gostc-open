@@ -1,5 +1,6 @@
 <script setup>
 import {onBeforeMount, ref} from "vue";
+import router from "../../../router/index.js";
 import {
   apiNormalGostLoadBalancerCreate,
   apiNormalGostLoadBalancerPage,
@@ -144,6 +145,14 @@ const openDetail = async (row) => {
 }
 const closeDetail = () => state.value.detail.open = false
 
+const addMember = (row) => {
+  if (row.type !== 'tcp') {
+    window.$message.warning('HTTP/HTTPS 组的成员接入即将支持，当前请使用 TCP（端口转发）组')
+    return
+  }
+  router.push({path: '/normal/gost/client/forward/create', query: {groupCode: row.code, nodeCode: row.nodeCode}})
+}
+
 const copyText = async (text) => {
   try {
     await navigator.clipboard.writeText(text)
@@ -224,6 +233,7 @@ onBeforeMount(() => {
               <span>备注：{{ row.remark || '暂无' }}</span><br>
             </div>
             <n-space justify="end" style="width: 100%">
+              <n-button size="tiny" :focusable="false" quaternary type="primary" @click="addMember(row)">添加成员</n-button>
               <n-button size="tiny" :focusable="false" quaternary type="info" @click="openDetail(row)">详情</n-button>
               <n-button size="tiny" :focusable="false" quaternary type="success" @click="openUpdate(row)">编辑</n-button>
               <n-popconfirm @positive-click="deleteFunc(row)">
@@ -302,9 +312,12 @@ onBeforeMount(() => {
             </div>
             <div>密钥由平台管理，用于防止他人冒名加入本组；一般无需手动使用。</div>
           </n-alert>
+          <n-space justify="end" style="width: 100%">
+            <n-button size="small" type="primary" :focusable="false" @click="addMember(state.detail.data)">添加成员</n-button>
+          </n-space>
           <n-data-table :columns="memberColumns" :data="state.detail.data.members || []"
                         :loading="state.detail.loading" size="small" :bordered="false"/>
-          <Empty v-if="(state.detail.data.members||[]).length===0" description="暂无成员，创建端口转发隧道时选择本组即可加入"></Empty>
+          <Empty v-if="(state.detail.data.members||[]).length===0" description="暂无成员，点击右上「添加成员」创建一条端口转发隧道加入本组"></Empty>
         </n-space>
       </div>
     </Modal>
