@@ -179,7 +179,7 @@ const memberColumns = [
   },
   {
     title: '健康', key: 'healthStatus',
-    render: (row) => ({0: '未知', 1: '健康', 2: '异常'}[row.healthStatus] || '未知')
+    render: (row) => row.enable !== 1 ? '已停用' : ({0: '未知', 1: '健康', 2: '异常'}[row.healthStatus] || '未知')
   },
 ]
 

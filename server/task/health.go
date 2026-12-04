@@ -68,6 +68,7 @@ func healthProbe() {
 		}(it)
 	}
 	wg.Wait()
+	markDisabledTunnels(db)
 	monitorNodes(nodes)
 }
 
@@ -136,6 +137,47 @@ func gatherProbeItems(db *query.Query, nodeMap map[string]*model.GostNode) []pro
 		items = append(items, probeItem{Code: p.Code, Type: model.TUNNEL_HEALTH_TYPE_P2P, UserCode: p.UserCode, ClientCode: p.ClientCode, NodeCode: p.NodeCode})
 	}
 	return items
+}
+
+// markDisabledTunnels 把已停用隧道标记为停用态。
+// 健康探测只探测启用隧道，停用后若不清理，NoExpiration 缓存会残留旧的"健康"状态，
+// 导致组详情/健康页对停用隧道仍显示健康。这里周期性把停用隧道统一标记为"已停用"。
+func markDisabledTunnels(db *query.Query) {
+	hosts, _ := db.GostClientHost.Where(db.GostClientHost.Enable.Neq(1)).Find()
+	for _, h := range hosts {
+		markTunnelDisabled(db, h.Code, model.TUNNEL_HEALTH_TYPE_HOST, h.UserCode, h.ClientCode, h.NodeCode)
+	}
+	forwards, _ := db.GostClientForward.Where(db.GostClientForward.Enable.Neq(1)).Find()
+	for _, f := range forwards {
+		markTunnelDisabled(db, f.Code, model.TUNNEL_HEALTH_TYPE_FORWARD, f.UserCode, f.ClientCode, f.NodeCode)
+	}
+	proxies, _ := db.GostClientProxy.Where(db.GostClientProxy.Enable.Neq(1)).Find()
+	for _, p := range proxies {
+		markTunnelDisabled(db, p.Code, model.TUNNEL_HEALTH_TYPE_PROXY, p.UserCode, p.ClientCode, p.NodeCode)
+	}
+	tunnels, _ := db.GostClientTunnel.Where(db.GostClientTunnel.Enable.Neq(1)).Find()
+	for _, t := range tunnels {
+		markTunnelDisabled(db, t.Code, model.TUNNEL_HEALTH_TYPE_TUNNEL, t.UserCode, t.ClientCode, t.NodeCode)
+	}
+	p2ps, _ := db.GostClientP2P.Where(db.GostClientP2P.Enable.Neq(1)).Find()
+	for _, p := range p2ps {
+		markTunnelDisabled(db, p.Code, model.TUNNEL_HEALTH_TYPE_P2P, p.UserCode, p.ClientCode, p.NodeCode)
+	}
+}
+
+func markTunnelDisabled(db *query.Query, code string, typ int, userCode, clientCode, nodeCode string) {
+	prev := cache2.GetTunnelHealth(code)
+	if prev.HealthStatus == 0 && prev.TunnelRegistered == 2 && prev.LastError == "隧道已停用" {
+		return
+	}
+	h := cache2.TunnelHealth{
+		TunnelCode: code, TunnelType: typ, UserCode: userCode, ClientCode: clientCode, NodeCode: nodeCode,
+		ClientOnline: b2i(cache2.GetClientOnline(clientCode)), TunnelRegistered: 2, BackendReachable: 0,
+		HealthStatus: 0, LastCheckAt: time.Now().Unix(), LastError: "隧道已停用", ProbeDisable: prev.ProbeDisable,
+	}
+	cache2.SetTunnelHealth(code, h)
+	cache2.SetTunnelRegistered(code, false)
+	upsertHealth(db, h)
 }
 
 func probeOne(db *query.Query, it probeItem, node *model.GostNode, timeout time.Duration) {
