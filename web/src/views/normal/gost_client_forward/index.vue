@@ -740,9 +740,6 @@ const operatorRenderLabel = (option) => {
               <n-input v-model:value="state.advanced.routeByHTTPUser"
                        :disabled="state.update.data.node.allowMultiplexer!==1"/>
             </n-form-item>
-            <n-form-item label="带宽限制">
-              <span style="font-size:0.85em;opacity:0.7">带宽由套餐统一限制，无需在此设置。</span>
-            </n-form-item>
             <n-form-item :label="t('advanced.portRange')">
               <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"
                        :disabled="state.update.data.node.allowPortRange!==1"/>
