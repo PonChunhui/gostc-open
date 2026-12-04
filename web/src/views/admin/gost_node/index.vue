@@ -68,6 +68,9 @@ const state = ref({
       limitKind: 0,
       maxPoolCount: 10,
       tunnelLimit: 0,
+      metricsPort: 0,
+      metricsUser: '',
+      metricsPassword: '',
     },
     dataRules: {
       name: requiredRule('请输入名称'),
@@ -105,6 +108,9 @@ const state = ref({
       limitKind: 0,
       maxPoolCount: 10,
       tunnelLimit: 0,
+      metricsPort: 0,
+      metricsUser: '',
+      metricsPassword: '',
     },
     dataRules: {
       name: requiredRule('请输入名称'),
@@ -179,6 +185,9 @@ const openCreate = () => {
     limitKind: 0,
     maxPoolCount: 10,
     tunnelLimit: 0,
+    metricsPort: 0,
+    metricsUser: '',
+    metricsPassword: '',
   }
   state.value.create.open = true
 }
@@ -193,6 +202,9 @@ const openUpdate = (row) => {
     data.tags = []
   }
   data.wireProtocol = data.wireProtocol || 'v1'
+  data.metricsPort = data.metricsPort || 0
+  data.metricsUser = data.metricsUser || ''
+  data.metricsPassword = data.metricsPassword || ''
   state.value.update.data = data
   state.value.update.open = true
 }
@@ -419,6 +431,7 @@ onBeforeMount(() => {
               <span>地址：{{ row.address }}</span><br>
               <span>协议：{{ row.protocol }}</span><br>
               <span>Wire协议：{{ row.wireProtocol || 'v1' }}</span><br>
+              <span>监控端点：{{ row.metricsPort > 0 ? row.metricsPort : '关闭' }}</span><br>
               <span>密钥：{{ row.key }}</span><br>
               <span>介绍：{{ row.remark }}</span><br>
               <span>标签：{{ row.tags.join('、') }}</span><br>
@@ -560,6 +573,16 @@ onBeforeMount(() => {
         </n-form-item>
         <n-form-item path="tunnelLimit" label="隧道数量上限(0表示不限制)">
           <n-input-number v-model:value="state.create.data.tunnelLimit" :min="0"></n-input-number>
+        </n-form-item>
+        <n-form-item path="metricsPort" label="监控端点端口(0关闭)">
+          <n-input-number v-model:value="state.create.data.metricsPort" :min="0" :max="65535"></n-input-number>
+          <template #feedback>开启后节点 frps 暴露 /metrics 与 /healthz，平台周期抓取活跃连接/代理数；必须设置用户名和密码</template>
+        </n-form-item>
+        <n-form-item path="metricsUser" label="监控端点用户名">
+          <n-input v-model:value="state.create.data.metricsUser" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="metricsPassword" label="监控端点密码">
+          <n-input v-model:value="state.create.data.metricsPassword" type="password" show-password-on="click" placeholder="开启监控端点时必填"></n-input>
         </n-form-item>
         <n-form-item label="功能">
           <n-space>
@@ -764,6 +787,16 @@ onBeforeMount(() => {
         </n-form-item>
         <n-form-item path="tunnelLimit" label="隧道数量上限(0表示不限制)">
           <n-input-number v-model:value="state.update.data.tunnelLimit" :min="0"></n-input-number>
+        </n-form-item>
+        <n-form-item path="metricsPort" label="监控端点端口(0关闭)">
+          <n-input-number v-model:value="state.update.data.metricsPort" :min="0" :max="65535"></n-input-number>
+          <template #feedback>开启后节点 frps 暴露 /metrics 与 /healthz，平台周期抓取活跃连接/代理数；必须设置用户名和密码</template>
+        </n-form-item>
+        <n-form-item path="metricsUser" label="监控端点用户名">
+          <n-input v-model:value="state.update.data.metricsUser" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="metricsPassword" label="监控端点密码">
+          <n-input v-model:value="state.update.data.metricsPassword" type="password" show-password-on="click" placeholder="开启监控端点时必填"></n-input>
         </n-form-item>
         <n-form-item label="功能">
           <n-space>

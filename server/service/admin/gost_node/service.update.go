@@ -39,6 +39,10 @@ type UpdateReq struct {
 	LimitTotal      int `json:"limitTotal"`
 	LimitKind       int `json:"limitKind"`
 	TunnelLimit     int `json:"tunnelLimit"`
+
+	MetricsPort     int    `json:"metricsPort"`
+	MetricsUser     string `json:"metricsUser"`
+	MetricsPassword string `json:"metricsPassword"`
 }
 
 func (service *service) Update(req UpdateReq) error {
@@ -82,6 +86,16 @@ func (service *service) Update(req UpdateReq) error {
 	node.LimitTotal = req.LimitTotal
 	node.LimitKind = req.LimitKind
 	node.TunnelLimit = req.TunnelLimit
+	// D：监控端点配置参与指纹，变更即 bump UpdatedAt，节点 frps 重启监听生效。
+	if req.MetricsPort < 0 || req.MetricsPort > 65535 {
+		return errors.New("监控端点端口不合法")
+	}
+	if req.MetricsPort > 0 && (req.MetricsUser == "" || req.MetricsPassword == "") {
+		return errors.New("启用监控端点必须设置用户名和密码")
+	}
+	node.MetricsPort = req.MetricsPort
+	node.MetricsUser = req.MetricsUser
+	node.MetricsPassword = req.MetricsPassword
 	// 生成新的指纹
 	newFingerprint := node.GenerateFingerprint()
 	if oldFingerprint == newFingerprint {

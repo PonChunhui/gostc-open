@@ -114,3 +114,19 @@ func TestNodeFingerprintIncludesWireProtocol(t *testing.T) {
 		t.Fatal("wire protocol 变化必须改变节点指纹")
 	}
 }
+
+// D：监控端点配置参与节点指纹——变更即 bump UpdatedAt，节点 frps 重启监听生效。
+func TestNodeFingerprintIncludesMetrics(t *testing.T) {
+	n1 := model.GostNode{Domain: "a.com", Protocol: "tcp", Address: "1.2.3.4:7000"}
+	for _, mutate := range []func(n *model.GostNode){
+		func(n *model.GostNode) { n.MetricsPort = 9100 },
+		func(n *model.GostNode) { n.MetricsUser = "mon" },
+		func(n *model.GostNode) { n.MetricsPassword = "secret" },
+	} {
+		n2 := n1
+		mutate(&n2)
+		if n1.GenerateFingerprint() == n2.GenerateFingerprint() {
+			t.Fatal("监控端点配置变化必须改变节点指纹")
+		}
+	}
+}

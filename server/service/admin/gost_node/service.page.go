@@ -39,6 +39,8 @@ type Item struct {
 	ReplaceAddress     string `json:"replaceAddress"`
 	Protocol           string `json:"protocol"`
 	WireProtocol       string `json:"wireProtocol"`
+	MetricsPort        int    `json:"metricsPort"`
+	MetricsUser        string `json:"metricsUser"`
 	HttpPort           string `json:"httpPort"`
 	AllowDomainMatcher int    `json:"allowDomainMatcher"`
 
@@ -141,6 +143,8 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			ReplaceAddress:     node.ReplaceAddress,
 			Protocol:           node.Protocol,
 			WireProtocol:       node.WireProtocol,
+			MetricsPort:        node.MetricsPort,
+			MetricsUser:        node.MetricsUser,
 			HttpPort:           node.HttpPort,
 			ForwardPorts:       node.ForwardPorts,
 			Rules:              node.GetRules(),

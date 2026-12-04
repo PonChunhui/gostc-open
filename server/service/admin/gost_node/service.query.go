@@ -42,6 +42,10 @@ type QueryResp struct {
 	IndexValue int `json:"indexValue"`
 
 	TunnelLimit int `json:"tunnelLimit"`
+
+	MetricsPort     int    `json:"metricsPort"`
+	MetricsUser     string `json:"metricsUser"`
+	MetricsPassword string `json:"metricsPassword"`
 }
 
 func (service *service) Query(req QueryReq) (QueryResp, error) {
@@ -79,5 +83,8 @@ func (service *service) Query(req QueryReq) (QueryResp, error) {
 		RuleNames:          ruleNames,
 		Tags:               node.GetTags(),
 		TunnelLimit:        node.TunnelLimit,
+		MetricsPort:        node.MetricsPort,
+		MetricsUser:        node.MetricsUser,
+		MetricsPassword:    node.MetricsPassword,
 	}, nil
 }

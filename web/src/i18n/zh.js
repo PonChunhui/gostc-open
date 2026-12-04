@@ -142,6 +142,8 @@ export default {
         m_output_rate: '下行速率',
         m_tunnel_count: '隧道数',
         m_client_count: '客户端数',
+        m_active_connections: '活跃连接数',
+        m_proxy_count: '代理数',
         realtime: '实时',
         history: '历史',
         startTs: '开始时间',

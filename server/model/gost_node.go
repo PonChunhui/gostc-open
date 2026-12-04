@@ -45,11 +45,16 @@ type GostNode struct {
 	LimitTotal        int              `gorm:"column:limit_total;comment:预警流量(GB)"`
 	LimitKind         int              `gorm:"column:limit_kind;size:1;default:0;comment:限制方式"`
 	TunnelLimit       int              `gorm:"column:tunnel_limit;default:0;comment:隧道数量上限，0表示不限制"`
+	// D：frp 0.72 metricsServer 独立监控端点（/metrics、/healthz）。
+	// Port=0 关闭；开启时必须设置 User/Password（Basic Auth 保护 /metrics）。
+	MetricsPort     int    `gorm:"column:metrics_port;default:0;comment:监控端点端口，0关闭"`
+	MetricsUser     string `gorm:"column:metrics_user;size:100;comment:监控端点用户名"`
+	MetricsPassword string `gorm:"column:metrics_password;size:100;comment:监控端点密码"`
 }
 
 // 生成更新指纹，对比指纹判断是否需要标记更新
 func (n GostNode) GenerateFingerprint() string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s", n.Domain, n.Protocol, n.Address, n.HttpPort, n.ReplaceAddress, n.AllowDomainMatcher, n.WireProtocol)
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s|%d|%s|%s", n.Domain, n.Protocol, n.Address, n.HttpPort, n.ReplaceAddress, n.AllowDomainMatcher, n.WireProtocol, n.MetricsPort, n.MetricsUser, n.MetricsPassword)
 }
 
 func (n GostNode) GetAddress() (host string, port int) {

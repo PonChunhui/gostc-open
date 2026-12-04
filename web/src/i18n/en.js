@@ -142,6 +142,8 @@ export default {
         m_output_rate: 'Output Rate',
         m_tunnel_count: 'Tunnel Count',
         m_client_count: 'Client Count',
+        m_active_connections: 'Active Connections',
+        m_proxy_count: 'Proxy Count',
         realtime: 'Realtime',
         history: 'History',
         startTs: 'Start',

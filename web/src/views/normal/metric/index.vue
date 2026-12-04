@@ -15,7 +15,7 @@ const kindOptions = computed(() => [
   {key: 3, value: t('metric.kindTunnel')},
   {key: 4, value: t('metric.kindUser')},
 ])
-const metricKeys = ['connections', 'input_rate', 'output_rate', 'tunnel_count', 'client_count']
+const metricKeys = ['connections', 'input_rate', 'output_rate', 'tunnel_count', 'client_count', 'active_connections', 'proxy_count']
 const metricOptions = computed(() => metricKeys.map(m => ({key: m, value: t('metric.m_' + m)})))
 const metricText = (m) => t('metric.m_' + m)
 const isRate = (m) => m === 'input_rate' || m === 'output_rate'

@@ -39,6 +39,10 @@ type CreateReq struct {
 	LimitTotal      int `json:"limitTotal"`
 	LimitKind       int `json:"limitKind"`
 	TunnelLimit     int `json:"tunnelLimit"`
+
+	MetricsPort     int    `json:"metricsPort"`
+	MetricsUser     string `json:"metricsUser"`
+	MetricsPassword string `json:"metricsPassword"`
 }
 
 func (service *service) Create(req CreateReq) error {
@@ -46,6 +50,13 @@ func (service *service) Create(req CreateReq) error {
 	// C：wire protocol 仅允许 v1/v2，其余值（含空）归一为 v1。
 	if req.WireProtocol != "v2" {
 		req.WireProtocol = "v1"
+	}
+	// D：监控端点开启时必须设置 Basic Auth 凭据，避免裸暴露 /metrics。
+	if req.MetricsPort < 0 || req.MetricsPort > 65535 {
+		return errors.New("监控端点端口不合法")
+	}
+	if req.MetricsPort > 0 && (req.MetricsUser == "" || req.MetricsPassword == "") {
+		return errors.New("启用监控端点必须设置用户名和密码")
 	}
 	var node = model.GostNode{
 		Key:                uuid.NewString(),
@@ -75,6 +86,9 @@ func (service *service) Create(req CreateReq) error {
 		LimitKind:          req.LimitKind,
 		MaxPoolCount:       req.MaxPoolCount,
 		TunnelLimit:        req.TunnelLimit,
+		MetricsPort:        req.MetricsPort,
+		MetricsUser:        req.MetricsUser,
+		MetricsPassword:    req.MetricsPassword,
 	}
 	if err := db.GostNode.Create(&node); err != nil {
 		log.Error("新增节点失败", zap.Error(err))

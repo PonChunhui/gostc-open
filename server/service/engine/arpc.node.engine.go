@@ -69,7 +69,15 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 			SSHTunnelGateway:      v1.SSHTunnelGateway{},
 			WebServer:             v1.WebServerConfig{},
 			EnablePrometheus:      false,
-			Log:                   v1.LogConfig{},
+			// D：frp 0.72 独立监控端点。Port=0 时 frps 不启动该监听；
+			// 开启时绑定 0.0.0.0 供平台远程抓取，/metrics 由 User/Password 保护。
+			MetricsServer: v1.MetricsServerConfig{
+				Addr:     "0.0.0.0",
+				Port:     node.MetricsPort,
+				User:     node.MetricsUser,
+				Password: node.MetricsPassword,
+			},
+			Log: v1.LogConfig{},
 			Transport: v1.ServerTransportConfig{
 				MaxPoolCount: int64(node.MaxPoolCount),
 			},
