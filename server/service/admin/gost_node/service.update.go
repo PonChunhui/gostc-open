@@ -46,6 +46,9 @@ type UpdateReq struct {
 
 	SshGateway int `json:"sshGateway"`
 	SshPort    int `json:"sshPort"`
+
+	AllowMultiplexer int `json:"allowMultiplexer"`
+	AllowPortRange   int `json:"allowPortRange"`
 }
 
 func (service *service) Update(req UpdateReq) error {
@@ -105,6 +108,15 @@ func (service *service) Update(req UpdateReq) error {
 	}
 	node.SshGateway = req.SshGateway
 	node.SshPort = req.SshPort
+	// 节点级策略参与指纹：变更即 bump UpdatedAt，触发该节点客户端配置重推（引擎动态剥离）。
+	if req.AllowMultiplexer != 0 {
+		req.AllowMultiplexer = 1
+	}
+	if req.AllowPortRange != 0 {
+		req.AllowPortRange = 1
+	}
+	node.AllowMultiplexer = req.AllowMultiplexer
+	node.AllowPortRange = req.AllowPortRange
 	// 生成新的指纹
 	newFingerprint := node.GenerateFingerprint()
 	if oldFingerprint == newFingerprint {
@@ -117,6 +129,15 @@ func (service *service) Update(req UpdateReq) error {
 			log.Error("修改节点失败", zap.Error(err))
 			return errors.New("操作失败")
 		}
+	}
+	// 策略列带 default:1：GORM Save 会省略零值并把结构体字段重置回默认值，
+	// 故用归一后的 req 值显式 UpdateSimple 落库（含禁止=0），不依赖 Save 后的 node 字段。
+	if _, err := db.GostNode.Where(db.GostNode.Code.Eq(node.Code)).UpdateSimple(
+		db.GostNode.AllowMultiplexer.Value(req.AllowMultiplexer),
+		db.GostNode.AllowPortRange.Value(req.AllowPortRange),
+	); err != nil {
+		log.Error("设置节点策略失败", zap.Error(err))
+		return errors.New("操作失败")
 	}
 	engine.NodeConfig(db, node.Code)
 	engine.ClientAllConfigUpdateByNodeCode(db, node.Code)

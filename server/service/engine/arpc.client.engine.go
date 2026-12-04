@@ -70,16 +70,11 @@ func buildHealthCheck(hcType, path string, interval, timeout, maxFailed int) v1.
 	}
 }
 
-// forwardBandwidth 计算端口转发的带宽限制：用户显式设置优先，否则回退套餐限速。
+// forwardBandwidth 端口转发带宽统一按套餐限速（用户侧不再自定义带宽）。
+// 恒用套餐 Limiter（mbps→KB），mode=server 由服务端限速；忽略 forward.BandwidthLimit/BandwidthMode 历史值。
 func forwardBandwidth(forward model.GostClientForward) (limit, mode string) {
-	limit = forward.BandwidthLimit
-	if limit == "" {
-		limit = fmt.Sprintf("%dKB", forward.Limiter*128)
-	}
-	mode = forward.BandwidthMode
-	if mode == "" {
-		mode = "client"
-	}
+	limit = fmt.Sprintf("%dKB", forward.Limiter*128)
+	mode = "server"
 	return limit, mode
 }
 
@@ -241,13 +236,22 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 	}
 
 	bwLimit, bwMode := forwardBandwidth(*forward)
+	// 节点级策略：禁止复用器/范围端口时强制剥离（动态生效，不改写转发记录历史值）。
+	mux := forward.Multiplexer
+	if forward.Node.AllowMultiplexer != 1 {
+		mux = ""
+	}
+	portRange := forward.PortRange
+	if forward.Node.AllowPortRange != 1 {
+		portRange = ""
+	}
 	fwdMeta := tunnelMetadatas(*auth, forward.GostClientConfig)
 	admissionIPSet(fwdMeta, forward.GostClientAdmission)
 	var data = ForwardConfig{
 		Key:       forward.Code,
 		UpdateTag: tunnelTag(forward.UpdatedAt, forward.Node.UpdatedAt),
 		BaseCfg:   e.generateServerCommonCfg(forward.PoolCount, forward.Node, *auth, forward.Code),
-		PortRange: forward.PortRange,
+		PortRange: portRange,
 		TCP: TCPProxyConfig{
 			TCPProxyConfig: v1.TCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
@@ -302,7 +306,7 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 			}
 		}(),
 		TCPMux: func() TCPMuxProxyConfig {
-			if forward.Multiplexer == "" {
+			if mux == "" {
 				return TCPMuxProxyConfig{}
 			}
 			return TCPMuxProxyConfig{
@@ -318,7 +322,7 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 						LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
 						HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 					},
-					Multiplexer:     forward.Multiplexer,
+					Multiplexer:     mux,
 					RouteByHTTPUser: forward.RouteByHTTPUser,
 				},
 				Transport: ProxyTransport{

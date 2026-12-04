@@ -162,3 +162,39 @@ func TestNodeFingerprintIncludesSsh(t *testing.T) {
 		t.Fatal("SSH 网关配置变化必须改变节点指纹")
 	}
 }
+
+// 带宽收归套餐：恒用套餐 Limiter（mbps→KB）、mode=server，忽略用户历史自定义值。
+func TestForwardBandwidthAlwaysPackage(t *testing.T) {
+	f := model.GostClientForward{}
+	f.Limiter = 10
+	f.BandwidthLimit = "999MB" // 历史用户自定义值，应被忽略
+	f.BandwidthMode = "client"
+	limit, mode := forwardBandwidth(f)
+	if limit != "1280KB" {
+		t.Fatalf("limit = %q, want 1280KB（套餐 10mbps*128）", limit)
+	}
+	if mode != "server" {
+		t.Fatalf("mode = %q, want server", mode)
+	}
+	// 套餐为 0 时亦恒套餐（0KB），不回退用户值。
+	f.Limiter = 0
+	limit, _ = forwardBandwidth(f)
+	if limit != "0KB" {
+		t.Fatalf("limit = %q, want 0KB", limit)
+	}
+}
+
+// 节点级策略参与节点指纹——变更即触发该节点客户端配置重推（引擎动态剥离）。
+func TestNodeFingerprintIncludesPolicy(t *testing.T) {
+	n1 := model.GostNode{Domain: "a.com", Protocol: "tcp", Address: "1.2.3.4:7000", AllowMultiplexer: 1, AllowPortRange: 1}
+	for _, mutate := range []func(n *model.GostNode){
+		func(n *model.GostNode) { n.AllowMultiplexer = 0 },
+		func(n *model.GostNode) { n.AllowPortRange = 0 },
+	} {
+		n2 := n1
+		mutate(&n2)
+		if n1.GenerateFingerprint() == n2.GenerateFingerprint() {
+			t.Fatal("节点策略变化必须改变节点指纹")
+		}
+	}
+}

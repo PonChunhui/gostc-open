@@ -55,11 +55,14 @@ type GostNode struct {
 	// 隧道级授权由 NewProxy 插件（--metadatas + 代理名 <隧道Code>_ 前缀）执行。
 	SshGateway int `gorm:"column:ssh_gateway;size:1;default:0;comment:SSH隧道网关，1启用"`
 	SshPort    int `gorm:"column:ssh_port;default:0;comment:SSH网关端口，0关闭"`
+	// 节点级高级能力策略：约束该节点下端口转发可启用的高级选项。1允许0禁止，默认1（向后兼容）。
+	AllowMultiplexer int `gorm:"column:allow_multiplexer;size:1;default:1;comment:允许复用器，1允许0禁止"`
+	AllowPortRange   int `gorm:"column:allow_port_range;size:1;default:1;comment:允许范围端口，1允许0禁止"`
 }
 
 // 生成更新指纹，对比指纹判断是否需要标记更新
 func (n GostNode) GenerateFingerprint() string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s|%d|%s|%s|%d|%d", n.Domain, n.Protocol, n.Address, n.HttpPort, n.ReplaceAddress, n.AllowDomainMatcher, n.WireProtocol, n.MetricsPort, n.MetricsUser, n.MetricsPassword, n.SshGateway, n.SshPort)
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s|%d|%s|%s|%d|%d|%d|%d", n.Domain, n.Protocol, n.Address, n.HttpPort, n.ReplaceAddress, n.AllowDomainMatcher, n.WireProtocol, n.MetricsPort, n.MetricsUser, n.MetricsPassword, n.SshGateway, n.SshPort, n.AllowMultiplexer, n.AllowPortRange)
 }
 
 func (n GostNode) GetAddress() (host string, port int) {

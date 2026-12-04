@@ -46,6 +46,9 @@ type CreateReq struct {
 
 	SshGateway int `json:"sshGateway"`
 	SshPort    int `json:"sshPort"`
+
+	AllowMultiplexer int `json:"allowMultiplexer"`
+	AllowPortRange   int `json:"allowPortRange"`
 }
 
 func (service *service) Create(req CreateReq) error {
@@ -64,6 +67,13 @@ func (service *service) Create(req CreateReq) error {
 	// G：SSH 网关开启时必须指定合法端口。
 	if req.SshGateway == 1 && (req.SshPort <= 0 || req.SshPort > 65535) {
 		return errors.New("启用SSH网关必须设置合法端口")
+	}
+	// 节点级策略：仅 0/1 合法，非法值归一为 1（允许）。
+	if req.AllowMultiplexer != 0 {
+		req.AllowMultiplexer = 1
+	}
+	if req.AllowPortRange != 0 {
+		req.AllowPortRange = 1
 	}
 	var node = model.GostNode{
 		Key:                uuid.NewString(),
@@ -98,9 +108,20 @@ func (service *service) Create(req CreateReq) error {
 		MetricsPassword:    req.MetricsPassword,
 		SshGateway:         req.SshGateway,
 		SshPort:            req.SshPort,
+		AllowMultiplexer:   req.AllowMultiplexer,
+		AllowPortRange:     req.AllowPortRange,
 	}
 	if err := db.GostNode.Create(&node); err != nil {
 		log.Error("新增节点失败", zap.Error(err))
+		return errors.New("操作失败")
+	}
+	// 策略列带 default:1 标签，GORM Create 会省略零值(0=禁止)并把结构体字段重置回默认值；
+	// 用归一后的 req 值 UpdateSimple 逐列显式写值，确保禁止态生效。
+	if _, err := db.GostNode.Where(db.GostNode.Code.Eq(node.Code)).UpdateSimple(
+		db.GostNode.AllowMultiplexer.Value(req.AllowMultiplexer),
+		db.GostNode.AllowPortRange.Value(req.AllowPortRange),
+	); err != nil {
+		log.Error("设置节点策略失败", zap.Error(err))
 		return errors.New("操作失败")
 	}
 	cache2.RefreshNodeObsLimit(node.Code, node.LimitResetIndex)

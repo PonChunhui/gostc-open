@@ -115,8 +115,6 @@ const state = ref({
   advanced: {
     multiplexer: '',
     routeByHTTPUser: '',
-    bandwidthLimit: '',
-    bandwidthMode: '',
     portRange: '',
     loadBalancerGroup: '',
     loadBalancerGroupKey: '',
@@ -167,8 +165,6 @@ const openUpdate = (row) => {
   state.value.advanced = {
     multiplexer: row.multiplexer || '',
     routeByHTTPUser: row.routeByHTTPUser || '',
-    bandwidthLimit: row.bandwidthLimit || '',
-    bandwidthMode: row.bandwidthMode || '',
     portRange: row.portRange || '',
     loadBalancerGroup: row.loadBalancerGroup || '',
     loadBalancerGroupKey: row.loadBalancerGroupKey || '',
@@ -197,8 +193,6 @@ const updateFunc = () => {
           code: state.value.update.data.code,
           multiplexer: adv.multiplexer,
           routeByHTTPUser: adv.routeByHTTPUser,
-          bandwidthLimit: adv.bandwidthLimit,
-          bandwidthMode: adv.bandwidthMode,
           portRange: adv.portRange,
           loadBalancerGroup: adv.loadBalancerGroup,
           loadBalancerGroupKey: adv.loadBalancerGroupKey,
@@ -736,23 +730,25 @@ const operatorRenderLabel = (option) => {
         <n-collapse>
           <n-collapse-item :title="t('common.advanced')" name="advanced">
             <n-form-item :label="t('advanced.multiplexer')">
-              <n-input v-model:value="state.advanced.multiplexer"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.routeByHTTPUser')">
-              <n-input v-model:value="state.advanced.routeByHTTPUser"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.bandwidthLimit')">
-              <n-input v-model:value="state.advanced.bandwidthLimit" placeholder="1MB"/>
+              <n-input v-model:value="state.advanced.multiplexer"
+                       :disabled="state.update.data.node.allowMultiplexer!==1"/>
               <template #feedback>
-                留空使用套餐限速；自定义值仅在套餐限速范围内生效，无法超过套餐上限（服务端按套餐兜底）。
+                <span v-if="state.update.data.node.allowMultiplexer!==1">该节点未开放复用器，无法设置。</span>
               </template>
             </n-form-item>
-            <n-form-item :label="t('advanced.bandwidthMode')">
-              <n-select v-model:value="state.advanced.bandwidthMode"
-                        :options="[{label:'client',value:'client'},{label:'server',value:'server'}]"/>
+            <n-form-item :label="t('advanced.routeByHTTPUser')">
+              <n-input v-model:value="state.advanced.routeByHTTPUser"
+                       :disabled="state.update.data.node.allowMultiplexer!==1"/>
+            </n-form-item>
+            <n-form-item label="带宽限制">
+              <span style="font-size:0.85em;opacity:0.7">带宽由套餐统一限制，无需在此设置。</span>
             </n-form-item>
             <n-form-item :label="t('advanced.portRange')">
-              <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"/>
+              <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"
+                       :disabled="state.update.data.node.allowPortRange!==1"/>
+              <template #feedback>
+                <span v-if="state.update.data.node.allowPortRange!==1">该节点未开放范围端口，无法设置。</span>
+              </template>
             </n-form-item>
             <n-form-item :label="t('advanced.loadBalancerGroup')">
               <n-space v-if="state.update.data.loadBalancerGroupCode" align="center">

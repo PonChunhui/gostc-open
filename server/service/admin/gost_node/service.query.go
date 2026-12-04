@@ -43,11 +43,13 @@ type QueryResp struct {
 
 	TunnelLimit int `json:"tunnelLimit"`
 
-	MetricsPort     int    `json:"metricsPort"`
-	MetricsUser     string `json:"metricsUser"`
-	MetricsPassword string `json:"metricsPassword"`
-	SshGateway      int    `json:"sshGateway"`
-	SshPort         int    `json:"sshPort"`
+	MetricsPort      int    `json:"metricsPort"`
+	MetricsUser      string `json:"metricsUser"`
+	MetricsPassword  string `json:"metricsPassword"`
+	SshGateway       int    `json:"sshGateway"`
+	SshPort          int    `json:"sshPort"`
+	AllowMultiplexer int    `json:"allowMultiplexer"`
+	AllowPortRange   int    `json:"allowPortRange"`
 }
 
 func (service *service) Query(req QueryReq) (QueryResp, error) {
@@ -90,5 +92,7 @@ func (service *service) Query(req QueryReq) (QueryResp, error) {
 		MetricsPassword:    node.MetricsPassword,
 		SshGateway:         node.SshGateway,
 		SshPort:            node.SshPort,
+		AllowMultiplexer:   node.AllowMultiplexer,
+		AllowPortRange:     node.AllowPortRange,
 	}, nil
 }
