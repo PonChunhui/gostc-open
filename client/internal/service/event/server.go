@@ -1,11 +1,14 @@
 package event
 
 import (
+	"os"
+	"path/filepath"
+	"time"
+
 	service "github.com/fatedier/frp/package"
 	"github.com/fatedier/frp/package/frps"
 	"github.com/lesismal/arpc"
 	"gostc-sub/pkg/keylock"
-	"time"
 )
 
 func ServerHandle(client *arpc.Client, httpUrl string, callback func(key, updateTag string), checkUpdate func(key, updateTag string) bool) {
@@ -43,6 +46,14 @@ func ApplyServer(req ServerConfig, httpUrl string) error {
 	time.Sleep(time.Second)
 	for i := 0; i < len(req.ServerConfig.HTTPPlugins); i++ {
 		req.ServerConfig.HTTPPlugins[i].Addr = httpUrl
+	}
+	// G 加固：frps 自动生成 SSH 主机密钥时不会创建父目录，新节点首启 data/ 不存在
+	// 会导致 NewService 失败（且 frp 错误路径不释放已建监听，端口被僵尸占用）。
+	// 这里预先确保密钥父目录存在。
+	if p := req.ServerConfig.SSHTunnelGateway.AutoGenPrivateKeyPath; p != "" {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
 	}
 	svc, err := frps.NewService(req.ServerConfig)
 	if err != nil {
