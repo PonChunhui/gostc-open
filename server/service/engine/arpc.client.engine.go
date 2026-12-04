@@ -78,6 +78,20 @@ func forwardBandwidth(forward model.GostClientForward) (limit, mode string) {
 	return limit, mode
 }
 
+// nodePolicy 按节点策略剥离复用器/范围端口：节点禁止(AllowMultiplexer/AllowPortRange!=1)时
+// 返回空值，动态生效且不改写转发记录的历史值。允许(==1)时保留用户设置。
+func nodePolicy(forward model.GostClientForward) (mux, portRange string) {
+	mux = forward.Multiplexer
+	if forward.Node.AllowMultiplexer != 1 {
+		mux = ""
+	}
+	portRange = forward.PortRange
+	if forward.Node.AllowPortRange != 1 {
+		portRange = ""
+	}
+	return mux, portRange
+}
+
 // tunnelMetadatas 构造代理 Metadatas：鉴权信息 + QoS 限制（B）。
 // r_limiter（并发上限）→ maxConn；conn_rate（新建连接速率/秒）→ rLimiter，
 // 由节点侧 frp 补丁（server/proxy/proxy.go NewProxy）读取并执行；0 值不下发。
@@ -237,14 +251,7 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 
 	bwLimit, bwMode := forwardBandwidth(*forward)
 	// 节点级策略：禁止复用器/范围端口时强制剥离（动态生效，不改写转发记录历史值）。
-	mux := forward.Multiplexer
-	if forward.Node.AllowMultiplexer != 1 {
-		mux = ""
-	}
-	portRange := forward.PortRange
-	if forward.Node.AllowPortRange != 1 {
-		portRange = ""
-	}
+	mux, portRange := nodePolicy(*forward)
 	fwdMeta := tunnelMetadatas(*auth, forward.GostClientConfig)
 	admissionIPSet(fwdMeta, forward.GostClientAdmission)
 	var data = ForwardConfig{

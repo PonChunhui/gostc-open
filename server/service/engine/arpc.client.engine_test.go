@@ -198,3 +198,43 @@ func TestNodeFingerprintIncludesPolicy(t *testing.T) {
 		}
 	}
 }
+
+// P1-4：节点策略引擎剥离——禁止复用器/范围端口时 ForwardConfig 输出强制为空，允许时保留用户值。
+func TestNodePolicyStripsMultiplexerAndPortRange(t *testing.T) {
+	base := model.GostClientForward{}
+	base.Multiplexer = "tcpmux"
+	base.PortRange = "8000-8010"
+
+	cases := []struct {
+		name       string
+		allowMux   int
+		allowRange int
+		wantMux    string
+		wantRange  string
+	}{
+		{"both_allowed", 1, 1, "tcpmux", "8000-8010"},
+		{"mux_disallowed", 0, 1, "", "8000-8010"},
+		{"range_disallowed", 1, 0, "tcpmux", ""},
+		{"both_disallowed", 0, 0, "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := base
+			f.Node = model.GostNode{AllowMultiplexer: c.allowMux, AllowPortRange: c.allowRange}
+			mux, portRange := nodePolicy(f)
+			if mux != c.wantMux {
+				t.Fatalf("mux = %q, want %q", mux, c.wantMux)
+			}
+			if portRange != c.wantRange {
+				t.Fatalf("portRange = %q, want %q", portRange, c.wantRange)
+			}
+		})
+	}
+
+	// 节点零值（未显式允许）默认剥离，防御兜底。
+	f := base
+	f.Node = model.GostNode{}
+	if mux, pr := nodePolicy(f); mux != "" || pr != "" {
+		t.Fatalf("zero-value node must strip both, got %q/%q", mux, pr)
+	}
+}
