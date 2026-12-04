@@ -668,10 +668,14 @@ const operatorRenderLabel = (option) => {
               <n-input v-model:value="state.advanced.hostHeaderRewrite"/>
             </n-form-item>
             <n-form-item :label="t('advanced.loadBalancerGroup')">
-              <n-input v-model:value="state.advanced.loadBalancerGroup"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.loadBalancerGroupKey')">
-              <n-input v-model:value="state.advanced.loadBalancerGroupKey"/>
+              <n-space v-if="state.update.data.loadBalancerGroupCode" align="center">
+                <n-tag type="success" size="small" bordered>{{ state.update.data.loadBalancerGroupName || state.update.data.loadBalancerGroupCode }}</n-tag>
+                <span style="font-size:0.85em;opacity:0.7">由负载均衡组统一管理，前往「负载均衡」页查看成员与密钥</span>
+              </n-space>
+              <n-tag v-else-if="state.advanced.loadBalancerGroup" type="warning" size="small" bordered>
+                {{ state.advanced.loadBalancerGroup }}（旧版自由文本组）
+              </n-tag>
+              <span v-else style="font-size:0.85em;opacity:0.7">未加入组。HTTP/HTTPS 负载均衡组可在「负载均衡」页创建。</span>
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckType')">
               <n-select v-model:value="state.advanced.healthCheckType"

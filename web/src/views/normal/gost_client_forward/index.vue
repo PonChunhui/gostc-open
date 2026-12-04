@@ -121,6 +121,7 @@ const state = ref({
     loadBalancerGroup: '',
     loadBalancerGroupKey: '',
     healthCheckType: '',
+    healthCheckPath: '',
     healthCheckInterval: 0,
     healthCheckTimeout: 0,
     healthCheckMaxFailed: 0,
@@ -172,6 +173,7 @@ const openUpdate = (row) => {
     loadBalancerGroup: row.loadBalancerGroup || '',
     loadBalancerGroupKey: row.loadBalancerGroupKey || '',
     healthCheckType: row.healthCheckType || '',
+    healthCheckPath: row.healthCheckPath || '',
     healthCheckInterval: row.healthCheckInterval || 0,
     healthCheckTimeout: row.healthCheckTimeout || 0,
     healthCheckMaxFailed: row.healthCheckMaxFailed || 0,
@@ -201,6 +203,7 @@ const updateFunc = () => {
           loadBalancerGroup: adv.loadBalancerGroup,
           loadBalancerGroupKey: adv.loadBalancerGroupKey,
           healthCheckType: adv.healthCheckType,
+          healthCheckPath: adv.healthCheckPath,
           healthCheckInterval: adv.healthCheckInterval,
           healthCheckTimeout: adv.healthCheckTimeout,
           healthCheckMaxFailed: adv.healthCheckMaxFailed,
@@ -594,7 +597,9 @@ const operatorRenderLabel = (option) => {
                   row.client.name
                 }}</span><br>
               <span>内网目标：{{ row.targetIp + ':' + row.targetPort }}</span><br>
-              <span>访问地址：{{ row.node.address + ':' + row.port }}</span><br>
+              <span>访问地址：{{ row.node.address + ':' + row.port }}</span>
+              <n-tag v-if="row.loadBalancerGroupCode" size="small" type="success" :bordered="false"
+                     style="margin-left: 4px">组：{{ row.loadBalancerGroupName || row.loadBalancerGroupCode }}</n-tag><br>
               <span>速率：{{ limiterText(row.config.limiter) }}</span><br>
               <span>并发：{{ rLimiterText(row.config.rLimiter) }}</span><br>
               <span>连接速率：{{ connRateText(row.config.connRate) }}</span><br>
@@ -738,6 +743,9 @@ const operatorRenderLabel = (option) => {
             </n-form-item>
             <n-form-item :label="t('advanced.bandwidthLimit')">
               <n-input v-model:value="state.advanced.bandwidthLimit" placeholder="1MB"/>
+              <template #feedback>
+                留空使用套餐限速；自定义值仅在套餐限速范围内生效，无法超过套餐上限（服务端按套餐兜底）。
+              </template>
             </n-form-item>
             <n-form-item :label="t('advanced.bandwidthMode')">
               <n-select v-model:value="state.advanced.bandwidthMode"
@@ -747,14 +755,21 @@ const operatorRenderLabel = (option) => {
               <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"/>
             </n-form-item>
             <n-form-item :label="t('advanced.loadBalancerGroup')">
-              <n-input v-model:value="state.advanced.loadBalancerGroup"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.loadBalancerGroupKey')">
-              <n-input v-model:value="state.advanced.loadBalancerGroupKey"/>
+              <n-space v-if="state.update.data.loadBalancerGroupCode" align="center">
+                <n-tag type="success" size="small" bordered>{{ state.update.data.loadBalancerGroupName || state.update.data.loadBalancerGroupCode }}</n-tag>
+                <span style="font-size:0.85em;opacity:0.7">由负载均衡组统一管理，前往「负载均衡」页查看成员与密钥</span>
+              </n-space>
+              <n-tag v-else-if="state.advanced.loadBalancerGroup" type="warning" size="small" bordered>
+                {{ state.advanced.loadBalancerGroup }}（旧版自由文本组）
+              </n-tag>
+              <span v-else style="font-size:0.85em;opacity:0.7">未加入组。可在创建端口转发时选择负载均衡组，实现多后端分摊。</span>
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckType')">
               <n-select v-model:value="state.advanced.healthCheckType"
                         :options="[{label:t('advanced.healthCheckNone'),value:''},{label:t('advanced.healthCheckTcp'),value:'tcp'},{label:t('advanced.healthCheckHttp'),value:'http'}]"/>
+            </n-form-item>
+            <n-form-item v-if="state.advanced.healthCheckType==='http'" label="健康检查路径">
+              <n-input v-model:value="state.advanced.healthCheckPath" placeholder="/health"/>
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckInterval')">
               <n-input-number v-model:value="state.advanced.healthCheckInterval" :min="0"/>

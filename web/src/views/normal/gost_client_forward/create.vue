@@ -6,6 +6,7 @@ import {regexpRule, requiredRule} from "../../../utils/formDataRule.js";
 import {regexpLocalIp, regexpPort} from "../../../utils/regexp.js";
 import {apiNormalGostNodeList} from "../../../api/normal/gost_node.js";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
+import {apiNormalGostLoadBalancerPage} from "../../../api/normal/gost_load_balancer.js";
 import {configText, limitTotalText, limiterText, rLimiterText, connRateText} from "../gost_client_host/index.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import {NSpace} from "naive-ui";
@@ -29,6 +30,7 @@ const state = ref({
     useEncryption: 1,
     useCompression: 1,
     poolCount: 0,
+    loadBalancerGroupCode: '',
   },
   dataRules: {
     name: requiredRule('请输入名称'),
@@ -43,6 +45,7 @@ const state = ref({
   loading: true,
   config: {},
   clients: [],
+  groups: [],
 })
 
 const createRef = ref()
@@ -122,7 +125,26 @@ watch(() => ({
       break
     }
   }
+  state.value.data.loadBalancerGroupCode = ''
+  loadGroups()
 })
+
+const loadGroups = async () => {
+  state.value.groups = []
+  if (!state.value.data.nodeCode) {
+    return
+  }
+  let res = await apiNormalGostLoadBalancerPage({page: 1, size: 100, type: 'tcp'})
+  state.value.groups = (res.data.list || []).filter(g => g.nodeCode === state.value.data.nodeCode && g.enable === 1)
+}
+
+const groupOptions = () => {
+  return [{label: '不加入组（独立端口）', value: ''}].concat(
+      state.value.groups.map(g => ({label: `${g.name}（共享端口 ${g.port}）`, value: g.code}))
+  )
+}
+
+const selectedGroup = () => state.value.groups.find(g => g.code === state.value.data.loadBalancerGroupCode)
 
 watch(() => ({
   code: state.value.data.configCode
@@ -297,13 +319,25 @@ onBeforeMount(() => {
         <n-form-item path="targetPort" label="内网端口">
           <n-input v-model:value="state.data.targetPort" placeholder="80"></n-input>
         </n-form-item>
-        <n-alert type="info" :show-icon="true">
-          可选远程端口：{{ state.node.forwardPorts }}
-        </n-alert>
-        <p></p>
-        <n-form-item path="port" label="远程端口(留空则自动分配)">
-          <n-input v-model:value="state.data.port" placeholder="10001"></n-input>
+        <n-form-item path="loadBalancerGroupCode" label="负载均衡组（可选）">
+          <n-select
+              :options="groupOptions()"
+              v-model:value="state.data.loadBalancerGroupCode"
+              placeholder="不加入组（独立端口）"
+          ></n-select>
         </n-form-item>
+        <n-alert v-if="selectedGroup()" type="success" :show-icon="true">
+          已加入组「{{ selectedGroup().name }}」，将复用组的共享端口 {{ selectedGroup().port }}，无需单独分配端口。
+        </n-alert>
+        <template v-else>
+          <n-alert type="info" :show-icon="true">
+            可选远程端口：{{ state.node.forwardPorts }}
+          </n-alert>
+          <p></p>
+          <n-form-item path="port" label="远程端口(留空则自动分配)">
+            <n-input v-model:value="state.data.port" placeholder="10001"></n-input>
+          </n-form-item>
+        </template>
         <n-form-item path="proxyProtocol" label="PROXY Protocol">
           <n-select
               :options="[{label:'不启用',value:0},{label:'V1',value:1},{label:'V2',value:2}]"

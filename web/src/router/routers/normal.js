@@ -76,6 +76,18 @@ export const normalRouters = [
         }
     },
     {
+        path: '/normal/gost/load/balancer',
+        name: 'NormalGostLoadBalancer',
+        component: () => import('../../views/normal/gost_load_balancer/index.vue'),
+        meta: {
+            title: '负载均衡',
+            layout: 'simple',
+            hidden: 2,
+            funcKey: "funcForward",
+            icon: '<svg t="1722660932986" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M684.8 512L896 723.2l-211.2 211.2-60.330667-60.373333 108.202667-108.202667H170.666667v-85.333333h562.005333l-108.202667-108.16L684.8 512zM339.2 85.333333l60.330667 60.330667L291.328 253.866667H853.333333v85.333333H291.328l108.202667 108.202667L339.2 507.733333 128 296.533333 339.2 85.333333z" fill="#888888"></path></svg>',
+        }
+    },
+    {
         path: '/normal/gost/client/tunnel',
         name: 'NormalGostClientTunnel',
         component: () => import('../../views/normal/gost_client_tunnel/index.vue'),

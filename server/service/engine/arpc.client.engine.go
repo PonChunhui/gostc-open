@@ -271,29 +271,36 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 				ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
 			},
 		},
-		UDP: UDPProxyConfig{
-			UDPProxyConfig: v1.UDPProxyConfig{
-				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name:      forward.Code + "_udp",
-					Type:      "udp",
-					Metadatas: fwdMeta,
-					ProxyBackend: v1.ProxyBackend{
-						LocalIP:   forward.TargetIp,
-						LocalPort: utils.StrMustInt(forward.TargetPort),
+		UDP: func() UDPProxyConfig {
+			// frp 不支持 UDP 负载均衡组（server/group 无 udp 控制器，UDP 代理始终独立抢端口）。
+			// 加入托管 TCP 组的转发仅暴露 TCP 代理，避免第二个成员的 UDP 代理因端口冲突注册失败。
+			if forward.LoadBalancerGroupCode != "" {
+				return UDPProxyConfig{}
+			}
+			return UDPProxyConfig{
+				UDPProxyConfig: v1.UDPProxyConfig{
+					ProxyBaseConfig: v1.ProxyBaseConfig{
+						Name:      forward.Code + "_udp",
+						Type:      "udp",
+						Metadatas: fwdMeta,
+						ProxyBackend: v1.ProxyBackend{
+							LocalIP:   forward.TargetIp,
+							LocalPort: utils.StrMustInt(forward.TargetPort),
+						},
+						LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+						HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 					},
-					LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
-					HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+					RemotePort: utils.StrMustInt(forward.Port),
 				},
-				RemotePort: utils.StrMustInt(forward.Port),
-			},
-			Transport: ProxyTransport{
-				UseEncryption:        forward.UseEncryption == 1,
-				UseCompression:       forward.UseCompression == 1,
-				BandwidthLimit:       bwLimit,
-				BandwidthLimitMode:   bwMode,
-				ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
-			},
-		},
+				Transport: ProxyTransport{
+					UseEncryption:        forward.UseEncryption == 1,
+					UseCompression:       forward.UseCompression == 1,
+					BandwidthLimit:       bwLimit,
+					BandwidthLimitMode:   bwMode,
+					ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
+				},
+			}
+		}(),
 		TCPMux: func() TCPMuxProxyConfig {
 			if forward.Multiplexer == "" {
 				return TCPMuxProxyConfig{}

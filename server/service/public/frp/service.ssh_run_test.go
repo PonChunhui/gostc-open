@@ -59,8 +59,7 @@ func TestSshRunFallback(t *testing.T) {
 	np.Content.ProxyName = "t1_ssh"
 	np.Content.ProxyType = "tcp"
 	np.Content.User.RunId = "run-ssh-1"
-	np.Content.Metas.User = "tu"
-	np.Content.Metas.Password = "tp"
+	np.Content.Metas = map[string]string{"user": "tu", "password": "tp"}
 	if _, err := s.NewProxy(np); err != nil {
 		t.Fatalf("NewProxy 应通过: %v", err)
 	}
