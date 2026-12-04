@@ -19,6 +19,13 @@ export const rLimiterText = (limiter) => {
     return '无限制'
 }
 
+export const connRateText = (limiter) => {
+    if (limiter > 0) {
+        return limiter + '/秒'
+    }
+    return '无限制'
+}
+
 export const limitTotalText = (limitTotal) => {
     if (limitTotal > 0) {
         return limitTotal + 'GB'

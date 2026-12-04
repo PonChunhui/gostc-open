@@ -12,7 +12,7 @@ import SearchItem from "../../../layout/components/SearchItem.vue";
 import Empty from "../../../components/Empty.vue";
 import Alert from "../../../icon/alert.vue";
 import Online from "../../../icon/online.vue";
-import {cLimiterText, configExpText, configText, limitTotalText, limiterText, rLimiterText} from "./index.js";
+import {cLimiterText, configExpText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import moment from "moment/moment.js";
 import {NButton, NSpace} from "naive-ui";
 import Modal from "../../../components/Modal.vue";
@@ -42,6 +42,7 @@ const state = ref({
       amount: '0',
       limiter: 1,
       rLimiter: 100,
+      connRate: 0,
       cLimiter: 100,
       expAt: '',
     },
@@ -114,6 +115,7 @@ const openConfig = (row) => {
     amount: row.config.amount,
     limiter: row.config.limiter,
     rLimiter: row.config.rLimiter,
+    connRate: row.config.connRate,
     cLimiter: row.config.cLimiter,
     limitTotal: row.config.limitTotal,
   }
@@ -370,6 +372,8 @@ const operatorRenderLabel = (option)=>{
               <span>内网目标：{{ row.targetIp + ':' + row.targetPort }}</span><br>
               <span>访问地址：{{ row.domainFull }}</span><br>
               <span>速率：{{ limiterText(row.config.limiter) }}</span><br>
+              <span>并发：{{ rLimiterText(row.config.rLimiter) }}</span><br>
+              <span>连接速率：{{ connRateText(row.config.connRate) }}</span><br>
               <span>流量包：{{ limitTotalText(row.config.limitTotal) }}</span><br>
               <span>套餐：{{ configText(row.config) }}</span><br>
               <span>到期时间：{{ configExpText(row.config) }}</span><br>
@@ -457,6 +461,14 @@ const operatorRenderLabel = (option)=>{
         </n-form-item>
         <n-form-item path="limiter" label="速率(mbps)">
           <n-input-number v-model:value="state.config.data.limiter" :min="0"></n-input-number>
+        </n-form-item>
+        <n-form-item path="rLimiter" label="并发上限">
+          <n-input-number v-model:value="state.config.data.rLimiter" :min="0"></n-input-number>
+          <template #feedback>0 表示不限制；大于 0 为该隧道同时在线的最大连接数。</template>
+        </n-form-item>
+        <n-form-item path="connRate" label="连接速率(个/秒)">
+          <n-input-number v-model:value="state.config.data.connRate" :min="0"></n-input-number>
+          <template #feedback>0 表示不限制；大于 0 为每秒新建连接数上限。</template>
         </n-form-item>
         <n-form-item path="limitTotal" label="流量包(GB)">
           <n-input-number v-model:value="state.config.data.limitTotal" :min="0"></n-input-number>

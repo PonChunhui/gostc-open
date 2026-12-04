@@ -7,7 +7,7 @@ import {regexpLocalIp, regexpPort} from "../../../utils/regexp.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import {NSpace} from "naive-ui";
 import {apiNormalGostNodeList} from "../../../api/normal/gost_node.js";
-import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText} from "./index.js";
+import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
 import Online from "../../../icon/online.vue";
 import {nodeFull, nodeTunnelText, nodeLoadText} from "../../../utils/nodeLoad.js";
@@ -242,6 +242,14 @@ onBeforeMount(() => {
           <n-space>
             <span>速率：</span>
             <span>{{ limiterText(state.config.limiter) }}</span>
+          </n-space>
+          <n-space>
+            <span>并发：</span>
+            <span>{{ rLimiterText(state.config.rLimiter) }}</span>
+          </n-space>
+          <n-space>
+            <span>连接速率：</span>
+            <span>{{ connRateText(state.config.connRate) }}</span>
           </n-space>
           <n-space>
             <span>流量包：</span>

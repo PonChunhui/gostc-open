@@ -20,7 +20,7 @@ import {regexpRule, requiredRule} from "../../../utils/formDataRule.js";
 import {regexpLocalIp, regexpPort} from "../../../utils/regexp.js";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
 import Empty from "../../../components/Empty.vue";
-import {configExpText, configText, limitTotalText, limiterText} from "./index.js";
+import {configExpText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import Alert from "../../../icon/alert.vue";
 import Online from "../../../icon/online.vue";
 import {flowFormat} from "../../../utils/flow.js";
@@ -523,6 +523,8 @@ const operatorRenderLabel = (option) => {
               <span>内网目标：{{ row.targetIp + ':' + row.targetPort }}</span><br>
               <span>访问地址：{{ row.node.address + ':' + row.port }}</span><br>
               <span>速率：{{ limiterText(row.config.limiter) }}</span><br>
+              <span>并发：{{ rLimiterText(row.config.rLimiter) }}</span><br>
+              <span>连接速率：{{ connRateText(row.config.connRate) }}</span><br>
               <span>流量包：{{ limitTotalText(row.config.limitTotal) }}</span><br>
               <span>套餐：{{ configText(row.config) }}</span><br>
               <span>到期时间：{{ configExpText(row.config) }}</span><br>

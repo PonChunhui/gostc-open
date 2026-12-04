@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"server/global"
@@ -9,6 +10,7 @@ import (
 	"server/repository/cache"
 	"server/repository/query"
 	"server/service/common/warn_msg"
+	"strconv"
 	"time"
 
 	v1 "github.com/fatedier/frp/pkg/config/v1"
@@ -81,6 +83,50 @@ func forwardBandwidth(forward model.GostClientForward) (limit, mode string) {
 	return limit, mode
 }
 
+// tunnelMetadatas 构造代理 Metadatas：鉴权信息 + QoS 限制（B）。
+// r_limiter（并发上限）→ maxConn；conn_rate（新建连接速率/秒）→ rLimiter，
+// 由节点侧 frp 补丁（server/proxy/proxy.go NewProxy）读取并执行；0 值不下发。
+func tunnelMetadatas(auth model.GostAuth, cfg model.GostClientConfig) map[string]string {
+	meta := map[string]string{
+		"user":     auth.User,
+		"password": auth.Password,
+	}
+	if cfg.RLimiter > 0 {
+		meta["maxConn"] = strconv.Itoa(cfg.RLimiter)
+	}
+	if cfg.ConnRate > 0 {
+		meta["rLimiter"] = strconv.Itoa(cfg.ConnRate)
+	}
+	return meta
+}
+
+// admissionIPSet 白名单启用（WhiteEnable==1）且非空时下发 ipSet（B），
+// 节点本地拒绝白名单外连接；平台 NewUserConn 插件校验保留作纵深防御。
+func admissionIPSet(meta map[string]string, adm model.GostClientAdmission) {
+	if adm.WhiteEnable != 1 {
+		return
+	}
+	list := adm.GetWhiteList()
+	if len(list) == 0 {
+		return
+	}
+	if data, err := json.Marshal(list); err == nil {
+		meta["ipSet"] = string(data)
+	}
+}
+
+// proxyProtocolVersion H：ProxyProtocol 列 0=关闭 1=v1 2=v2。
+func proxyProtocolVersion(v int) string {
+	switch v {
+	case 1:
+		return "v1"
+	case 2:
+		return "v2"
+	default:
+		return ""
+	}
+}
+
 func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 	host, err := tx.GostClientHost.Preload(tx.GostClientHost.Node).Where(tx.GostClientHost.Code.Eq(hostCode)).First()
 	if err != nil {
@@ -95,20 +141,19 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 	if err != nil {
 		return err
 	}
+	httpMeta := tunnelMetadatas(*auth, host.GostClientConfig)
+	admissionIPSet(httpMeta, host.GostClientAdmission)
 	var data = HostConfig{
 		Key:       host.Code,
 		UpdateTag: tunnelTag(host.UpdatedAt, host.Node.UpdatedAt),
-		BaseCfg:   e.generateServerCommonCfg(host.PoolCount, host.Node, *auth),
+		BaseCfg:   e.generateServerCommonCfg(host.PoolCount, host.Node, *auth, host.Code),
 		IsHttps:   host.TargetHttps == 1,
 		Http: HTTPProxyConfig{
 			HTTPProxyConfig: v1.HTTPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: host.Code + "_http",
-					Type: "http",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      host.Code + "_http",
+					Type:      "http",
+					Metadatas: httpMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   host.TargetIp,
 						LocalPort: utils.StrMustInt(host.TargetPort),
@@ -132,7 +177,7 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 				UseCompression:       host.UseCompression == 1,
 				BandwidthLimit:       fmt.Sprintf("%dKB", host.Limiter*128),
 				BandwidthLimitMode:   "client",
-				ProxyProtocolVersion: "",
+				ProxyProtocolVersion: proxyProtocolVersion(host.ProxyProtocol),
 			},
 		},
 	}
@@ -185,20 +230,19 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 	}
 
 	bwLimit, bwMode := forwardBandwidth(*forward)
+	fwdMeta := tunnelMetadatas(*auth, forward.GostClientConfig)
+	admissionIPSet(fwdMeta, forward.GostClientAdmission)
 	var data = ForwardConfig{
 		Key:       forward.Code,
 		UpdateTag: tunnelTag(forward.UpdatedAt, forward.Node.UpdatedAt),
-		BaseCfg:   e.generateServerCommonCfg(forward.PoolCount, forward.Node, *auth),
+		BaseCfg:   e.generateServerCommonCfg(forward.PoolCount, forward.Node, *auth, forward.Code),
 		PortRange: forward.PortRange,
 		TCP: TCPProxyConfig{
 			TCPProxyConfig: v1.TCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: forward.Code + "_tcp",
-					Type: "tcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      forward.Code + "_tcp",
+					Type:      "tcp",
+					Metadatas: fwdMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   forward.TargetIp,
 						LocalPort: utils.StrMustInt(forward.TargetPort),
@@ -212,31 +256,19 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 				RemotePort: utils.StrMustInt(forward.Port),
 			},
 			Transport: ProxyTransport{
-				UseEncryption:      forward.UseEncryption == 1,
-				UseCompression:     forward.UseCompression == 1,
-				BandwidthLimit:     bwLimit,
-				BandwidthLimitMode: bwMode,
-				ProxyProtocolVersion: func() string {
-					switch forward.ProxyProtocol {
-					case 1:
-						return "v1"
-					case 2:
-						return "v2"
-					default:
-						return ""
-					}
-				}(),
+				UseEncryption:        forward.UseEncryption == 1,
+				UseCompression:       forward.UseCompression == 1,
+				BandwidthLimit:       bwLimit,
+				BandwidthLimitMode:   bwMode,
+				ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
 			},
 		},
 		UDP: UDPProxyConfig{
 			UDPProxyConfig: v1.UDPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: forward.Code + "_udp",
-					Type: "udp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      forward.Code + "_udp",
+					Type:      "udp",
+					Metadatas: fwdMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   forward.TargetIp,
 						LocalPort: utils.StrMustInt(forward.TargetPort),
@@ -250,20 +282,11 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 				RemotePort: utils.StrMustInt(forward.Port),
 			},
 			Transport: ProxyTransport{
-				UseEncryption:      forward.UseEncryption == 1,
-				UseCompression:     forward.UseCompression == 1,
-				BandwidthLimit:     bwLimit,
-				BandwidthLimitMode: bwMode,
-				ProxyProtocolVersion: func() string {
-					switch forward.ProxyProtocol {
-					case 1:
-						return "v1"
-					case 2:
-						return "v2"
-					default:
-						return ""
-					}
-				}(),
+				UseEncryption:        forward.UseEncryption == 1,
+				UseCompression:       forward.UseCompression == 1,
+				BandwidthLimit:       bwLimit,
+				BandwidthLimitMode:   bwMode,
+				ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
 			},
 		},
 		TCPMux: func() TCPMuxProxyConfig {
@@ -273,12 +296,9 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 			return TCPMuxProxyConfig{
 				TCPMuxProxyConfig: v1.TCPMuxProxyConfig{
 					ProxyBaseConfig: v1.ProxyBaseConfig{
-						Name: forward.Code + "_tcpmux",
-						Type: "tcpmux",
-						Metadatas: map[string]string{
-							"user":     auth.User,
-							"password": auth.Password,
-						},
+						Name:      forward.Code + "_tcpmux",
+						Type:      "tcpmux",
+						Metadatas: fwdMeta,
 						ProxyBackend: v1.ProxyBackend{
 							LocalIP:   forward.TargetIp,
 							LocalPort: utils.StrMustInt(forward.TargetPort),
@@ -347,19 +367,17 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 	if err != nil {
 		return err
 	}
+	tunMeta := tunnelMetadatas(*auth, tunnel.GostClientConfig)
 	var data = TunnelConfig{
 		Key:       tunnel.Code,
 		UpdateTag: tunnelTag(tunnel.UpdatedAt, tunnel.Node.UpdatedAt),
-		BaseCfg:   e.generateServerCommonCfg(tunnel.PoolCount, tunnel.Node, *auth),
+		BaseCfg:   e.generateServerCommonCfg(tunnel.PoolCount, tunnel.Node, *auth, tunnel.Code),
 		STCP: STCPProxyConfig{
 			STCPProxyConfig: v1.STCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: tunnel.Code + "_stcp",
-					Type: "stcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      tunnel.Code + "_stcp",
+					Type:      "stcp",
+					Metadatas: tunMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   tunnel.TargetIp,
 						LocalPort: utils.StrMustInt(tunnel.TargetPort),
@@ -378,12 +396,9 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 		SUDP: SUDPProxyConfig{
 			SUDPProxyConfig: v1.SUDPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: tunnel.Code + "_sudp",
-					Type: "sudp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      tunnel.Code + "_sudp",
+					Type:      "sudp",
+					Metadatas: tunMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   tunnel.TargetIp,
 						LocalPort: utils.StrMustInt(tunnel.TargetPort),
@@ -448,19 +463,17 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		return err
 	}
 
+	p2pMeta := tunnelMetadatas(*auth, p2p.GostClientConfig)
 	var data = P2PConfig{
 		Key:       p2p.Code,
 		UpdateTag: tunnelTag(p2p.UpdatedAt, p2p.Node.UpdatedAt),
-		BaseCfg:   e.generateServerCommonCfg(p2p.PoolCount, p2p.Node, *auth),
+		BaseCfg:   e.generateServerCommonCfg(p2p.PoolCount, p2p.Node, *auth, p2p.Code),
 		XTCP: XTCPProxyConfig{
 			XTCPProxyConfig: v1.XTCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: p2p.Code + "_p2pxtcp",
-					Type: "xtcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      p2p.Code + "_p2pxtcp",
+					Type:      "xtcp",
+					Metadatas: p2pMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   p2p.TargetIp,
 						LocalPort: utils.StrMustInt(p2p.TargetPort),
@@ -478,12 +491,9 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		STCP: STCPProxyConfig{
 			STCPProxyConfig: v1.STCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: p2p.Code + "_p2pstcp",
-					Type: "stcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      p2p.Code + "_p2pstcp",
+					Type:      "stcp",
+					Metadatas: p2pMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   p2p.TargetIp,
 						LocalPort: utils.StrMustInt(p2p.TargetPort),
@@ -553,16 +563,13 @@ func (e *ARpcClientEngine) ProxyConfig(tx *query.Query, proxyCode string) error 
 	}
 
 	var data = ProxyConfig{
-		Key:      proxy.Code,
-		BaseCfg:  e.generateServerCommonCfg(proxy.PoolCount, proxy.Node, *auth),
-		Name:     proxy.Code + "_proxy",
-		Port:     utils.StrMustInt(proxy.Port),
-		AuthUser: proxy.AuthUser,
-		AuthPwd:  proxy.AuthPwd,
-		Metadata: map[string]string{
-			"user":     auth.User,
-			"password": auth.Password,
-		},
+		Key:            proxy.Code,
+		BaseCfg:        e.generateServerCommonCfg(proxy.PoolCount, proxy.Node, *auth, proxy.Code),
+		Name:           proxy.Code + "_proxy",
+		Port:           utils.StrMustInt(proxy.Port),
+		AuthUser:       proxy.AuthUser,
+		AuthPwd:        proxy.AuthPwd,
+		Metadata:       tunnelMetadatas(*auth, proxy.GostClientConfig),
 		Limiter:        fmt.Sprintf("%dKB", proxy.Limiter*128),
 		UseEncryption:  proxy.UseEncryption,
 		UseCompression: proxy.UseCompression,
@@ -600,9 +607,11 @@ func (e *ARpcClientEngine) RemoveProxy(tx *query.Query, proxy model.GostClientPr
 	return nil
 }
 
-func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.GostNode, auth model.GostAuth) v1.ClientCommonConfig {
+func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.GostNode, auth model.GostAuth, clientKey string) v1.ClientCommonConfig {
 	serverAddr, serverPort := node.GetAddress()
 	return v1.ClientCommonConfig{
+		// E：ClientID=隧道 key，节点侧可按客户端标识区分连接（0.67+）。
+		ClientID: clientKey,
 		Auth: v1.AuthClientConfig{
 			Token: node.Code,
 		},
@@ -612,7 +621,8 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 			Protocol:  node.Protocol,
 			PoolCount: poolCount,
 			// E2：数据面 TLS 开关，nil 沿用 frp 默认（启用），可经配置 data-plane-tls 显式控制。
-			TLS: v1.TLSClientConfig{Enable: global.Config.DataPlaneTLS},
+			// H：useSystemCa 开启时用系统 CA 校验节点证书（0.72+）。
+			TLS: v1.TLSClientConfig{Enable: global.Config.DataPlaneTLS, TLSConfig: v1.TLSConfig{UseSystemCa: global.Config.DataPlaneTLSUseSystemCa}},
 			// 一期 FR1：调短 frpc 心跳与 tcpmux keepalive，加快客户端对节点静默死亡的感知
 			// （内核默认心跳 30s/90s、tcpmux keepalive 30s；tcpmux 开启时应用层心跳默认禁用）。
 			HeartbeatInterval:       int64(global.Config.Health.HeartbeatIntervalSecOr()),

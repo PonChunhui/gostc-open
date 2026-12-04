@@ -17,6 +17,7 @@ type UpdateReq struct {
 	Amount       string `json:"amount" label:"计费金额"`
 	Limiter      int    `json:"limiter" label:"速率"`
 	RLimiter     int    `json:"rLimiter" label:"并发数"`
+	ConnRate     int    `json:"connRate" label:"连接速率"`
 	CLimiter     int    `json:"cLimiter" label:"连接数"`
 	LimitTotal   int    `json:"limitTotal" label:"流量包(GB)"`
 	IndexValue   int    `json:"indexValue"`
@@ -46,6 +47,7 @@ func (service *service) Update(req UpdateReq) (err error) {
 	cfg.Amount = amount
 	cfg.Limiter = req.Limiter
 	cfg.RLimiter = req.RLimiter
+	cfg.ConnRate = req.ConnRate
 	cfg.CLimiter = req.CLimiter
 	cfg.LimitTotal = req.LimitTotal
 	cfg.IndexValue = req.IndexValue

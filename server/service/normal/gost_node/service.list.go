@@ -49,6 +49,7 @@ type ListItemConfig struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 }
@@ -99,6 +100,7 @@ func (service *service) List(claims jwt.Claims, req ListReq) (list []ListItem) {
 				Amount:       cfg.Amount.String(),
 				Limiter:      cfg.Limiter,
 				RLimiter:     cfg.RLimiter,
+				ConnRate:     cfg.ConnRate,
 				CLimiter:     cfg.CLimiter,
 				LimitTotal:   cfg.LimitTotal,
 			})

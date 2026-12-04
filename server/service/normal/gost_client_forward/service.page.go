@@ -19,43 +19,43 @@ type PageReq struct {
 }
 
 type Item struct {
-	Code           string        `json:"code"`
-	Name           string        `json:"name"`
-	TargetIp       string        `json:"targetIp"`
-	TargetPort     string        `json:"targetPort"`
-	ProxyProtocol  int           `json:"proxyProtocol"`
-	Port           string        `json:"port"`
-	Node           ItemNode      `json:"node"`
-	Client         ItemClient    `json:"client"`
-	Config         ItemConfig    `json:"config"`
-	Enable         int           `json:"enable"`
-	Status         int           `json:"status"`
-	WarnMsg        string        `json:"warnMsg"`
-	CreatedAt      string        `json:"createdAt"`
-	InputBytes     int64         `json:"inputBytes"`
-	OutputBytes    int64         `json:"outputBytes"`
-	MatcherEnable  int           `json:"matcherEnable"`
-	Matchers       []ItemMatcher `json:"matchers"`
-	TcpMatcher     ItemMatcher   `json:"tcpMatcher"`
-	SSHMatcher     ItemMatcher   `json:"sshMatcher"`
-	WhiteEnable    int           `json:"whiteEnable"`
-	WhiteList      []string      `json:"whiteList"`
-	BlackEnable    int           `json:"blackEnable"`
-	BlackList      []string      `json:"blackList"`
-	UseEncryption  int           `json:"useEncryption"`
-	UseCompression int           `json:"useCompression"`
-	PoolCount      int           `json:"poolCount"`
-	Multiplexer          string `json:"multiplexer"`
-	RouteByHTTPUser      string `json:"routeByHTTPUser"`
-	BandwidthLimit       string `json:"bandwidthLimit"`
-	BandwidthMode        string `json:"bandwidthMode"`
-	PortRange            string `json:"portRange"`
-	LoadBalancerGroup    string `json:"loadBalancerGroup"`
-	LoadBalancerGroupKey string `json:"loadBalancerGroupKey"`
-	HealthCheckType      string `json:"healthCheckType"`
-	HealthCheckInterval  int    `json:"healthCheckInterval"`
-	HealthCheckTimeout   int    `json:"healthCheckTimeout"`
-	HealthCheckMaxFailed int    `json:"healthCheckMaxFailed"`
+	Code                 string        `json:"code"`
+	Name                 string        `json:"name"`
+	TargetIp             string        `json:"targetIp"`
+	TargetPort           string        `json:"targetPort"`
+	ProxyProtocol        int           `json:"proxyProtocol"`
+	Port                 string        `json:"port"`
+	Node                 ItemNode      `json:"node"`
+	Client               ItemClient    `json:"client"`
+	Config               ItemConfig    `json:"config"`
+	Enable               int           `json:"enable"`
+	Status               int           `json:"status"`
+	WarnMsg              string        `json:"warnMsg"`
+	CreatedAt            string        `json:"createdAt"`
+	InputBytes           int64         `json:"inputBytes"`
+	OutputBytes          int64         `json:"outputBytes"`
+	MatcherEnable        int           `json:"matcherEnable"`
+	Matchers             []ItemMatcher `json:"matchers"`
+	TcpMatcher           ItemMatcher   `json:"tcpMatcher"`
+	SSHMatcher           ItemMatcher   `json:"sshMatcher"`
+	WhiteEnable          int           `json:"whiteEnable"`
+	WhiteList            []string      `json:"whiteList"`
+	BlackEnable          int           `json:"blackEnable"`
+	BlackList            []string      `json:"blackList"`
+	UseEncryption        int           `json:"useEncryption"`
+	UseCompression       int           `json:"useCompression"`
+	PoolCount            int           `json:"poolCount"`
+	Multiplexer          string        `json:"multiplexer"`
+	RouteByHTTPUser      string        `json:"routeByHTTPUser"`
+	BandwidthLimit       string        `json:"bandwidthLimit"`
+	BandwidthMode        string        `json:"bandwidthMode"`
+	PortRange            string        `json:"portRange"`
+	LoadBalancerGroup    string        `json:"loadBalancerGroup"`
+	LoadBalancerGroupKey string        `json:"loadBalancerGroupKey"`
+	HealthCheckType      string        `json:"healthCheckType"`
+	HealthCheckInterval  int           `json:"healthCheckInterval"`
+	HealthCheckTimeout   int           `json:"healthCheckTimeout"`
+	HealthCheckMaxFailed int           `json:"healthCheckMaxFailed"`
 }
 
 type ItemMatcher struct {
@@ -85,6 +85,7 @@ type ItemConfig struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -150,7 +151,8 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 				Amount:       forward.Amount.String(),
 				Limiter:      forward.Limiter,
 				LimitTotal:   forward.LimitTotal,
-				//RLimiter:     forward.RLimiter,
+				RLimiter:     forward.RLimiter,
+				ConnRate:     forward.ConnRate,
 				//CLimiter:     forward.CLimiter,
 				ExpAt: time.Unix(forward.ExpAt, 0).Format(time.DateTime),
 			},
@@ -170,13 +172,13 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 			//	TargetIp:   sshIp,
 			//	TargetPort: sshPort,
 			//},
-			WhiteEnable:    forward.WhiteEnable,
-			WhiteList:      forward.GetWhiteList(),
-			BlackEnable:    forward.BlackEnable,
-			BlackList:      forward.GetBlackList(),
-			UseEncryption:  forward.UseEncryption,
-			UseCompression: forward.UseCompression,
-			PoolCount:      forward.PoolCount,
+			WhiteEnable:          forward.WhiteEnable,
+			WhiteList:            forward.GetWhiteList(),
+			BlackEnable:          forward.BlackEnable,
+			BlackList:            forward.GetBlackList(),
+			UseEncryption:        forward.UseEncryption,
+			UseCompression:       forward.UseCompression,
+			PoolCount:            forward.PoolCount,
 			Multiplexer:          forward.Multiplexer,
 			RouteByHTTPUser:      forward.RouteByHTTPUser,
 			BandwidthLimit:       forward.BandwidthLimit,

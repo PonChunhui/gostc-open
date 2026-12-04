@@ -16,6 +16,7 @@ type CreateReq struct {
 	Amount       string `json:"amount" label:"计费金额"`
 	Limiter      int    `json:"limiter" label:"速率"`
 	RLimiter     int    `json:"rLimiter" label:"并发数"`
+	ConnRate     int    `json:"connRate" label:"连接速率"`
 	CLimiter     int    `json:"cLimiter" label:"连接数"`
 	LimitTotal   int    `json:"limitTotal" label:"流量包(GB)"`
 	NodeCode     string `binding:"required" json:"nodeCode"`
@@ -43,6 +44,7 @@ func (service *service) Create(req CreateReq) (err error) {
 		Amount:       amount,
 		Limiter:      req.Limiter,
 		RLimiter:     req.RLimiter,
+		ConnRate:     req.ConnRate,
 		CLimiter:     req.CLimiter,
 		LimitTotal:   req.LimitTotal,
 		NodeCode:     req.NodeCode,

@@ -59,6 +59,7 @@ type ItemConfig struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -162,7 +163,8 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 				Amount:       p2p.Amount.String(),
 				Limiter:      p2p.Limiter,
 				LimitTotal:   p2p.LimitTotal,
-				//RLimiter:     p2p.RLimiter,
+				RLimiter:     p2p.RLimiter,
+				ConnRate:     p2p.ConnRate,
 				//CLimiter:     p2p.CLimiter,
 				ExpAt: time.Unix(p2p.ExpAt, 0).Format(time.DateTime),
 			},

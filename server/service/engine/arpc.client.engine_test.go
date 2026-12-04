@@ -1,0 +1,102 @@
+package engine
+
+import (
+	"server/global"
+	"server/model"
+	"testing"
+)
+
+// B：QoS Metadatas 生成——r_limiter→maxConn（并发上限）、conn_rate→rLimiter（新建连接速率）。
+func TestTunnelMetadatas(t *testing.T) {
+	auth := model.GostAuth{User: "u1", Password: "p1"}
+
+	meta := tunnelMetadatas(auth, model.GostClientConfig{})
+	if meta["user"] != "u1" || meta["password"] != "p1" {
+		t.Fatalf("auth metadata lost: %v", meta)
+	}
+	if _, ok := meta["maxConn"]; ok {
+		t.Fatalf("zero RLimiter must not emit maxConn: %v", meta)
+	}
+	if _, ok := meta["rLimiter"]; ok {
+		t.Fatalf("zero ConnRate must not emit rLimiter: %v", meta)
+	}
+
+	meta = tunnelMetadatas(auth, model.GostClientConfig{RLimiter: 100, ConnRate: 20})
+	if meta["maxConn"] != "100" {
+		t.Fatalf("maxConn = %q, want 100", meta["maxConn"])
+	}
+	if meta["rLimiter"] != "20" {
+		t.Fatalf("rLimiter = %q, want 20", meta["rLimiter"])
+	}
+}
+
+// B：白名单 ipSet 下发——仅 WhiteEnable==1 且名单非空时生效。
+func TestAdmissionIPSet(t *testing.T) {
+	adm := model.GostClientAdmission{WhiteEnable: 1}
+	adm.SetWhiteList([]string{"1.1.1.1", "2.2.2.2"})
+
+	meta := map[string]string{}
+	admissionIPSet(meta, adm)
+	if meta["ipSet"] != `["1.1.1.1","2.2.2.2"]` {
+		t.Fatalf("ipSet = %q", meta["ipSet"])
+	}
+
+	meta = map[string]string{}
+	admissionIPSet(meta, model.GostClientAdmission{WhiteEnable: 2, WhiteList: adm.WhiteList})
+	if _, ok := meta["ipSet"]; ok {
+		t.Fatal("disabled whitelist must not emit ipSet")
+	}
+
+	meta = map[string]string{}
+	admissionIPSet(meta, model.GostClientAdmission{WhiteEnable: 1})
+	if _, ok := meta["ipSet"]; ok {
+		t.Fatal("empty whitelist must not emit ipSet")
+	}
+}
+
+// H：ProxyProtocol 列映射。
+func TestProxyProtocolVersion(t *testing.T) {
+	for _, c := range []struct {
+		in   int
+		want string
+	}{{0, ""}, {1, "v1"}, {2, "v2"}, {9, ""}} {
+		if got := proxyProtocolVersion(c.in); got != c.want {
+			t.Fatalf("proxyProtocolVersion(%d) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// E/H：公共配置注入 ClientID 与系统 CA 开关。
+func TestGenerateServerCommonCfg(t *testing.T) {
+	old := global.Config
+	defer func() { global.Config = old }()
+
+	disable := false
+	global.Config.DataPlaneTLS = &disable
+	global.Config.DataPlaneTLSUseSystemCa = true
+
+	node := model.GostNode{Address: "1.2.3.4:7000", Protocol: "tcp"}
+	node.Code = "node-code"
+	auth := model.GostAuth{User: "u1", Password: "p1"}
+
+	e := &ARpcClientEngine{}
+	cfg := e.generateServerCommonCfg(3, node, auth, "tunnel-key")
+	if cfg.ClientID != "tunnel-key" {
+		t.Fatalf("ClientID = %q, want tunnel-key", cfg.ClientID)
+	}
+	if cfg.ServerAddr != "1.2.3.4" || cfg.ServerPort != 7000 {
+		t.Fatalf("addr = %s:%d", cfg.ServerAddr, cfg.ServerPort)
+	}
+	if cfg.Auth.Token != "node-code" {
+		t.Fatalf("token = %q", cfg.Auth.Token)
+	}
+	if cfg.Transport.TLS.Enable == nil || *cfg.Transport.TLS.Enable {
+		t.Fatal("DataPlaneTLS=false must propagate")
+	}
+	if !cfg.Transport.TLS.UseSystemCa {
+		t.Fatal("DataPlaneTLSUseSystemCa=true must propagate")
+	}
+	if cfg.Transport.PoolCount != 3 {
+		t.Fatalf("poolCount = %d", cfg.Transport.PoolCount)
+	}
+}

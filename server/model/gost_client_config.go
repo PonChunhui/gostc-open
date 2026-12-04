@@ -10,6 +10,7 @@ type GostClientConfig struct {
 	Amount       decimal.Decimal `gorm:"column:amount;default:0;comment:费用"`
 	Limiter      int             `gorm:"column:limiter;comment:速度速率限制"`
 	RLimiter     int             `gorm:"column:r_limiter;comment:并发数量限制"`
+	ConnRate     int             `gorm:"column:conn_rate;default:0;comment:新建连接速率限制(个/秒),0不限"`
 	CLimiter     int             `gorm:"column:c_limiter;comment:连接数量限制"`
 	LimitTotal   int             `gorm:"column:limit_total;default:0;comment:流量包(GB),0无限制"`
 	ExpAt        int64           `gorm:"column:exp_at;index;comment:套餐到期时间"`
