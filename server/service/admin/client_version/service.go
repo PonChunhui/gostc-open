@@ -54,6 +54,13 @@ func (s *service) Create(req VersionReq) error {
 	if err := db.SystemClientVersion.Create(v); err != nil {
 		return errors.New("创建版本失败")
 	}
+	// GrayPercent 带 default:100，GORM Create 会省略零值(0%灰度)并把字段重置回默认值；
+	// 用 req 值 UpdateSimple 显式落库，确保 0% 灰度生效。
+	if _, err := db.SystemClientVersion.Where(db.SystemClientVersion.Code.Eq(v.Code)).UpdateSimple(
+		db.SystemClientVersion.GrayPercent.Value(req.GrayPercent),
+	); err != nil {
+		return errors.New("创建版本失败")
+	}
 	return nil
 }
 
@@ -87,6 +94,12 @@ func (s *service) Update(req VersionReq) error {
 		v.Enable = req.Enable
 	}
 	if err := db.SystemClientVersion.Save(v); err != nil {
+		return errors.New("更新版本失败")
+	}
+	// GrayPercent 带 default:100，Save 同样省略零值；用 req 值显式落库确保 0% 生效。
+	if _, err := db.SystemClientVersion.Where(db.SystemClientVersion.Code.Eq(v.Code)).UpdateSimple(
+		db.SystemClientVersion.GrayPercent.Value(req.GrayPercent),
+	); err != nil {
 		return errors.New("更新版本失败")
 	}
 	return nil
