@@ -14,12 +14,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"time"
 
 	"github.com/fatedier/frp/client"
-	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/fatedier/frp/pkg/config/source"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"gostc-sub/internal/common"
 )
 
@@ -40,13 +41,14 @@ type instance struct {
 	key string
 
 	mu         sync.Mutex
-	cfg        *Config        // 当前期望配置（重启用）
-	lastGood   *Config        // 上一份成功启动的配置（B1 回滚目标）
+	cfg        *Config            // 当前期望配置（重启用）
+	lastGood   *Config            // 上一份成功启动的配置（B1 回滚目标）
+	svc        *client.Service    // 当前运行中的 frp 实例（A 热更新/状态导出用）
 	cancel     context.CancelFunc // 当前 Run 的取消函数
-	stopped    bool           // 主动停止标记
-	generation uint64         // 代际：停止/重应用时递增，使陈旧监管 goroutine 自行退出
-	running    bool           // 是否有监管 goroutine 在运行
-	exited     chan struct{}  // 当前监管 goroutine 退出时关闭
+	stopped    bool               // 主动停止标记
+	generation uint64             // 代际：停止/重应用时递增，使陈旧监管 goroutine 自行退出
+	running    bool               // 是否有监管 goroutine 在运行
+	exited     chan struct{}      // 当前监管 goroutine 退出时关闭
 }
 
 var (
@@ -93,6 +95,26 @@ func Apply(key string, cfg Config) error {
 		return fmt.Errorf("隧道 %s 配置校验失败: %w", key, err)
 	}
 
+	// A 热更新：公共配置未变且实例运行中 → 经 frp 0.72 UpdateConfigSource 原子替换
+	// 代理/访问者配置（内部 Filter+Complete+校验），未变化的代理保持连接不断。
+	// 失败则回退到下方的重启路径，行为与旧版一致。
+	if inst.running && inst.svc != nil && inst.cfg != nil && reflect.DeepEqual(inst.cfg.Common, cfg.Common) {
+		if reflect.DeepEqual(inst.cfg.ProxyCfgs, cfg.ProxyCfgs) && reflect.DeepEqual(inst.cfg.VisitorCfgs, cfg.VisitorCfgs) {
+			return nil // 配置完全一致，无需任何动作
+		}
+		commonCfg := cfg.Common
+		_ = commonCfg.Complete()
+		if e := inst.svc.UpdateConfigSource(&commonCfg, cfg.ProxyCfgs, cfg.VisitorCfgs); e == nil {
+			c := cfg
+			inst.cfg = &c
+			inst.lastGood = &c
+			common.Logger.AddLog("client", key+" 隧道配置热更新成功（连接保持）")
+			return nil
+		} else {
+			common.Logger.AddLog("client", key+" 隧道热更新失败，回退重启: "+e.Error())
+		}
+	}
+
 	inst.stopCurrentLocked()
 	inst.cfg = &cfg
 	if err := inst.startWithSvcLocked(svc, cfg); err != nil {
@@ -121,6 +143,7 @@ func (inst *instance) startWithSvcLocked(svc *client.Service, cfg Config) error 
 	case err := <-done:
 		// Run 在观察窗内退出（致命错误，如 vnet 初始化失败）。未 spawn 监管，自行收尾。
 		inst.cancel = nil
+		inst.svc = nil
 		if err == nil {
 			err = errors.New("frpc Run 立即退出")
 		}
@@ -129,6 +152,7 @@ func (inst *instance) startWithSvcLocked(svc *client.Service, cfg Config) error 
 		// 仍在运行 → 视为启动成功，交监管 goroutine（此后 done 由其独占读取）
 		lg := cfg
 		inst.lastGood = &lg
+		inst.svc = svc
 		inst.running = true
 		inst.exited = make(chan struct{})
 		go inst.supervise(inst.generation, done)
@@ -154,6 +178,7 @@ func (inst *instance) stopCurrentLocked() {
 		inst.mu.Lock()
 	}
 	inst.cancel = nil
+	inst.svc = nil
 	inst.running = false
 	inst.exited = nil
 }
@@ -165,6 +190,7 @@ func (inst *instance) supervise(gen uint64, firstDone chan error) {
 		if inst.generation == gen {
 			inst.running = false
 			inst.cancel = nil
+			inst.svc = nil
 		}
 		e := inst.exited
 		if inst.generation == gen {
@@ -239,6 +265,7 @@ func (inst *instance) supervise(gen uint64, firstDone chan error) {
 			if inst.generation == gen {
 				lg := *cfg
 				inst.lastGood = &lg
+				inst.svc = svc
 			}
 			inst.mu.Unlock()
 			done = nd
@@ -305,4 +332,59 @@ func Keys() []string {
 		keys = append(keys, k)
 	}
 	return keys
+}
+
+// ProxyStatus 单个代理的工作状态（frp WorkingStatus 的平台侧投影）。
+type ProxyStatus struct {
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	Phase      string `json:"phase"` // new / wait start / start error / running / check failed / closed
+	Err        string `json:"err,omitempty"`
+	RemoteAddr string `json:"remoteAddr,omitempty"`
+}
+
+// StatusSnapshot 导出全部运行中实例的代理工作状态（key→代理状态列表），
+// 供客户端周期上报，平台据此细化隧道健康判定与错误展示。
+// 仅导出 proxy（stcp/xtcp 的 visitor 侧 frp 未暴露状态接口，由 running 标志覆盖）。
+func StatusSnapshot() map[string][]ProxyStatus {
+	mu.Lock()
+	insts := make([]*instance, 0, len(instances))
+	for _, inst := range instances {
+		insts = append(insts, inst)
+	}
+	mu.Unlock()
+
+	out := make(map[string][]ProxyStatus)
+	for _, inst := range insts {
+		inst.mu.Lock()
+		if !inst.running || inst.svc == nil || inst.cfg == nil {
+			inst.mu.Unlock()
+			continue
+		}
+		exporter := inst.svc.StatusExporter()
+		var list []ProxyStatus
+		for _, pc := range inst.cfg.ProxyCfgs {
+			base := pc.GetBaseConfig()
+			if base == nil {
+				continue
+			}
+			ws, ok := exporter.GetProxyStatus(base.Name)
+			if !ok || ws == nil {
+				continue
+			}
+			list = append(list, ProxyStatus{
+				Name:       ws.Name,
+				Type:       ws.Type,
+				Phase:      ws.Phase,
+				Err:        ws.Err,
+				RemoteAddr: ws.RemoteAddr,
+			})
+		}
+		key := inst.key
+		inst.mu.Unlock()
+		if len(list) > 0 {
+			out[key] = list
+		}
+	}
+	return out
 }

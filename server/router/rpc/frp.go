@@ -49,9 +49,10 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 			cache3.SetClientOnline(code.(string), false, cache2.NoExpiration)
 			cache3.SetNodeOnline(code.(string), false, cache2.NoExpiration)
 			cache3.DelNodeLoad(code.(string))
-			cache3.DelClientApplied(code.(string)) // C2：断连清理应用态，避免陈旧上报参与对账
-			cache3.DelClientRunning(code.(string)) // D2：断连清理运行态
-			engine.StopPushWorker(code.(string))   // C4：关闭推送 worker，避免 goroutine 泄漏
+			cache3.DelClientApplied(code.(string))     // C2：断连清理应用态，避免陈旧上报参与对账
+			cache3.DelClientRunning(code.(string))     // D2：断连清理运行态
+			cache3.DelClientProxyStatus(code.(string)) // A：断连清理代理状态
+			engine.StopPushWorker(code.(string))       // C4：关闭推送 worker，避免 goroutine 泄漏
 		}
 	})
 	rpcServer.Handler.HandleMessageDone(func(c *arpc.Client, m *arpc.Message) {
@@ -106,6 +107,7 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		// 兼容两种上报格式：旧客户端直接发 key→tag 映射；新客户端发 {tags, running}（D2 运行态）。
 		tags := make(map[string]string)
 		var running map[string]bool
+		var proxyStatus map[string][]cache3.ProxyStatus
 		if tagsRaw, ok := raw["tags"].(map[string]any); ok {
 			for k, v := range tagsRaw {
 				if s, ok := v.(string); ok {
@@ -120,6 +122,35 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 					}
 				}
 			}
+			// A：代理级工作状态（可选字段，旧客户端不发）。
+			if statusRaw, ok := raw["status"].(map[string]any); ok {
+				proxyStatus = make(map[string][]cache3.ProxyStatus)
+				for k, v := range statusRaw {
+					listRaw, ok := v.([]any)
+					if !ok {
+						continue
+					}
+					var list []cache3.ProxyStatus
+					for _, item := range listRaw {
+						m, ok := item.(map[string]any)
+						if !ok {
+							continue
+						}
+						ps := cache3.ProxyStatus{}
+						ps.Name, _ = m["name"].(string)
+						ps.Type, _ = m["type"].(string)
+						ps.Phase, _ = m["phase"].(string)
+						ps.Err, _ = m["err"].(string)
+						ps.RemoteAddr, _ = m["remoteAddr"].(string)
+						if ps.Name != "" {
+							list = append(list, ps)
+						}
+					}
+					if len(list) > 0 {
+						proxyStatus[k] = list
+					}
+				}
+			}
 		} else {
 			for k, v := range raw {
 				if s, ok := v.(string); ok {
@@ -131,6 +162,9 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		cache3.SetClientApplied(code.(string), tags)
 		if running != nil {
 			cache3.SetClientRunning(code.(string), running)
+		}
+		if proxyStatus != nil {
+			cache3.SetClientProxyStatus(code.(string), proxyStatus)
 		}
 		_ = c.Write("success")
 	})

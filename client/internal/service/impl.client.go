@@ -131,7 +131,7 @@ func (svc *Client) run() (err error) {
 		runErr = e
 		errMu.Unlock()
 	}
-	client.Keepalive(rpcKeepalive)             // 一期 FR1：启用 keepalive，加快断连感知（A6 可配）
+	client.Keepalive(rpcKeepalive)                // 一期 FR1：启用 keepalive，加快断连感知（A6 可配）
 	client.Handler.SetReadTimeout(rpcReadTimeout) // 一期 FR1：读超时由 50s 收紧到 20s（A6 可配）
 	// 缓冲 1 + 非阻塞发送：run 已返回后 defered Stop 触发的断连回调不再阻塞泄漏
 	var stopChan = make(chan struct{}, 1)
@@ -266,6 +266,10 @@ func (svc *Client) report(ctx context.Context, client *arpc.Client) {
 				running[k] = frpcmgr.Has(k)
 			}
 			payload := map[string]any{"tags": tags, "running": running}
+			// A：附带代理级工作状态（phase/err/remoteAddr），平台据此细化健康判定与错误展示。
+			if status := frpcmgr.StatusSnapshot(); len(status) > 0 {
+				payload["status"] = status
+			}
 			_ = client.CallAsync("rpc/client/report", payload, func(c *arpc.Context, err error) {}, time.Second*10)
 		}
 		select {

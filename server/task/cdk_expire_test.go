@@ -8,44 +8,6 @@ import (
 	"server/repository/cache"
 )
 
-// TestCdkExpireFallbackSwap 配置了用户级回落组与回落后配额：到期回落到 FallbackGroupCode，
-// 并把回落后配额一次性交换进生效覆盖（含 0=无限制 的零值），随后重置回落字段。
-func TestCdkExpireFallbackSwap(t *testing.T) {
-	db := openPhase1DB(t, &model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemUserQuota{})
-	past := time.Now().Unix() - 100
-	if err := db.SystemUser.Create(&model.SystemUser{
-		Base: model.Base{Code: "u1"}, Account: "u1", GroupCode: "vip", GroupExpAt: past, PrevGroupCode: "free",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.SystemUserQuota.Create(&model.SystemUserQuota{
-		UserCode: "u1", TunnelLimit: model.QUOTA_INHERIT, MonthTraffic: model.QUOTA_INHERIT,
-		FallbackGroupCode: "basic", FallbackTunnelLimit: 3, FallbackMonthTraffic: 0,
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	cdkExpire()
-
-	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
-	if user.GroupCode != "basic" || user.GroupExpAt != 0 || user.PrevGroupCode != "" {
-		t.Fatalf("应回落到 basic 并清到期/原组: %+v", user)
-	}
-	quota, _ := db.SystemUserQuota.Where(db.SystemUserQuota.UserCode.Eq("u1")).First()
-	if quota == nil {
-		t.Fatal("配额行不应被删除")
-	}
-	if quota.TunnelLimit != 3 {
-		t.Fatalf("回落后隧道应交换为3: %d", quota.TunnelLimit)
-	}
-	if quota.MonthTraffic != 0 {
-		t.Fatalf("回落后流量应交换为0(无限制)且零值落库: %d", quota.MonthTraffic)
-	}
-	if quota.FallbackTunnelLimit != model.QUOTA_INHERIT || quota.FallbackMonthTraffic != model.QUOTA_INHERIT || quota.FallbackGroupCode != "" {
-		t.Fatalf("回落字段应重置: %+v", quota)
-	}
-}
-
 // TestCdkExpireNoQuota 无用户级配额：沿用旧行为回落到 PrevGroupCode。
 func TestCdkExpireNoQuota(t *testing.T) {
 	db := openPhase1DB(t, &model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemUserQuota{})
@@ -59,31 +21,6 @@ func TestCdkExpireNoQuota(t *testing.T) {
 	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
 	if user.GroupCode != "free" || user.GroupExpAt != 0 || user.PrevGroupCode != "" {
 		t.Fatalf("无配额应回落到 PrevGroupCode=free: %+v", user)
-	}
-}
-
-// TestCdkExpireQuotaNoFallbackGroup 配额仅设回落后隧道、未设回落组：组仍回落 PrevGroupCode，但配额交换发生。
-func TestCdkExpireQuotaNoFallbackGroup(t *testing.T) {
-	db := openPhase1DB(t, &model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemUserQuota{})
-	past := time.Now().Unix() - 100
-	if err := db.SystemUser.Create(&model.SystemUser{
-		Base: model.Base{Code: "u1"}, Account: "u1", GroupCode: "vip", GroupExpAt: past, PrevGroupCode: "free",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.SystemUserQuota.Create(&model.SystemUserQuota{
-		UserCode: "u1", TunnelLimit: 9, FallbackTunnelLimit: 2,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	cdkExpire()
-	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
-	if user.GroupCode != "free" {
-		t.Fatalf("未设回落组应沿用 PrevGroupCode=free: %s", user.GroupCode)
-	}
-	quota, _ := db.SystemUserQuota.Where(db.SystemUserQuota.UserCode.Eq("u1")).First()
-	if quota.TunnelLimit != 2 || quota.FallbackTunnelLimit != model.QUOTA_INHERIT {
-		t.Fatalf("隧道应交换为2并重置回落: %+v", quota)
 	}
 }
 

@@ -172,12 +172,32 @@ func probeOne(db *query.Query, it probeItem, node *model.GostNode, timeout time.
 				cache2.SetTunnelRegistered(it.Code, registered)
 			}
 		}
+		// A：代理级工作状态是更细粒度的 ground truth——frpc 实例存活（running）
+		// 不代表代理注册成功，可能处于 start error / check failed。新鲜上报优先。
+		if statusMap, fresh := cache2.GetClientProxyStatus(it.ClientCode); fresh {
+			if list, ok := statusMap[it.Code]; ok && len(list) > 0 {
+				allRunning := true
+				for _, ps := range list {
+					if ps.Phase != "running" {
+						allRunning = false
+						if ps.Err != "" {
+							lastErr = ps.Err
+						} else {
+							lastErr = "代理状态异常: " + ps.Phase
+						}
+						break
+					}
+				}
+				registered = allRunning
+				cache2.SetTunnelRegistered(it.Code, registered)
+			}
+		}
 	}
 
 	status := decideHealth(online, registered, reachable)
 	if !online {
 		lastErr = "客户端离线"
-	} else if !registered {
+	} else if !registered && lastErr == "" {
 		lastErr = "隧道未在节点注册"
 	}
 

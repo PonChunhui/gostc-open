@@ -118,3 +118,61 @@ func TestNextBackoff(t *testing.T) {
 		t.Fatal("退避应达到上限")
 	}
 }
+
+func svcPtr(t *testing.T, key string) any {
+	t.Helper()
+	inst := getInst(key)
+	inst.mu.Lock()
+	defer inst.mu.Unlock()
+	return inst.svc
+}
+
+// TestApplyHotUpdate A：公共配置不变时经 UpdateConfigSource 热更新，
+// frp 实例不重启（svc 指针不变）；配置完全一致时为无操作；公共配置变化则重启。
+func TestApplyHotUpdate(t *testing.T) {
+	key := "hotupdate-test"
+	defer Remove(key)
+
+	base := loopbackCfg(false)
+	if err := Apply(key, base); err != nil {
+		t.Fatalf("首份配置应启动成功: %v", err)
+	}
+	before := svcPtr(t, key)
+	if before == nil {
+		t.Fatal("运行中实例应持有 svc")
+	}
+
+	// 仅新增代理（Common 不变）→ 热更新，实例不重启
+	hot := base
+	hot.ProxyCfgs = []v1.ProxyConfigurer{&v1.TCPProxyConfig{
+		ProxyBaseConfig: v1.ProxyBaseConfig{Name: "hot-test", Type: "tcp"},
+		RemotePort:      1,
+	}}
+	if err := Apply(key, hot); err != nil {
+		t.Fatalf("热更新应成功: %v", err)
+	}
+	if !Has(key) {
+		t.Fatal("热更新后应保持运行")
+	}
+	if svcPtr(t, key) != before {
+		t.Fatal("Common 不变时热更新不应重启 frp 实例")
+	}
+
+	// 完全一致的配置 → 无操作
+	if err := Apply(key, hot); err != nil {
+		t.Fatalf("重复应用应无操作成功: %v", err)
+	}
+	if svcPtr(t, key) != before {
+		t.Fatal("无操作不应重启实例")
+	}
+
+	// Common 变化（ServerPort）→ 重启路径，实例指针变化
+	restart := hot
+	restart.Common.ServerPort = 2
+	if err := Apply(key, restart); err != nil {
+		t.Fatalf("Common 变化应走重启路径: %v", err)
+	}
+	if svcPtr(t, key) == before {
+		t.Fatal("Common 变化应重启 frp 实例")
+	}
+}
