@@ -91,3 +91,11 @@ export const apiNormalGostClientForwardAdvanced = (data) => {
         data
     })
 }
+
+export const apiNormalGostClientForwardSshCommand = (data) => {
+    return request.request({
+        url: `${baseUrl}/sshCommand`,
+        method: 'POST',
+        data
+    })
+}

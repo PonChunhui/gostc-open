@@ -9,7 +9,8 @@ import {
   apiNormalGostClientForwardPage,
   apiNormalGostClientForwardRenew,
   apiNormalGostClientForwardUpdate,
-  apiNormalGostClientForwardAdvanced
+  apiNormalGostClientForwardAdvanced,
+  apiNormalGostClientForwardSshCommand
 } from "../../../api/normal/gost_client_forward.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import SearchCard from "../../../layout/components/SearchCard.vue";
@@ -123,6 +124,16 @@ const state = ref({
     healthCheckInterval: 0,
     healthCheckTimeout: 0,
     healthCheckMaxFailed: 0,
+  },
+  ssh: {
+    open: false,
+    loading: false,
+    code: '',
+    port: '',
+    forwardPorts: '',
+    command: '',
+    nodeAddress: '',
+    sshPort: 0,
   },
 })
 
@@ -358,6 +369,60 @@ const migrateFunc = async () => {
   }
 }
 
+const openSshCommand = (row) => {
+  state.value.ssh = {
+    open: true,
+    loading: false,
+    code: row.code,
+    port: '',
+    forwardPorts: row.node.forwardPorts || '',
+    command: '',
+    nodeAddress: '',
+    sshPort: 0,
+  }
+}
+
+const closeSshCommand = () => {
+  state.value.ssh.open = false
+}
+
+const sshCommandFunc = async () => {
+  if (!state.value.ssh.port) {
+    window.$message.warning('请输入远程端口')
+    return
+  }
+  try {
+    state.value.ssh.loading = true
+    const res = await apiNormalGostClientForwardSshCommand({
+      code: state.value.ssh.code,
+      port: state.value.ssh.port,
+    })
+    state.value.ssh.command = res.data.command
+    state.value.ssh.nodeAddress = res.data.nodeAddress
+    state.value.ssh.sshPort = res.data.sshPort
+  } finally {
+    state.value.ssh.loading = false
+  }
+}
+
+const copySshCommand = async () => {
+  try {
+    await navigator.clipboard.writeText(state.value.ssh.command)
+    window.$message.success(t('common.copied'))
+  } catch (e) {
+    const textarea = document.createElement('textarea')
+    textarea.value = state.value.ssh.command
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      document.execCommand('copy')
+      window.$message.success(t('common.copied'))
+    } finally {
+      document.body.removeChild(textarea)
+    }
+  }
+}
+
 onBeforeMount(() => {
   pageFunc()
   clientListFunc()
@@ -388,6 +453,12 @@ const operatorOptions = [
     key: 'migrate',
     disabled: false,
     func: openMigrateModal,
+  },
+  {
+    label: 'SSH 命令',
+    key: 'sshCommand',
+    disabled: false,
+    func: openSshCommand,
   },
 ]
 const operatorSelect = (key, row) => {
@@ -516,7 +587,9 @@ const operatorRenderLabel = (option) => {
             <div>
               <span>节点：
                 <Online :size="10" :online="row.node.online===1"></Online>
-                &nbsp&nbsp{{ row.node.name }}</span><br>
+                &nbsp&nbsp{{ row.node.name }}
+                <n-tag v-if="row.node.sshGateway===1" size="small" type="info" :bordered="false"
+                       style="margin-left: 4px">SSH</n-tag></span><br>
               <span>客户端：<Online :size="10" :online="row.client.online===1"></Online>&nbsp&nbsp{{
                   row.client.name
                 }}</span><br>
@@ -847,6 +920,43 @@ const operatorRenderLabel = (option) => {
           ></n-select>
         </n-form-item>
       </n-form>
+    </Modal>
+
+    <Modal
+        title="SSH 隧道命令"
+        :show="state.ssh.open"
+        confirm-text="生成命令"
+        cancel-text="关闭"
+        @on-confirm="sshCommandFunc"
+        @on-cancel="closeSshCommand"
+        :confirm-loading="state.ssh.loading"
+        width="640px"
+    >
+      <n-alert type="info" :bordered="false">
+        无需安装客户端，在内网服务所在的机器上运行生成的命令，即可通过节点的 SSH 网关建立临时隧道。
+        按 Ctrl+C 断开后隧道即释放；远程端口不做预留，若被占用 frps 会拒绝该代理。
+      </n-alert>
+      <p></p>
+      <n-form>
+        <n-form-item label="远程端口" path="port">
+          <n-input v-model:value="state.ssh.port" :placeholder="`可选范围：${state.ssh.forwardPorts}`"></n-input>
+        </n-form-item>
+      </n-form>
+      <template v-if="state.ssh.command">
+        <n-divider></n-divider>
+        <n-space vertical>
+          <span>节点地址：{{ state.ssh.nodeAddress }}，SSH 端口：{{ state.ssh.sshPort }}</span>
+          <n-input
+              type="textarea"
+              :value="state.ssh.command"
+              readonly
+              :autosize="{minRows: 3, maxRows: 6}"
+          ></n-input>
+          <n-space justify="end">
+            <n-button size="small" type="info" :focusable="false" @click="copySshCommand">复制命令</n-button>
+          </n-space>
+        </n-space>
+      </template>
     </Modal>
   </div>
 </template>

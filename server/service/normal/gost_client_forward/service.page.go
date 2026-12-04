@@ -77,6 +77,8 @@ type ItemNode struct {
 	Online       int    `json:"online"`
 	ForwardPorts string `json:"forwardPorts"`
 	MaxPoolCount int    `json:"maxPoolCount"`
+	SshGateway   int    `json:"sshGateway"` // 1=节点开启SSH隧道网关
+	SshPort      int    `json:"sshPort"`    // SSH隧道网关端口
 }
 
 type ItemConfig struct {
@@ -139,6 +141,8 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 				Online:       utils.TrinaryOperation(cache2.GetNodeOnline(forward.NodeCode), 1, 2),
 				ForwardPorts: forward.Node.ForwardPorts,
 				MaxPoolCount: forward.Node.MaxPoolCount,
+				SshGateway:   forward.Node.SshGateway,
+				SshPort:      forward.Node.SshPort,
 			},
 			Client: ItemClient{
 				Code:   forward.ClientCode,

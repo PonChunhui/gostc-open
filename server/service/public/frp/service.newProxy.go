@@ -90,5 +90,10 @@ func (s *service) NewProxy(req NewProxyReq) (any, error) {
 	//req.Content.UseCompression = true
 	//req.Content.UseEncryption = true
 	cache2.SetTunnelRegistered(tunnelCode, true) // 健康监控：标记隧道已在节点注册
+	// G：SSH 网关虚拟客户端没有客户端级 metas，记录会话映射供
+	// NewUserConn/NewWorkConn 回退鉴权（上方已完成隧道凭据校验）。
+	if req.Content.User.Metas.User == "" && req.Content.User.Metas.Password == "" {
+		cache2.SetSshRunTunnel(req.Content.User.RunId, tunnelCode)
+	}
 	return req.Content, nil
 }
