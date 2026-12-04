@@ -43,6 +43,9 @@ type UpdateReq struct {
 	MetricsPort     int    `json:"metricsPort"`
 	MetricsUser     string `json:"metricsUser"`
 	MetricsPassword string `json:"metricsPassword"`
+
+	SshGateway int `json:"sshGateway"`
+	SshPort    int `json:"sshPort"`
 }
 
 func (service *service) Update(req UpdateReq) error {
@@ -96,6 +99,12 @@ func (service *service) Update(req UpdateReq) error {
 	node.MetricsPort = req.MetricsPort
 	node.MetricsUser = req.MetricsUser
 	node.MetricsPassword = req.MetricsPassword
+	// G：SSH 网关配置参与指纹，变更即 bump UpdatedAt，节点 frps 重启监听生效。
+	if req.SshGateway == 1 && (req.SshPort <= 0 || req.SshPort > 65535) {
+		return errors.New("启用SSH网关必须设置合法端口")
+	}
+	node.SshGateway = req.SshGateway
+	node.SshPort = req.SshPort
 	// 生成新的指纹
 	newFingerprint := node.GenerateFingerprint()
 	if oldFingerprint == newFingerprint {

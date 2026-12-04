@@ -71,6 +71,8 @@ const state = ref({
       metricsPort: 0,
       metricsUser: '',
       metricsPassword: '',
+      sshGateway: 0,
+      sshPort: 0,
     },
     dataRules: {
       name: requiredRule('请输入名称'),
@@ -111,6 +113,8 @@ const state = ref({
       metricsPort: 0,
       metricsUser: '',
       metricsPassword: '',
+      sshGateway: 0,
+      sshPort: 0,
     },
     dataRules: {
       name: requiredRule('请输入名称'),
@@ -188,6 +192,8 @@ const openCreate = () => {
     metricsPort: 0,
     metricsUser: '',
     metricsPassword: '',
+    sshGateway: 0,
+    sshPort: 0,
   }
   state.value.create.open = true
 }
@@ -205,6 +211,8 @@ const openUpdate = (row) => {
   data.metricsPort = data.metricsPort || 0
   data.metricsUser = data.metricsUser || ''
   data.metricsPassword = data.metricsPassword || ''
+  data.sshGateway = data.sshGateway || 0
+  data.sshPort = data.sshPort || 0
   state.value.update.data = data
   state.value.update.open = true
 }
@@ -432,6 +440,7 @@ onBeforeMount(() => {
               <span>协议：{{ row.protocol }}</span><br>
               <span>Wire协议：{{ row.wireProtocol || 'v1' }}</span><br>
               <span>监控端点：{{ row.metricsPort > 0 ? row.metricsPort : '关闭' }}</span><br>
+              <span>SSH网关：{{ row.sshGateway === 1 && row.sshPort > 0 ? row.sshPort : '关闭' }}</span><br>
               <span>密钥：{{ row.key }}</span><br>
               <span>介绍：{{ row.remark }}</span><br>
               <span>标签：{{ row.tags.join('、') }}</span><br>
@@ -583,6 +592,13 @@ onBeforeMount(() => {
         </n-form-item>
         <n-form-item path="metricsPassword" label="监控端点密码">
           <n-input v-model:value="state.create.data.metricsPassword" type="password" show-password-on="click" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="sshGateway" label="SSH隧道网关">
+          <n-switch v-model:value="state.create.data.sshGateway" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+          <template #feedback>开启后用户无需 frpc，标准 ssh -R 即可建代理：ssh -R :80:127.0.0.1:8080 v0@节点地址 -p SSH端口 tcp --proxy_name 隧道Code_ssh --remote_port 9090 --token 节点Code --metadatas user=隧道用户,password=隧道密码</template>
+        </n-form-item>
+        <n-form-item path="sshPort" label="SSH网关端口">
+          <n-input-number v-model:value="state.create.data.sshPort" :min="0" :max="65535"></n-input-number>
         </n-form-item>
         <n-form-item label="功能">
           <n-space>
@@ -797,6 +813,13 @@ onBeforeMount(() => {
         </n-form-item>
         <n-form-item path="metricsPassword" label="监控端点密码">
           <n-input v-model:value="state.update.data.metricsPassword" type="password" show-password-on="click" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="sshGateway" label="SSH隧道网关">
+          <n-switch v-model:value="state.update.data.sshGateway" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+          <template #feedback>开启后用户无需 frpc，标准 ssh -R 即可建代理：ssh -R :80:127.0.0.1:8080 v0@节点地址 -p SSH端口 tcp --proxy_name 隧道Code_ssh --remote_port 9090 --token 节点Code --metadatas user=隧道用户,password=隧道密码</template>
+        </n-form-item>
+        <n-form-item path="sshPort" label="SSH网关端口">
+          <n-input-number v-model:value="state.update.data.sshPort" :min="0" :max="65535"></n-input-number>
         </n-form-item>
         <n-form-item label="功能">
           <n-space>

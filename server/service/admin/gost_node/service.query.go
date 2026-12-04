@@ -46,6 +46,8 @@ type QueryResp struct {
 	MetricsPort     int    `json:"metricsPort"`
 	MetricsUser     string `json:"metricsUser"`
 	MetricsPassword string `json:"metricsPassword"`
+	SshGateway      int    `json:"sshGateway"`
+	SshPort         int    `json:"sshPort"`
 }
 
 func (service *service) Query(req QueryReq) (QueryResp, error) {
@@ -86,5 +88,7 @@ func (service *service) Query(req QueryReq) (QueryResp, error) {
 		MetricsPort:        node.MetricsPort,
 		MetricsUser:        node.MetricsUser,
 		MetricsPassword:    node.MetricsPassword,
+		SshGateway:         node.SshGateway,
+		SshPort:            node.SshPort,
 	}, nil
 }

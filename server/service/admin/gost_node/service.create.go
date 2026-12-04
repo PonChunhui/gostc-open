@@ -43,6 +43,9 @@ type CreateReq struct {
 	MetricsPort     int    `json:"metricsPort"`
 	MetricsUser     string `json:"metricsUser"`
 	MetricsPassword string `json:"metricsPassword"`
+
+	SshGateway int `json:"sshGateway"`
+	SshPort    int `json:"sshPort"`
 }
 
 func (service *service) Create(req CreateReq) error {
@@ -57,6 +60,10 @@ func (service *service) Create(req CreateReq) error {
 	}
 	if req.MetricsPort > 0 && (req.MetricsUser == "" || req.MetricsPassword == "") {
 		return errors.New("启用监控端点必须设置用户名和密码")
+	}
+	// G：SSH 网关开启时必须指定合法端口。
+	if req.SshGateway == 1 && (req.SshPort <= 0 || req.SshPort > 65535) {
+		return errors.New("启用SSH网关必须设置合法端口")
 	}
 	var node = model.GostNode{
 		Key:                uuid.NewString(),
@@ -89,6 +96,8 @@ func (service *service) Create(req CreateReq) error {
 		MetricsPort:        req.MetricsPort,
 		MetricsUser:        req.MetricsUser,
 		MetricsPassword:    req.MetricsPassword,
+		SshGateway:         req.SshGateway,
+		SshPort:            req.SshPort,
 	}
 	if err := db.GostNode.Create(&node); err != nil {
 		log.Error("新增节点失败", zap.Error(err))

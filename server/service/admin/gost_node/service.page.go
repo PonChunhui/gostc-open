@@ -41,6 +41,8 @@ type Item struct {
 	WireProtocol       string `json:"wireProtocol"`
 	MetricsPort        int    `json:"metricsPort"`
 	MetricsUser        string `json:"metricsUser"`
+	SshGateway         int    `json:"sshGateway"`
+	SshPort            int    `json:"sshPort"`
 	HttpPort           string `json:"httpPort"`
 	AllowDomainMatcher int    `json:"allowDomainMatcher"`
 
@@ -145,6 +147,8 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			WireProtocol:       node.WireProtocol,
 			MetricsPort:        node.MetricsPort,
 			MetricsUser:        node.MetricsUser,
+			SshGateway:         node.SshGateway,
+			SshPort:            node.SshPort,
 			HttpPort:           node.HttpPort,
 			ForwardPorts:       node.ForwardPorts,
 			Rules:              node.GetRules(),

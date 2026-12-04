@@ -130,3 +130,35 @@ func TestNodeFingerprintIncludesMetrics(t *testing.T) {
 		}
 	}
 }
+
+// G：SSH 网关开关/端口决定 frps SSHTunnelGateway 配置。
+func TestSshGatewayConfig(t *testing.T) {
+	if off := sshGatewayConfig(model.GostNode{}); off.BindPort != 0 {
+		t.Fatalf("默认应关闭 SSH 网关，got %+v", off)
+	}
+	// 开关开启但端口为 0 → 仍关闭（引擎侧兜底，服务层已校验）。
+	if got := sshGatewayConfig(model.GostNode{SshGateway: 1, SshPort: 0}); got.BindPort != 0 {
+		t.Fatalf("端口为 0 应关闭，got %+v", got)
+	}
+	on := sshGatewayConfig(model.GostNode{SshGateway: 1, SshPort: 2200})
+	if on.BindPort != 2200 {
+		t.Fatalf("BindPort = %d, want 2200", on.BindPort)
+	}
+	if on.AutoGenPrivateKeyPath == "" {
+		t.Fatal("应配置自动生成主机密钥路径")
+	}
+	if on.AuthorizedKeysFile != "" {
+		t.Fatal("不应配置 authorizedKeysFile（保持核心 token 强制校验）")
+	}
+}
+
+// G：SSH 网关配置参与节点指纹——变更即触发节点配置重推。
+func TestNodeFingerprintIncludesSsh(t *testing.T) {
+	n1 := model.GostNode{Domain: "a.com", Protocol: "tcp", Address: "1.2.3.4:7000"}
+	n2 := n1
+	n2.SshGateway = 1
+	n2.SshPort = 2200
+	if n1.GenerateFingerprint() == n2.GenerateFingerprint() {
+		t.Fatal("SSH 网关配置变化必须改变节点指纹")
+	}
+}

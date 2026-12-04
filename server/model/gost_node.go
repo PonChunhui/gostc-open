@@ -50,11 +50,16 @@ type GostNode struct {
 	MetricsPort     int    `gorm:"column:metrics_port;default:0;comment:监控端点端口，0关闭"`
 	MetricsUser     string `gorm:"column:metrics_user;size:100;comment:监控端点用户名"`
 	MetricsPassword string `gorm:"column:metrics_password;size:100;comment:监控端点密码"`
+	// G：frp SSH Tunnel Gateway——用户无需 frpc，标准 ssh -R 即可建代理。
+	// SshGateway=1 且 SshPort>0 时启用；token 仍为节点 Code（frps 核心校验），
+	// 隧道级授权由 NewProxy 插件（--metadatas + 代理名 <隧道Code>_ 前缀）执行。
+	SshGateway int `gorm:"column:ssh_gateway;size:1;default:0;comment:SSH隧道网关，1启用"`
+	SshPort    int `gorm:"column:ssh_port;default:0;comment:SSH网关端口，0关闭"`
 }
 
 // 生成更新指纹，对比指纹判断是否需要标记更新
 func (n GostNode) GenerateFingerprint() string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s|%d|%s|%s", n.Domain, n.Protocol, n.Address, n.HttpPort, n.ReplaceAddress, n.AllowDomainMatcher, n.WireProtocol, n.MetricsPort, n.MetricsUser, n.MetricsPassword)
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s|%d|%s|%s|%d|%d", n.Domain, n.Protocol, n.Address, n.HttpPort, n.ReplaceAddress, n.AllowDomainMatcher, n.WireProtocol, n.MetricsPort, n.MetricsUser, n.MetricsPassword, n.SshGateway, n.SshPort)
 }
 
 func (n GostNode) GetAddress() (host string, port int) {

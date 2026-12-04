@@ -6,7 +6,9 @@ import (
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/lesismal/arpc"
 	"go.uber.org/zap"
+	"path/filepath"
 	"server/global"
+	"server/model"
 	"server/pkg/utils"
 	"server/repository/query"
 	"time"
@@ -66,7 +68,7 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 			TCPMuxHTTPConnectPort: 0,
 			TCPMuxPassthrough:     false,
 			SubDomainHost:         "",
-			SSHTunnelGateway:      v1.SSHTunnelGateway{},
+			SSHTunnelGateway:      sshGatewayConfig(*node),
 			WebServer:             v1.WebServerConfig{},
 			EnablePrometheus:      false,
 			// D：frp 0.72 独立监控端点。Port=0 时 frps 不启动该监听；
@@ -155,6 +157,19 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 
 func (e *ARpcNodeEngine) Ingress(tx *query.Query) error {
 	return nil
+}
+
+// sshGatewayConfig G：SSH 隧道网关。启用时 frps 自动生成主机密钥（data/ssh_host_key）；
+// 不配置 authorizedKeysFile → ssh 层无密钥认证，frp 核心强制 token 校验（=节点 Code），
+// 隧道级授权由 NewProxy 插件执行（--metadatas 凭据 + 代理名 <隧道Code>_ 前缀约定）。
+func sshGatewayConfig(node model.GostNode) v1.SSHTunnelGateway {
+	if node.SshGateway != 1 || node.SshPort <= 0 {
+		return v1.SSHTunnelGateway{}
+	}
+	return v1.SSHTunnelGateway{
+		BindPort:              node.SshPort,
+		AutoGenPrivateKeyPath: filepath.Join("data", "ssh_host_key"),
+	}
 }
 
 func (e *ARpcNodeEngine) CustomDomain(tx *query.Query, domain, cert, key string, forceHttps int) error {
