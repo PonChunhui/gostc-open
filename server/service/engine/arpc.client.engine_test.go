@@ -75,7 +75,7 @@ func TestGenerateServerCommonCfg(t *testing.T) {
 	global.Config.DataPlaneTLS = &disable
 	global.Config.DataPlaneTLSUseSystemCa = true
 
-	node := model.GostNode{Address: "1.2.3.4:7000", Protocol: "tcp"}
+	node := model.GostNode{Address: "1.2.3.4:7000", Protocol: "tcp", WireProtocol: "v2"}
 	node.Code = "node-code"
 	auth := model.GostAuth{User: "u1", Password: "p1"}
 
@@ -98,5 +98,19 @@ func TestGenerateServerCommonCfg(t *testing.T) {
 	}
 	if cfg.Transport.PoolCount != 3 {
 		t.Fatalf("poolCount = %d", cfg.Transport.PoolCount)
+	}
+	// C：节点级 wire protocol 透传。
+	if cfg.Transport.WireProtocol != "v2" {
+		t.Fatalf("WireProtocol = %q, want v2", cfg.Transport.WireProtocol)
+	}
+}
+
+// C：wire protocol 参与节点指纹——切换即触发客户端配置重推。
+func TestNodeFingerprintIncludesWireProtocol(t *testing.T) {
+	n1 := model.GostNode{Domain: "a.com", Protocol: "tcp", Address: "1.2.3.4:7000", WireProtocol: "v1"}
+	n2 := n1
+	n2.WireProtocol = "v2"
+	if n1.GenerateFingerprint() == n2.GenerateFingerprint() {
+		t.Fatal("wire protocol 变化必须改变节点指纹")
 	}
 }

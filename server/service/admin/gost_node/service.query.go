@@ -30,6 +30,7 @@ type QueryResp struct {
 	Address            string `json:"address"`
 	ReplaceAddress     string `json:"replaceAddress"`
 	Protocol           string `json:"protocol"`
+	WireProtocol       string `json:"wireProtocol"`
 	HttpPort           string `json:"httpPort"`
 	AllowDomainMatcher int    `json:"allowDomainMatcher"`
 
@@ -71,6 +72,7 @@ func (service *service) Query(req QueryReq) (QueryResp, error) {
 		Address:            node.Address,
 		ReplaceAddress:     node.ReplaceAddress,
 		Protocol:           node.Protocol,
+		WireProtocol:       node.WireProtocol,
 		HttpPort:           node.HttpPort,
 		ForwardPorts:       node.ForwardPorts,
 		Rules:              node.GetRules(),

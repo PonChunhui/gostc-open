@@ -620,6 +620,9 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 		Transport: v1.ClientTransportConfig{
 			Protocol:  node.Protocol,
 			PoolCount: poolCount,
+			// C：节点级 wire protocol 开关（v2=AEAD 控制通道加密+UDP 二进制编码）。
+			// 空值由 frp Complete 默认为 v1；frps 0.69+ 自动识别两种协议。
+			WireProtocol: node.WireProtocol,
 			// E2：数据面 TLS 开关，nil 沿用 frp 默认（启用），可经配置 data-plane-tls 显式控制。
 			// H：useSystemCa 开启时用系统 CA 校验节点证书（0.72+）。
 			TLS: v1.TLSClientConfig{Enable: global.Config.DataPlaneTLS, TLSConfig: v1.TLSConfig{UseSystemCa: global.Config.DataPlaneTLSUseSystemCa}},

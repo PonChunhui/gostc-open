@@ -24,6 +24,7 @@ type UpdateReq struct {
 	Address            string   `binding:"required" json:"address"`
 	ReplaceAddress     string   `json:"replaceAddress"`
 	Protocol           string   `binding:"required" json:"protocol"`
+	WireProtocol       string   `json:"wireProtocol"`
 	Domain             string   `json:"domain"`
 	DenyDomainPrefix   string   `json:"denyDomainPrefix"`
 	AllowDomainMatcher int      `json:"allowDomainMatcher"`
@@ -66,6 +67,11 @@ func (service *service) Update(req UpdateReq) error {
 	node.ReplaceAddress = req.ReplaceAddress
 	node.HttpPort = req.HttpPort
 	node.Protocol = req.Protocol
+	// C：wire protocol 仅允许 v1/v2，其余值（含空）归一为 v1；参与指纹，切换即触发客户端配置重推。
+	if req.WireProtocol != "v2" {
+		req.WireProtocol = "v1"
+	}
+	node.WireProtocol = req.WireProtocol
 	node.UrlTpl = req.UrlTpl
 	node.ForwardPorts = req.ForwardPorts
 	node.P2PDisableForward = req.P2PDisableForward

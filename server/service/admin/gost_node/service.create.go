@@ -24,6 +24,7 @@ type CreateReq struct {
 	Address            string   `binding:"required" json:"address"`
 	ReplaceAddress     string   `json:"replaceAddress"`
 	Protocol           string   `binding:"required" json:"protocol"`
+	WireProtocol       string   `json:"wireProtocol"`
 	HttpPort           string   `json:"httpPort"`
 	Domain             string   `json:"domain"`
 	DenyDomainPrefix   string   `json:"denyDomainPrefix"`
@@ -42,6 +43,10 @@ type CreateReq struct {
 
 func (service *service) Create(req CreateReq) error {
 	db, _, log := repository.Get("")
+	// C：wire protocol 仅允许 v1/v2，其余值（含空）归一为 v1。
+	if req.WireProtocol != "v2" {
+		req.WireProtocol = "v1"
+	}
 	var node = model.GostNode{
 		Key:                uuid.NewString(),
 		Name:               req.Name,
@@ -58,6 +63,7 @@ func (service *service) Create(req CreateReq) error {
 		ReplaceAddress:     req.ReplaceAddress,
 		UrlTpl:             req.UrlTpl,
 		Protocol:           req.Protocol,
+		WireProtocol:       req.WireProtocol,
 		HttpPort:           req.HttpPort,
 		ForwardPorts:       req.ForwardPorts,
 		P2PDisableForward:  req.P2PDisableForward,

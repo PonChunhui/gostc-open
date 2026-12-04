@@ -12,7 +12,7 @@ import SearchCard from "../../../layout/components/SearchCard.vue";
 import SearchItem from "../../../layout/components/SearchItem.vue";
 import Modal from "../../../components/Modal.vue";
 import {requiredRule} from "../../../utils/formDataRule.js";
-import {protocols} from "./protocols.js"
+import {protocols, wireProtocols} from "./protocols.js"
 import {apiAdminGostNodeRuleList} from "../../../api/admin/gost_node_rule.js";
 import {apiAdminSystemUserList} from "../../../api/admin/system_user.js";
 import {apiNormalGostNodeBindUpdate} from "../../../api/admin/gost_node_bind.js";
@@ -54,6 +54,7 @@ const state = ref({
       address: '',
       replaceAddress: '',
       protocol: protocols[0].value,
+      wireProtocol: 'v1',
       allowDomainMatcher: 0,
       urlTpl: '',
       httpPort: '',
@@ -90,6 +91,7 @@ const state = ref({
       address: '',
       replaceAddress: '',
       protocol: protocols[0].value,
+      wireProtocol: 'v1',
       allowDomainMatcher: 0,
       urlTpl: '',
       httpPort: '',
@@ -163,6 +165,7 @@ const openCreate = () => {
     address: '',
     replaceAddress: '',
     protocol: protocols[0].value,
+    wireProtocol: 'v1',
     allowDomainMatcher: 0,
     urlTpl: '',
     httpPort: '',
@@ -189,6 +192,7 @@ const openUpdate = (row) => {
   if (Array.isArray(data.tags) && data.tags.length === 1 && data.tags[0] === '暂无标签') {
     data.tags = []
   }
+  data.wireProtocol = data.wireProtocol || 'v1'
   state.value.update.data = data
   state.value.update.open = true
 }
@@ -414,6 +418,7 @@ onBeforeMount(() => {
               <span>版本：{{ row.version || '未知' }}</span><br>
               <span>地址：{{ row.address }}</span><br>
               <span>协议：{{ row.protocol }}</span><br>
+              <span>Wire协议：{{ row.wireProtocol || 'v1' }}</span><br>
               <span>密钥：{{ row.key }}</span><br>
               <span>介绍：{{ row.remark }}</span><br>
               <span>标签：{{ row.tags.join('、') }}</span><br>
@@ -537,6 +542,15 @@ onBeforeMount(() => {
               :default-value="state.create.data.protocol"
               v-model:value="state.create.data.protocol"
               :options="protocols"
+              label-field="label"
+              value-field="value"
+          ></n-select>
+        </n-form-item>
+        <n-form-item path="wireProtocol" label="Wire协议(v2需客户端≥0.69)">
+          <n-select
+              :default-value="state.create.data.wireProtocol"
+              v-model:value="state.create.data.wireProtocol"
+              :options="wireProtocols"
               label-field="label"
               value-field="value"
           ></n-select>
@@ -732,6 +746,15 @@ onBeforeMount(() => {
               :default-value="state.update.data.protocol"
               v-model:value="state.update.data.protocol"
               :options="protocols"
+              label-field="label"
+              value-field="value"
+          ></n-select>
+        </n-form-item>
+        <n-form-item path="wireProtocol" label="Wire协议(v2需客户端≥0.69)">
+          <n-select
+              :default-value="state.update.data.wireProtocol"
+              v-model:value="state.update.data.wireProtocol"
+              :options="wireProtocols"
               label-field="label"
               value-field="value"
           ></n-select>
