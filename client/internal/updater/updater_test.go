@@ -163,3 +163,29 @@ func TestCheckLatest(t *testing.T) {
 		t.Fatalf("expected no downgrade, got %v %v", info, err)
 	}
 }
+
+func TestNormalizeBase(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"gostc.shop", "https://gostc.shop"},
+		{"gostc.shop:8080", "https://gostc.shop:8080"},
+		{"127.0.0.1:8080", "https://127.0.0.1:8080"},
+		{"https://gostc.shop", "https://gostc.shop"},
+		{"http://127.0.0.1:8080", "http://127.0.0.1:8080"},
+		{"https://gostc.shop/", "https://gostc.shop"},
+		{"  gostc.shop  ", "https://gostc.shop"},
+		{"gostc.shop///", "https://gostc.shop"},
+		{"", ""},
+		{"   ", ""},
+	}
+	for _, c := range cases {
+		if got := normalizeBase(c.in); got != c.want {
+			t.Errorf("normalizeBase(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestCheckLatestEmptyBase(t *testing.T) {
+	if _, err := CheckLatest("", "stable", "uid", "v1.0.0"); err == nil {
+		t.Fatal("expected error for empty base")
+	}
+}
