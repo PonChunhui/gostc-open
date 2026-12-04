@@ -115,11 +115,13 @@ func (service *service) Create(req CreateReq) error {
 		log.Error("新增节点失败", zap.Error(err))
 		return errors.New("操作失败")
 	}
-	// 策略列带 default:1 标签，GORM Create 会省略零值(0=禁止)并把结构体字段重置回默认值；
-	// 用归一后的 req 值 UpdateSimple 逐列显式写值，确保禁止态生效。
+	// 带非零 default 标签的列（策略 default:1、IndexValue default:1000、MaxPoolCount default:5），
+	// GORM Create 会省略零值并把结构体字段重置回默认值；用归一后的 req 值 UpdateSimple 逐列显式写值。
 	if _, err := db.GostNode.Where(db.GostNode.Code.Eq(node.Code)).UpdateSimple(
 		db.GostNode.AllowMultiplexer.Value(req.AllowMultiplexer),
 		db.GostNode.AllowPortRange.Value(req.AllowPortRange),
+		db.GostNode.IndexValue.Value(req.IndexValue),
+		db.GostNode.MaxPoolCount.Value(req.MaxPoolCount),
 	); err != nil {
 		log.Error("设置节点策略失败", zap.Error(err))
 		return errors.New("操作失败")

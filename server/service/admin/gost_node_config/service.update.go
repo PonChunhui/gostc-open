@@ -55,5 +55,11 @@ func (service *service) Update(req UpdateReq) (err error) {
 		log.Error("修改套餐配置失败", zap.Error(err))
 		return errors.New("操作失败")
 	}
+	// IndexValue 带 default:1000，Save 省略零值；用 req 值显式落库。
+	if _, err := db.GostNodeConfig.Where(db.GostNodeConfig.Code.Eq(cfg.Code)).UpdateSimple(
+		db.GostNodeConfig.IndexValue.Value(req.IndexValue),
+	); err != nil {
+		return errors.New("操作失败")
+	}
 	return nil
 }

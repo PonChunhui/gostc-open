@@ -39,6 +39,12 @@ func (service *service) Update(req UpdateReq) error {
 		log.Error("修改用户组失败", zap.Error(err))
 		return errors.New("操作失败")
 	}
+	// IndexValue 带 default:1000，Save 省略零值；用 req 值显式落库。
+	if _, err := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(group.Code)).UpdateSimple(
+		db.SystemUserGroup.IndexValue.Value(req.IndexValue),
+	); err != nil {
+		return errors.New("操作失败")
+	}
 	// 立即失效组内用户的限额缓存，使变更即时生效。
 	var userCodes []string
 	_ = db.SystemUser.Where(db.SystemUser.GroupCode.Eq(group.Code)).Pluck(db.SystemUser.Code, &userCodes)
