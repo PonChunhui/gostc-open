@@ -131,6 +131,7 @@ const state = ref({
 const cardStyleComputed = computed(() => {
   return {
     borderColor: 'var(--border-color)',
+    background: 'var(--card-color)',
     borderRadius: 'var(--border-radius)',
     borderWidth: '1px',
     borderStyle: 'solid',

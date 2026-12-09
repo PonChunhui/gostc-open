@@ -10,7 +10,7 @@ import SideMenu from "../components/SideMenu.vue";
     </n-layout-header>
     <SideMenu/>
     <n-layout-content class="layout-body">
-      <n-scrollbar style="max-height: calc(100vh - 60px)">
+      <n-scrollbar style="max-height: calc(100vh - var(--header-height))">
         <slot/>
       </n-scrollbar>
     </n-layout-content>
@@ -22,7 +22,7 @@ import SideMenu from "../components/SideMenu.vue";
   height: 100vh;
 
   .layout-body {
-    height: calc(100vh - 60px);
+    height: calc(100vh - var(--header-height));
   }
 }
 </style>

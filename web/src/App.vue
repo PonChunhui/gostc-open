@@ -25,6 +25,15 @@ const Layout = computed(() => {
   return getLayout(router.currentRoute.value.meta?.layout || localStore().layout)
 })
 
+// 浅色模式内容区浅灰底，衬托卡片层次；深色保持默认炭黑
+const themeOverridesComputed = computed(() => {
+  if (localStore().darkTheme) return naiveThemeOverrides
+  return {
+    ...naiveThemeOverrides,
+    common: {...naiveThemeOverrides.common, bodyColor: '#f5f7fa'}
+  }
+})
+
 const resizeTag = ref(true)
 const resizeEventFunc = () => {
   if (resizeTag.value) {
@@ -68,7 +77,7 @@ onUnmounted(() => {
       :locale="zhCN"
       :date-locale="dateZhCN"
       :theme="localStore().darkTheme ? darkTheme : null"
-      :theme-overrides="naiveThemeOverrides"
+      :theme-overrides="themeOverridesComputed"
   >
     <n-message-provider>
       <MessageApi/>

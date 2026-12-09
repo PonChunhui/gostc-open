@@ -20,6 +20,7 @@ const props = defineProps({
       borderColor:'var(--border-color)',
       borderWidth:props.border?'1px':'0',
       borderStyle:'solid',
+      background:'var(--card-color)',
       padding:'48px',
       borderRadius:'var(--border-radius)',
     }">

@@ -283,7 +283,7 @@ onBeforeMount(() => {
         <n-grid v-else x-gap="12" y-gap="12" cols="1 520:2 900:3 1400:4">
           <n-grid-item v-for="row in state.configs">
             <n-el class="client-item" tag="div" :style="{
-                border: '1px solid var(--border-color)',
+                border: '1px solid var(--border-color)', background: 'var(--card-color)',
                 borderRadius:'var(--border-radius)',
                 padding: '12px',
                 cursor: 'pointer'}">

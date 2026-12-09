@@ -1,4 +1,6 @@
 <script setup>
+import {localStore} from "../../store/local.js";
+
 const props = defineProps({
   showBorder: {
     type: Boolean,
@@ -23,6 +25,8 @@ const props = defineProps({
       borderRadius:'var(--border-radius)',
       borderWidth:props.showBorder?'1px':'0',
       borderStyle:'solid',
+      background:'var(--card-color)',
+      boxShadow:localStore().darkTheme?'none':'0 1px 2px rgba(0,0,0,.04), 0 2px 4px rgba(0,0,0,.02)',
     }">
     <n-space v-if="props.space" align="center" :vertical="props.vertical">
       <slot></slot>

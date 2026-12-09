@@ -214,7 +214,7 @@ onBeforeMount(() => {
       <Empty v-if="state.table.list.length===0" border description="暂无负载均衡组"></Empty>
       <n-grid v-else x-gap="12" y-gap="12" cols="1 520:2 900:3 1400:4">
         <n-grid-item v-for="row in state.table.list" :key="row.code">
-          <n-el tag="div" :style="{border:'1px solid var(--border-color)',borderRadius:'var(--border-radius)',padding:'12px'}">
+          <n-el tag="div" :style="{border:'1px solid var(--border-color)',background:'var(--card-color)',borderRadius:'var(--border-radius)',padding:'12px'}">
             <n-h4 style="margin-bottom: 8px !important;">
               <n-space justify="space-between">
                 <span style="font-weight: bold">{{ row.name }}</span>

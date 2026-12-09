@@ -5,6 +5,7 @@ export const localStore = defineStore('local', {
         darkTheme: true,
         layout: 'simple',
         isCollapsed: true,
+        siderCollapsed: false,
         menuKey: '',
         auth: {
             token: '',
