@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"math/rand"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,9 +19,10 @@ import (
 )
 
 // 演示数据注入器：初始化 DB/缓存后写入一批演示数据，再 Sync 缓存。
-// 用法: seeder.exe （需先停止 server，避免 SQLite 写锁与 cache.db 覆盖）
+// 用法: 在 server 目录下 go run ./cmd/seeder （需先停止 server，避免 SQLite 写锁与 cache.db 覆盖）
 func main() {
-	global.BASE_PATH = `C:\code\gostc-open-main\server\data\config.yaml`
+	wd, _ := os.Getwd()
+	global.BASE_PATH = filepath.Join(wd, "data", "config.yaml")
 	global.FLAG_DEV = true
 	global.LOGGER_LEVEL = "warn"
 	global.Init()
@@ -57,10 +60,15 @@ func seed() {
 	userNames := []string{"alice", "bob", "carol"}
 	var userCodes []string
 	for i, name := range userNames {
+		// 幂等：已存在则复用
+		if u, err := db.SystemUser.Where(db.SystemUser.Account.Eq(name)).First(); err == nil && u != nil {
+			userCodes = append(userCodes, u.Code)
+			continue
+		}
 		u := &model.SystemUser{
 			Account:  name,
 			Password: pwd,
-			Admin:    0,
+			Admin:    2,
 			Status:   1,
 			Amount:   decimal.NewFromInt(int64(100 + i*250)),
 		}
@@ -76,21 +84,31 @@ func seed() {
 	type nodeSpec struct {
 		name, domain, addr, httpPort string
 		online                       bool
+		tags, remark                 string
+		tunnelLimit                  int
 	}
 	nodeSpecs := []nodeSpec{
-		{"华东-01", "hd01.demo.gostc.shop", "10.0.0.1:7000", "8080", true},
-		{"华北-02", "hb02.demo.gostc.shop", "10.0.0.2:7000", "8080", true},
-		{"华南-03", "hn03.demo.gostc.shop", "10.0.0.3:7000", "8080", true},
-		{"海外-04", "ov04.demo.gostc.shop", "10.0.0.4:7000", "8080", false},
+		{"华东-01", "hd01.demo.gostc.shop", "10.0.0.1:7000", "8080", true, "BGP,推荐", "杭州 BGP 多线，适合建站与远程办公", 0},
+		{"华北-02", "hb02.demo.gostc.shop", "10.0.0.2:7000", "8080", true, "大容量", "北京大容量节点，隧道配额演示（满载）", 3},
+		{"华南-03", "hn03.demo.gostc.shop", "10.0.0.3:7000", "8080", true, "用户节点", "alice 的私有节点", 0},
+		{"海外-04", "ov04.demo.gostc.shop", "10.0.0.4:7000", "8080", false, "海外", "东京线路，演示离线状态", 0},
 	}
 	var nodeCodes []string
-	for _, s := range nodeSpecs {
+	for i, s := range nodeSpecs {
 		n := &model.GostNode{
 			Key:  uuid.NewString(),
 			Name: s.name, Domain: s.domain, Address: s.addr, HttpPort: s.httpPort,
-			Protocol: "tcp",
+			Protocol: "tls", WireProtocol: "v2",
 			Web: 1, Tunnel: 1, Forward: 1, Proxy: 1, P2P: 1, AllowDomainMatcher: 1,
 			UrlTpl: "https://{{DOMAIN}}:1443", ForwardPorts: "10001-11000",
+			Tags: s.tags, Remark: s.remark, TunnelLimit: s.tunnelLimit,
+		}
+		if i == 0 {
+			n.MetricsPort = 9100
+			n.MetricsUser = "monitor"
+			n.MetricsPassword = "demo-metrics"
+			n.SshGateway = 1
+			n.SshPort = 2222
 		}
 		if err := db.GostNode.Create(n); err != nil {
 			fmt.Println("create node err:", err)
@@ -98,6 +116,10 @@ func seed() {
 		}
 		nodeCodes = append(nodeCodes, n.Code)
 		cache2.SetNodeOnline(n.Code, s.online, time.Hour*24)
+	}
+	// 华南-03 绑定给 alice → 用户节点
+	if len(nodeCodes) > 2 && len(userCodes) > 0 {
+		_ = db.GostNodeBind.Create(&model.GostNodeBind{NodeCode: nodeCodes[2], UserCode: userCodes[0]})
 	}
 
 	// ---------- 客户端 ----------
@@ -259,9 +281,9 @@ func seed() {
 		}
 	}
 
-	// ---------- 每日流量 ----------
+	// ---------- 每日流量（近30天，启动时回写缓存供排行/趋势展示） ----------
 	for _, o := range objs {
-		for d := 0; d < 7; d++ {
+		for d := 0; d < 30; d++ {
 			day := time.Now().AddDate(0, 0, -d).Format("2006-01-02")
 			obs := &model.GostObs{
 				OriginKind: o.kind, OriginCode: o.code, EventDate: day,
@@ -269,6 +291,27 @@ func seed() {
 				OutputBytes: int64(1024*1024*80 + rnd.Intn(1024*1024*700)),
 			}
 			_ = db.GostObs.Create(obs)
+		}
+	}
+
+	// ---------- 通知公告 ----------
+	notices := []*model.SystemNotice{
+		{Title: "平台升级公告：frp 0.72 内核", Content: "本次升级带来 Wire v2 加密控制通道与 KCP 性能优化。\n节点将在本周内滚动重启，隧道会自动重连，无需手动操作。", Hidden: 2, IndexValue: 1},
+		{Title: "新功能上线：隧道健康监控与告警", Content: "支持隧道级健康探测、离线/流量耗尽告警，可通过邮件与 Webhook 接收。\n欢迎在「告警中心」配置规则。", Hidden: 2, IndexValue: 2},
+	}
+	for _, n := range notices {
+		_ = db.SystemNotice.Create(n)
+	}
+
+	// ---------- 今日签到 ----------
+	if len(userCodes) >= 2 {
+		today := time.Now().Format("2006-01-02")
+		checkins := []*model.SystemUserCheckin{
+			{UserCode: userCodes[0], Account: "alice", EventDate: today, Amount: decimal.NewFromInt(8)},
+			{UserCode: userCodes[1], Account: "bob", EventDate: today, Amount: decimal.NewFromInt(5)},
+		}
+		for _, c := range checkins {
+			_ = db.SystemUserCheckin.Create(c)
 		}
 	}
 
