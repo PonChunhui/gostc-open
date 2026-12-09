@@ -16,6 +16,8 @@ func (*service) Delete(req DeleteReq) error {
 	tunnel, ok := global.TunnelMap.Load(req.Key)
 	if ok {
 		tunnel.(service2.Service).Stop()
+		// A2：删除时同步移除实例，避免重建同 key 时复用旧配置/状态
+		global.TunnelMap.Delete(req.Key)
 	}
 	return nil
 }

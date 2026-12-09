@@ -15,4 +15,7 @@ func InitSystemUser(group *gin.RouterGroup) {
 	g.POST("page", system_user.Page)
 	g.POST("list", system_user.List)
 	g.POST("ban", system_user.Ban)
+	g.POST("detail", system_user.Detail)
+	g.POST("quota/query", system_user.QuotaQuery)
+	g.POST("quota/save", system_user.QuotaSave)
 }

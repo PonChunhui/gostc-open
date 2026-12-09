@@ -1,6 +1,6 @@
 package service
 
-import v1 "github.com/SianHH/frp-package/pkg/config/v1"
+import v1 "github.com/fatedier/frp/pkg/config/v1"
 
 type TunnelConfig struct {
 	Common v1.ClientCommonConfig

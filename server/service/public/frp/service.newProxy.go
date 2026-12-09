@@ -24,30 +24,36 @@ type NewProxyReq struct {
 			} `json:"metas"`
 			RunId string `json:"run_id"`
 		} `json:"user"`
-		ProxyName      string `json:"proxy_name"`
-		ProxyType      string `json:"proxy_type"`
-		UseEncryption  bool   `json:"use_encryption"`
-		UseCompression bool   `json:"use_compression"`
-		BandwidthLimit string `json:"bandwidth_limit"`
-		Metas          struct {
-			Password string `json:"password"`
-			User     string `json:"user"`
-		} `json:"metas"`
-		RemotePort        int      `json:"remote_port"`
-		CustomDomains     []string `json:"custom_domains"`
-		HostHeaderRewrite string   `json:"host_header_rewrite"`
-		Headers           struct {
-			XFromWhere string `json:"x-from-where"`
-		} `json:"headers"`
-		Sk         string   `json:"sk"`
-		AllowUsers []string `json:"allow_users"`
+		ProxyName          string            `json:"proxy_name"`
+		ProxyType          string            `json:"proxy_type"`
+		UseEncryption      bool              `json:"use_encryption"`
+		UseCompression     bool              `json:"use_compression"`
+		BandwidthLimit     string            `json:"bandwidth_limit"`
+		BandwidthLimitMode string            `json:"bandwidth_limit_mode"`
+		Group              string            `json:"group"`
+		GroupKey           string            `json:"group_key"`
+		Metas              map[string]string `json:"metas"`
+		Annotations        map[string]string `json:"annotations"`
+		RemotePort         int               `json:"remote_port"`
+		CustomDomains      []string          `json:"custom_domains"`
+		SubDomain          string            `json:"subdomain"`
+		Locations          []string          `json:"locations"`
+		HTTPUser           string            `json:"http_user"`
+		HTTPPwd            string            `json:"http_pwd"`
+		HostHeaderRewrite  string            `json:"host_header_rewrite"`
+		Headers            map[string]string `json:"headers"`
+		ResponseHeaders    map[string]string `json:"response_headers"`
+		RouteByHTTPUser    string            `json:"route_by_http_user"`
+		Sk                 string            `json:"sk"`
+		AllowUsers         []string          `json:"allow_users"`
+		Multiplexer        string            `json:"multiplexer"`
 	} `json:"content"`
 }
 
 func (s *service) NewProxy(req NewProxyReq) (any, error) {
 	now := time.Now()
 	reqCode := strings.Split(req.Content.ProxyName, "_")[0]
-	tunnelCode := cache2.GetGostAuth(req.Content.Metas.User, req.Content.Metas.Password)
+	tunnelCode := cache2.GetGostAuth(req.Content.Metas["user"], req.Content.Metas["password"])
 	if reqCode != tunnelCode || tunnelCode == "" {
 		return nil, errors.New("unauthorized")
 	}
@@ -90,5 +96,10 @@ func (s *service) NewProxy(req NewProxyReq) (any, error) {
 	//req.Content.UseCompression = true
 	//req.Content.UseEncryption = true
 	cache2.SetTunnelRegistered(tunnelCode, true) // 健康监控：标记隧道已在节点注册
+	// G：SSH 网关虚拟客户端没有客户端级 metas，记录会话映射供
+	// NewUserConn/NewWorkConn 回退鉴权（上方已完成隧道凭据校验）。
+	if req.Content.User.Metas.User == "" && req.Content.User.Metas.Password == "" {
+		cache2.SetSshRunTunnel(req.Content.User.RunId, tunnelCode)
+	}
 	return req.Content, nil
 }

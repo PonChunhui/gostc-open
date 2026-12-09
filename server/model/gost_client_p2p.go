@@ -8,8 +8,6 @@ type GostClientP2P struct {
 	VKey           string     `gorm:"column:v_key;comment:访问密钥"`
 	Forward        int        `gorm:"column:forward;size:1;default:0;comment:是否中继"`
 	NodeCode       string     `gorm:"column:node_code;index;comment:节点编号"`
-	BackupNodeCode string     `gorm:"column:backup_node_code;index;comment:备用节点编号"`
-	FailoverEnable int        `gorm:"column:failover_enable;size:1;default:2;comment:故障转移"`
 	Node           GostNode   `gorm:"foreignKey:NodeCode;references:Code"`
 	ClientCode     string     `gorm:"column:client_code;index;comment:客户端编号"`
 	Client         GostClient `gorm:"foreignKey:ClientCode;references:Code"`

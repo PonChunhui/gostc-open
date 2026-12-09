@@ -7,14 +7,17 @@ import (
 )
 
 type QueryResp struct {
-	Title        string `json:"title"`
-	Favicon      string `json:"favicon"`
-	BaseUrl      string `json:"baseUrl"`
-	Version      string `json:"version"`
-	Register     string `json:"register"`
-	CheckIn      string `json:"checkIn"`
-	CheckInStart int    `json:"checkInStart"`
-	CheckInEnd   int    `json:"checkInEnd"`
+	Title               string `json:"title"`
+	Favicon             string `json:"favicon"`
+	BaseUrl             string `json:"baseUrl"`
+	Version             string `json:"version"`
+	Register            string `json:"register"`
+	RegisterEmailVerify string `json:"registerEmailVerify"`
+	RegisterSmsVerify   string `json:"registerSmsVerify"`
+	LoginSmsVerify      string `json:"loginSmsVerify"`
+	CheckIn             string `json:"checkIn"`
+	CheckInStart        int    `json:"checkInStart"`
+	CheckInEnd          int    `json:"checkInEnd"`
 
 	// 功能菜单
 	FuncWeb     string `json:"funcWeb"`
@@ -38,14 +41,17 @@ func (service *service) Query() QueryResp {
 	var gostConfig model.SystemConfigGost
 	cache.GetSystemConfigGost(&gostConfig)
 	return QueryResp{
-		Title:        baseConfig.Title,
-		Favicon:      baseConfig.Favicon,
-		BaseUrl:      baseConfig.BaseUrl,
-		Version:      gostConfig.Version,
-		Register:     baseConfig.Register,
-		CheckIn:      baseConfig.CheckIn,
-		CheckInStart: baseConfig.CheckInStart,
-		CheckInEnd:   baseConfig.CheckInEnd,
+		Title:               baseConfig.Title,
+		Favicon:             baseConfig.Favicon,
+		BaseUrl:             baseConfig.BaseUrl,
+		Version:             gostConfig.Version,
+		Register:            baseConfig.Register,
+		RegisterEmailVerify: baseConfig.RegisterEmailVerify,
+		RegisterSmsVerify:   baseConfig.RegisterSmsVerify,
+		LoginSmsVerify:      baseConfig.LoginSmsVerify,
+		CheckIn:             baseConfig.CheckIn,
+		CheckInStart:        baseConfig.CheckInStart,
+		CheckInEnd:          baseConfig.CheckInEnd,
 
 		FuncWeb:     gostConfig.FuncWeb,
 		FuncForward: gostConfig.FuncForward,

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 
-	service2 "github.com/SianHH/frp-package/package"
+	service2 "github.com/fatedier/frp/package"
 	"github.com/energye/systray"
 	"gostc-sub/gui/global"
 	"gostc-sub/gui/registry"
@@ -17,8 +19,49 @@ import (
 	_ "gostc-sub/webui/backend/todo"
 )
 
+// tray-only 模式：仅作为用户会话托盘前端附着到已运行的 CLI 服务 webui，
+// 不启动自身 bootstrap/webui/客户端（数据面与特权仍在 SYSTEM 服务）。
+// 解决「CLI 服务形态安装后右下角无托盘图标」。
+var (
+	trayOnly     = flag.Bool("tray-only", false, "仅托盘模式：附着到已运行客户端的本地管理页，不启动自身服务")
+	trayWebuiURL = flag.String("webui-url", "http://127.0.0.1:18080", "托盘模式打开的本地管理页地址")
+)
+
 func main() {
+	flag.Parse()
+	if *trayOnly {
+		systray.Run(onTrayReady, onTrayExit)
+		return
+	}
 	systray.Run(onReady, onExit)
+}
+
+// onTrayReady 托盘-only：图标 + 打开管理页 + 退出托盘（不影响后台服务）。
+func onTrayReady() {
+	systray.SetIcon(trayIcon)
+	systray.SetTitle("GOSTC")
+	systray.SetTooltip("GOSTC 客户端（托盘） " + common.VERSION)
+	systray.SetOnClick(func(menu systray.IMenu) {
+		openTrayURL(*trayWebuiURL + "/home")
+	})
+	systray.SetOnRClick(func(menu systray.IMenu) {
+		_ = menu.ShowMenu()
+	})
+	mOpen := systray.AddMenuItem("打开管理界面", "在浏览器打开本地管理页")
+	mOpen.Click(func() {
+		openTrayURL(*trayWebuiURL + "/home")
+	})
+	mQuit := systray.AddMenuItem("退出托盘", "仅退出托盘图标，后台服务继续运行")
+	mQuit.Click(func() {
+		systray.Quit()
+	})
+}
+
+func onTrayExit() {}
+
+// openTrayURL 用系统默认浏览器打开管理页。
+func openTrayURL(url string) {
+	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }
 
 func onReady() {

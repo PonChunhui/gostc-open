@@ -20,6 +20,7 @@ type ConfigReq struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -58,7 +59,8 @@ func (service *service) Config(req ConfigReq) error {
 		host.Amount = amount
 		host.Limiter = req.Limiter
 		host.LimitTotal = req.LimitTotal
-		//host.RLimiter = req.RLimiter
+		host.RLimiter = req.RLimiter
+		host.ConnRate = req.ConnRate
 		//host.CLimiter = req.CLimiter
 		host.ExpAt = expAt.Unix()
 		if err = tx.GostClientHost.Save(host); err != nil {

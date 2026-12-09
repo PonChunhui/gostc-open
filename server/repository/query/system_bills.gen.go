@@ -60,7 +60,7 @@ type systemBill struct {
 	UpdatedAt    field.Time
 	UserCode     field.String // 用户编号
 	OrderCode    field.String // 关联订单编号
-	Kind         field.String // 类型recharge/consume/refund
+	Kind         field.String // 类型recharge/consume/refund/adjust
 	Amount       field.Field  // 变动金额
 	BalanceAfter field.Field  // 变动后余额
 	Remark       field.String // 备注

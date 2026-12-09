@@ -3,10 +3,12 @@ package engine
 import (
 	"errors"
 	"fmt"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/lesismal/arpc"
 	"go.uber.org/zap"
+	"path/filepath"
 	"server/global"
+	"server/model"
 	"server/pkg/utils"
 	"server/repository/query"
 	"time"
@@ -49,7 +51,7 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 
 	_, serverPort := node.GetOriginAddress()
 	var data = ServerConfig{
-		UpdateTag: node.UpdatedAt.Format(time.DateTime),
+		UpdateTag: singleTag(node.UpdatedAt),
 		Key:       node.Code,
 		ServerConfig: v1.ServerConfig{
 			Auth: v1.AuthServerConfig{
@@ -66,10 +68,18 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 			TCPMuxHTTPConnectPort: 0,
 			TCPMuxPassthrough:     false,
 			SubDomainHost:         "",
-			SSHTunnelGateway:      v1.SSHTunnelGateway{},
+			SSHTunnelGateway:      sshGatewayConfig(*node),
 			WebServer:             v1.WebServerConfig{},
 			EnablePrometheus:      false,
-			Log:                   v1.LogConfig{},
+			// D：frp 0.72 独立监控端点。Port=0 时 frps 不启动该监听；
+			// 开启时绑定 0.0.0.0 供平台远程抓取，/metrics 由 User/Password 保护。
+			MetricsServer: v1.MetricsServerConfig{
+				Addr:     "0.0.0.0",
+				Port:     node.MetricsPort,
+				User:     node.MetricsUser,
+				Password: node.MetricsPassword,
+			},
+			Log: v1.LogConfig{},
 			Transport: v1.ServerTransportConfig{
 				MaxPoolCount: int64(node.MaxPoolCount),
 			},
@@ -130,7 +140,7 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 		data.ServerConfig.QUICBindPort = 0
 	}
 
-	go utils.Retry(func() error {
+	retryPush("node", e.code, func() error {
 		var relay string
 		if err := e.client.Call("server_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -138,14 +148,28 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcNodeEngine) Ingress(tx *query.Query) error {
 	return nil
+}
+
+// sshGatewayConfig G：SSH 隧道网关。启用时 frps 自动生成主机密钥（data/ssh_host_key）；
+// 不配置 authorizedKeysFile → ssh 层无密钥认证，frp 核心强制 token 校验（=节点 Code），
+// 隧道级授权由 NewProxy 插件执行（--metadatas 凭据 + 代理名 <隧道Code>_ 前缀约定）。
+func sshGatewayConfig(node model.GostNode) v1.SSHTunnelGateway {
+	if node.SshGateway != 1 || node.SshPort <= 0 {
+		return v1.SSHTunnelGateway{}
+	}
+	return v1.SSHTunnelGateway{
+		BindPort:              node.SshPort,
+		AutoGenPrivateKeyPath: filepath.Join("data", "ssh_host_key"),
+	}
 }
 
 func (e *ARpcNodeEngine) CustomDomain(tx *query.Query, domain, cert, key string, forceHttps int) error {
@@ -161,7 +185,7 @@ func (e *ARpcNodeEngine) CustomDomain(tx *query.Query, domain, cert, key string,
 		Key:        key,
 		ForceHttps: forceHttps,
 	}
-	go utils.Retry(func() error {
+	retryPush("node", e.code, func() error {
 		var relay string
 		if err := e.client.Call("server_domain_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -169,15 +193,16 @@ func (e *ARpcNodeEngine) CustomDomain(tx *query.Query, domain, cert, key string,
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcNodeEngine) RemoveDomain(tx *query.Query, domain string, purgeCert bool) error {
 	var data = ServerDomainRemove{Domain: domain, PurgeCert: purgeCert}
-	go utils.Retry(func() error {
+	retryPush("node", e.code, func() error {
 		var relay string
 		if err := e.client.Call("server_domain_remove", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -185,9 +210,10 @@ func (e *ARpcNodeEngine) RemoveDomain(tx *query.Query, domain string, purgeCert 
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 

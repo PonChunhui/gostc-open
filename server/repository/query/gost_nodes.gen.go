@@ -49,6 +49,7 @@ func newGostNode(db *gorm.DB, opts ...gen.DOOption) gostNode {
 	_gostNode.AllowDomainMatcher = field.NewInt(tableName, "allow_domain_matcher")
 	_gostNode.UrlTpl = field.NewString(tableName, "url_tpl")
 	_gostNode.Protocol = field.NewString(tableName, "protocol")
+	_gostNode.WireProtocol = field.NewString(tableName, "wire_protocol")
 	_gostNode.Address = field.NewString(tableName, "address")
 	_gostNode.HttpPort = field.NewString(tableName, "http_port")
 	_gostNode.ReplaceAddress = field.NewString(tableName, "replace_address")
@@ -61,9 +62,13 @@ func newGostNode(db *gorm.DB, opts ...gen.DOOption) gostNode {
 	_gostNode.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostNode.LimitKind = field.NewInt(tableName, "limit_kind")
 	_gostNode.TunnelLimit = field.NewInt(tableName, "tunnel_limit")
-	_gostNode.GroupCode = field.NewString(tableName, "group_code")
-	_gostNode.Priority = field.NewInt(tableName, "priority")
-	_gostNode.Weight = field.NewInt(tableName, "weight")
+	_gostNode.MetricsPort = field.NewInt(tableName, "metrics_port")
+	_gostNode.MetricsUser = field.NewString(tableName, "metrics_user")
+	_gostNode.MetricsPassword = field.NewString(tableName, "metrics_password")
+	_gostNode.SshGateway = field.NewInt(tableName, "ssh_gateway")
+	_gostNode.SshPort = field.NewInt(tableName, "ssh_port")
+	_gostNode.AllowMultiplexer = field.NewInt(tableName, "allow_multiplexer")
+	_gostNode.AllowPortRange = field.NewInt(tableName, "allow_port_range")
 	_gostNode.Configs = gostNodeHasManyConfigs{
 		db: db.Session(&gorm.Session{}),
 
@@ -113,6 +118,7 @@ type gostNode struct {
 	AllowDomainMatcher field.Int    // 自定义域名是否允许泛域名
 	UrlTpl             field.String // URL模板
 	Protocol           field.String // 协议
+	WireProtocol       field.String // frp wire协议版本 v1/v2
 	Address            field.String // 服务地址
 	HttpPort           field.String // HTTP流量端口
 	ReplaceAddress     field.String // 替换地址
@@ -125,9 +131,13 @@ type gostNode struct {
 	LimitTotal         field.Int    // 预警流量(GB)
 	LimitKind          field.Int    // 限制方式
 	TunnelLimit        field.Int    // 隧道数量上限，0表示不限制
-	GroupCode          field.String // 节点分组编号
-	Priority           field.Int    // 调度优先级，越小越优先
-	Weight             field.Int    // 调度权重
+	MetricsPort        field.Int    // 监控端点端口，0关闭
+	MetricsUser        field.String // 监控端点用户名
+	MetricsPassword    field.String // 监控端点密码
+	SshGateway         field.Int    // SSH隧道网关，1启用
+	SshPort            field.Int    // SSH网关端口，0关闭
+	AllowMultiplexer   field.Int    // 允许复用器，1允许0禁止
+	AllowPortRange     field.Int    // 允许范围端口，1允许0禁止
 	Configs            gostNodeHasManyConfigs
 
 	fieldMap map[string]field.Expr
@@ -166,6 +176,7 @@ func (g *gostNode) updateTableName(table string) *gostNode {
 	g.AllowDomainMatcher = field.NewInt(table, "allow_domain_matcher")
 	g.UrlTpl = field.NewString(table, "url_tpl")
 	g.Protocol = field.NewString(table, "protocol")
+	g.WireProtocol = field.NewString(table, "wire_protocol")
 	g.Address = field.NewString(table, "address")
 	g.HttpPort = field.NewString(table, "http_port")
 	g.ReplaceAddress = field.NewString(table, "replace_address")
@@ -178,9 +189,13 @@ func (g *gostNode) updateTableName(table string) *gostNode {
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.LimitKind = field.NewInt(table, "limit_kind")
 	g.TunnelLimit = field.NewInt(table, "tunnel_limit")
-	g.GroupCode = field.NewString(table, "group_code")
-	g.Priority = field.NewInt(table, "priority")
-	g.Weight = field.NewInt(table, "weight")
+	g.MetricsPort = field.NewInt(table, "metrics_port")
+	g.MetricsUser = field.NewString(table, "metrics_user")
+	g.MetricsPassword = field.NewString(table, "metrics_password")
+	g.SshGateway = field.NewInt(table, "ssh_gateway")
+	g.SshPort = field.NewInt(table, "ssh_port")
+	g.AllowMultiplexer = field.NewInt(table, "allow_multiplexer")
+	g.AllowPortRange = field.NewInt(table, "allow_port_range")
 
 	g.fillFieldMap()
 
@@ -197,7 +212,7 @@ func (g *gostNode) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (g *gostNode) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 37)
+	g.fieldMap = make(map[string]field.Expr, 42)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -219,6 +234,7 @@ func (g *gostNode) fillFieldMap() {
 	g.fieldMap["allow_domain_matcher"] = g.AllowDomainMatcher
 	g.fieldMap["url_tpl"] = g.UrlTpl
 	g.fieldMap["protocol"] = g.Protocol
+	g.fieldMap["wire_protocol"] = g.WireProtocol
 	g.fieldMap["address"] = g.Address
 	g.fieldMap["http_port"] = g.HttpPort
 	g.fieldMap["replace_address"] = g.ReplaceAddress
@@ -231,9 +247,13 @@ func (g *gostNode) fillFieldMap() {
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["limit_kind"] = g.LimitKind
 	g.fieldMap["tunnel_limit"] = g.TunnelLimit
-	g.fieldMap["group_code"] = g.GroupCode
-	g.fieldMap["priority"] = g.Priority
-	g.fieldMap["weight"] = g.Weight
+	g.fieldMap["metrics_port"] = g.MetricsPort
+	g.fieldMap["metrics_user"] = g.MetricsUser
+	g.fieldMap["metrics_password"] = g.MetricsPassword
+	g.fieldMap["ssh_gateway"] = g.SshGateway
+	g.fieldMap["ssh_port"] = g.SshPort
+	g.fieldMap["allow_multiplexer"] = g.AllowMultiplexer
+	g.fieldMap["allow_port_range"] = g.AllowPortRange
 
 }
 

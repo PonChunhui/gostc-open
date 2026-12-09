@@ -133,6 +133,8 @@ func writeHistory(db *query.Query, kind int, code, metric string, value float64,
 }
 
 // metricClean 每日清理超过保留期的历史指标。
+// 分批删除：大表下单条大 DELETE 会长时间独占数据库连接（SQLite 单连接），阻塞所有在线请求；
+// 每批短事务，批间释放连接供其他请求使用。
 func metricClean() {
 	cfg := global.Config.Metric
 	days := cfg.RetentionDays
@@ -141,7 +143,19 @@ func metricClean() {
 	}
 	db, _, log := repository.Get("")
 	cutoff := time.Now().AddDate(0, 0, -days).Unix()
-	if _, err := db.GostMetric.Where(db.GostMetric.Ts.Lt(cutoff)).Delete(); err != nil {
-		log.Warn("清理历史指标失败", zap.Error(err))
+	const batchSize = 5000 // 兼顾删除效率与 SQL 变量数上限（部分驱动限制 32766 个绑定参数）
+	for {
+		var ids []int
+		if err := db.GostMetric.Where(db.GostMetric.Ts.Lt(cutoff)).Limit(batchSize).Pluck(db.GostMetric.Id, &ids); err != nil {
+			log.Warn("清理历史指标失败", zap.Error(err))
+			return
+		}
+		if len(ids) == 0 {
+			return
+		}
+		if _, err := db.GostMetric.Where(db.GostMetric.Id.In(ids...)).Delete(); err != nil {
+			log.Warn("清理历史指标失败", zap.Error(err))
+			return
+		}
 	}
 }

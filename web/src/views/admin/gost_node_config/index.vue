@@ -12,7 +12,7 @@ import {apiAdminGostNodeList, apiAdminGostNodeQuery} from "../../../api/admin/go
 import Modal from "../../../components/Modal.vue";
 import Empty from "../../../components/Empty.vue";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
-import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText} from "./index.js";
+import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import router from "../../../router/index.js";
 import Online from "../../../icon/online.vue";
 
@@ -74,6 +74,7 @@ const openCreate = () => {
     amount: '0',
     limiter: 1,
     rLimiter: 100,
+    connRate: 0,
     cLimiter: 100,
     limitTotal: 0,
     nodeCode: state.value.node.code,
@@ -300,6 +301,14 @@ onBeforeMount(() => {
                 <span>{{ limiterText(row.limiter) }}</span>
               </div>
               <div style="display: flex;justify-content: space-between">
+                <span style="font-weight: bold;">并发：</span>
+                <span>{{ rLimiterText(row.rLimiter) }}</span>
+              </div>
+              <div style="display: flex;justify-content: space-between">
+                <span style="font-weight: bold;">连接速率：</span>
+                <span>{{ connRateText(row.connRate) }}</span>
+              </div>
+              <div style="display: flex;justify-content: space-between">
                 <span style="font-weight: bold;">流量包：</span>
                 <span>{{ limitTotalText(row.limitTotal) }}</span>
               </div>
@@ -365,6 +374,14 @@ onBeforeMount(() => {
         <n-form-item path="limiter" label="速率(mbps)">
           <n-input-number v-model:value="state.create.data.limiter" :min="0"></n-input-number>
         </n-form-item>
+        <n-form-item path="rLimiter" label="并发上限">
+          <n-input-number v-model:value="state.create.data.rLimiter" :min="0"></n-input-number>
+          <template #feedback>0 表示不限制；大于 0 为该套餐同时在线的最大连接数。</template>
+        </n-form-item>
+        <n-form-item path="connRate" label="连接速率(个/秒)">
+          <n-input-number v-model:value="state.create.data.connRate" :min="0"></n-input-number>
+          <template #feedback>0 表示不限制；大于 0 为每秒新建连接数上限。</template>
+        </n-form-item>
         <n-form-item path="limitTotal" label="流量包(GB)">
           <n-input-number v-model:value="state.create.data.limitTotal" :min="0"></n-input-number>
           <template #feedback>0 表示不限制流量；大于 0 为该套餐流量上限，循环计费每个续费周期重置用量。</template>
@@ -411,6 +428,14 @@ onBeforeMount(() => {
         </n-form-item>
         <n-form-item path="limiter" label="速率(mbps)">
           <n-input-number v-model:value="state.update.data.limiter" :min="0"></n-input-number>
+        </n-form-item>
+        <n-form-item path="rLimiter" label="并发上限">
+          <n-input-number v-model:value="state.update.data.rLimiter" :min="0"></n-input-number>
+          <template #feedback>0 表示不限制；大于 0 为该套餐同时在线的最大连接数。</template>
+        </n-form-item>
+        <n-form-item path="connRate" label="连接速率(个/秒)">
+          <n-input-number v-model:value="state.update.data.connRate" :min="0"></n-input-number>
+          <template #feedback>0 表示不限制；大于 0 为每秒新建连接数上限。</template>
         </n-form-item>
         <n-form-item path="limitTotal" label="流量包(GB)">
           <n-input-number v-model:value="state.update.data.limitTotal" :min="0"></n-input-number>

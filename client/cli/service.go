@@ -18,10 +18,10 @@ import (
 	"path/filepath"
 	"time"
 
-	service2 "github.com/SianHH/frp-package/package"
-	"github.com/SianHH/frp-package/package/frpc"
-	"github.com/SianHH/frp-package/package/frps"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	service2 "github.com/fatedier/frp/package"
+	"github.com/fatedier/frp/package/frpc"
+	"github.com/fatedier/frp/package/frps"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	system_service "github.com/kardianos/service"
 )
 
@@ -38,7 +38,7 @@ type program struct {
 	stopFunc func()
 }
 
-func selectMode(cfgFile string, isServer, isVisit, isP2P bool, webAddress string, tunCfg, originType string) string {
+func selectMode(cfgFile string, isServer, isVisit, isP2P bool, webAddress string, originType string) string {
 	if cfgFile != "" {
 		return "cfg"
 	}
@@ -53,9 +53,6 @@ func selectMode(cfgFile string, isServer, isVisit, isP2P bool, webAddress string
 	}
 	if webAddress != "" {
 		return "ui"
-	}
-	if tunCfg != "" {
-		return "tunCfg"
 	}
 	if originType == "frps" {
 		return "frps"
@@ -104,12 +101,6 @@ func (p *program) run() {
 
 	var cfgFile string
 	flag.StringVar(&cfgFile, "cfg", "", "config file,example: /path/config.yaml")
-
-	// TUN CLI
-	var tunCfg string
-	flag.StringVar(&tunCfg, "tun-cfg", "", "direct tun by cfg, is internal")
-	var tunCfgType string
-	flag.StringVar(&tunCfgType, "tun-cfg-type", "", "tun cfg type, node/master, is internal")
 
 	// 其他参数
 	var proxyBaseUrl string
@@ -197,7 +188,7 @@ func (p *program) run() {
 	//var apiurl = common.GenerateHttpUrl(tlsEnable, address)
 	generate := common.NewGenerateUrl(tlsEnable, address)
 
-	var mode = selectMode(cfgFile, server, visit, p2p, wAddress, tunCfg, os.Getenv("GOSTC_FRP_TYPE"))
+	var mode = selectMode(cfgFile, server, visit, p2p, wAddress, os.Getenv("GOSTC_FRP_TYPE"))
 
 	switch mode {
 	case "cfg":
@@ -259,7 +250,9 @@ func (p *program) run() {
 			svc = service.NewClient(generate, key)
 		}
 		if err := svc.Start(); err != nil {
-			log.Fatalln("启动失败", err)
+			// 首轮连接失败不退出：后台重连循环会持续重试（平台短暂不可达/重启窗口不应杀死客户端）。
+			common.Logger.AddLog("client", fmt.Sprintf("首轮连接失败（后台持续重连）: %v", err))
+			fmt.Println("首轮连接失败，后台持续重连:", err)
 		}
 		startUpdater(global.BasePath+"/data", generate.HttpUrl(), key)
 		p.stopFunc = func() {

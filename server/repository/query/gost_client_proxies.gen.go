@@ -41,8 +41,6 @@ func newGostClientProxy(db *gorm.DB, opts ...gen.DOOption) gostClientProxy {
 	_gostClientProxy.AuthUser = field.NewString(tableName, "auth_user")
 	_gostClientProxy.AuthPwd = field.NewString(tableName, "auth_pwd")
 	_gostClientProxy.NodeCode = field.NewString(tableName, "node_code")
-	_gostClientProxy.BackupNodeCode = field.NewString(tableName, "backup_node_code")
-	_gostClientProxy.FailoverEnable = field.NewInt(tableName, "failover_enable")
 	_gostClientProxy.ClientCode = field.NewString(tableName, "client_code")
 	_gostClientProxy.UserCode = field.NewString(tableName, "user_code")
 	_gostClientProxy.Enable = field.NewInt(tableName, "enable")
@@ -56,6 +54,7 @@ func newGostClientProxy(db *gorm.DB, opts ...gen.DOOption) gostClientProxy {
 	_gostClientProxy.Amount = field.NewField(tableName, "amount")
 	_gostClientProxy.Limiter = field.NewInt(tableName, "limiter")
 	_gostClientProxy.RLimiter = field.NewInt(tableName, "r_limiter")
+	_gostClientProxy.ConnRate = field.NewInt(tableName, "conn_rate")
 	_gostClientProxy.CLimiter = field.NewInt(tableName, "c_limiter")
 	_gostClientProxy.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostClientProxy.ExpAt = field.NewInt64(tableName, "exp_at")
@@ -125,8 +124,6 @@ type gostClientProxy struct {
 	AuthUser       field.String // 认证用户
 	AuthPwd        field.String // 认证密码
 	NodeCode       field.String // 节点编号
-	BackupNodeCode field.String // 备用节点编号
-	FailoverEnable field.Int    // 故障转移
 	ClientCode     field.String // 客户端编号
 	UserCode       field.String // 用户编号
 	Enable         field.Int    // 启用状态
@@ -140,6 +137,7 @@ type gostClientProxy struct {
 	Amount         field.Field  // 费用
 	Limiter        field.Int    // 速度速率限制
 	RLimiter       field.Int    // 并发数量限制
+	ConnRate       field.Int    // 新建连接速率限制(个/秒),0不限
 	CLimiter       field.Int    // 连接数量限制
 	LimitTotal     field.Int    // 流量包(GB),0无限制
 	ExpAt          field.Int64  // 套餐到期时间
@@ -177,8 +175,6 @@ func (g *gostClientProxy) updateTableName(table string) *gostClientProxy {
 	g.AuthUser = field.NewString(table, "auth_user")
 	g.AuthPwd = field.NewString(table, "auth_pwd")
 	g.NodeCode = field.NewString(table, "node_code")
-	g.BackupNodeCode = field.NewString(table, "backup_node_code")
-	g.FailoverEnable = field.NewInt(table, "failover_enable")
 	g.ClientCode = field.NewString(table, "client_code")
 	g.UserCode = field.NewString(table, "user_code")
 	g.Enable = field.NewInt(table, "enable")
@@ -192,6 +188,7 @@ func (g *gostClientProxy) updateTableName(table string) *gostClientProxy {
 	g.Amount = field.NewField(table, "amount")
 	g.Limiter = field.NewInt(table, "limiter")
 	g.RLimiter = field.NewInt(table, "r_limiter")
+	g.ConnRate = field.NewInt(table, "conn_rate")
 	g.CLimiter = field.NewInt(table, "c_limiter")
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.ExpAt = field.NewInt64(table, "exp_at")
@@ -211,7 +208,7 @@ func (g *gostClientProxy) GetFieldByName(fieldName string) (field.OrderExpr, boo
 }
 
 func (g *gostClientProxy) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 34)
+	g.fieldMap = make(map[string]field.Expr, 33)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -225,8 +222,6 @@ func (g *gostClientProxy) fillFieldMap() {
 	g.fieldMap["auth_user"] = g.AuthUser
 	g.fieldMap["auth_pwd"] = g.AuthPwd
 	g.fieldMap["node_code"] = g.NodeCode
-	g.fieldMap["backup_node_code"] = g.BackupNodeCode
-	g.fieldMap["failover_enable"] = g.FailoverEnable
 	g.fieldMap["client_code"] = g.ClientCode
 	g.fieldMap["user_code"] = g.UserCode
 	g.fieldMap["enable"] = g.Enable
@@ -240,6 +235,7 @@ func (g *gostClientProxy) fillFieldMap() {
 	g.fieldMap["amount"] = g.Amount
 	g.fieldMap["limiter"] = g.Limiter
 	g.fieldMap["r_limiter"] = g.RLimiter
+	g.fieldMap["conn_rate"] = g.ConnRate
 	g.fieldMap["c_limiter"] = g.CLimiter
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["exp_at"] = g.ExpAt

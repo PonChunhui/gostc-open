@@ -11,6 +11,7 @@ const (
 	SYSTEM_CONFIG_KIND_BASE     = "SystemConfigBase"     // 基础配置
 	SYSTEM_CONFIG_KIND_GOST     = "SystemConfigGost"     // Gost配置
 	SYSTEM_CONFIG_KIND_EMAIL    = "SystemConfigEmail"    // 邮件配置
+	SYSTEM_CONFIG_KIND_SMS      = "SystemConfigSms"      // 短信配置
 	SYSTEM_CONFIG_KIND_DOWNLOAD = "SystemConfigDownload" // 客户端下载配置
 )
 
@@ -21,15 +22,18 @@ type SystemConfig struct {
 }
 
 type SystemConfigBase struct {
-	Title        string `json:"title"`
-	Favicon      string `json:"favicon"`
-	BaseUrl      string `json:"baseUrl"`
-	ApiKey       string `json:"apiKey"`
-	Register     string `json:"register"`
-	RegisterGroupCode string `json:"registerGroupCode"`
-	CheckIn      string `json:"checkIn"`
-	CheckInStart int    `json:"checkInStart"`
-	CheckInEnd   int    `json:"checkInEnd"`
+	Title               string `json:"title"`
+	Favicon             string `json:"favicon"`
+	BaseUrl             string `json:"baseUrl"`
+	ApiKey              string `json:"apiKey"`
+	Register            string `json:"register"`
+	RegisterGroupCode   string `json:"registerGroupCode"`
+	RegisterEmailVerify string `json:"registerEmailVerify"` // 注册是否必须邮箱验证 1开启 2关闭
+	RegisterSmsVerify   string `json:"registerSmsVerify"`   // 注册是否必须短信验证 1开启 2关闭
+	LoginSmsVerify      string `json:"loginSmsVerify"`      // 是否启用短信验证码登录 1开启 2关闭
+	CheckIn             string `json:"checkIn"`
+	CheckInStart        int    `json:"checkInStart"`
+	CheckInEnd          int    `json:"checkInEnd"`
 }
 
 func GetSystemConfigBase(list []*SystemConfig) (result SystemConfigBase) {
@@ -50,6 +54,12 @@ func GetSystemConfigBase(list []*SystemConfig) (result SystemConfigBase) {
 			result.Register = item.Value
 		case "registerGroupCode":
 			result.RegisterGroupCode = item.Value
+		case "registerEmailVerify":
+			result.RegisterEmailVerify = item.Value
+		case "registerSmsVerify":
+			result.RegisterSmsVerify = item.Value
+		case "loginSmsVerify":
+			result.LoginSmsVerify = item.Value
 		case "checkIn":
 			result.CheckIn = item.Value
 		case "checkInStart":
@@ -61,7 +71,7 @@ func GetSystemConfigBase(list []*SystemConfig) (result SystemConfigBase) {
 	return result
 }
 
-func GenerateSystemConfigBase(title, favicon, baseUrl, apiKey, register, registerGroupCode, checkIn string, checkInStart, checkInEnd int) []*SystemConfig {
+func GenerateSystemConfigBase(title, favicon, baseUrl, apiKey, register, registerGroupCode, registerEmailVerify, registerSmsVerify, loginSmsVerify, checkIn string, checkInStart, checkInEnd int) []*SystemConfig {
 	return []*SystemConfig{
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "title", Value: title},
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "favicon", Value: favicon},
@@ -69,6 +79,9 @@ func GenerateSystemConfigBase(title, favicon, baseUrl, apiKey, register, registe
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "apiKey", Value: apiKey},
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "register", Value: register},
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "registerGroupCode", Value: registerGroupCode},
+		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "registerEmailVerify", Value: registerEmailVerify},
+		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "registerSmsVerify", Value: registerSmsVerify},
+		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "loginSmsVerify", Value: loginSmsVerify},
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "checkIn", Value: checkIn},
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "checkInStart", Value: strconv.Itoa(checkInStart)},
 		{Kind: SYSTEM_CONFIG_KIND_BASE, Key: "checkInEnd", Value: strconv.Itoa(checkInEnd)},
@@ -150,6 +163,13 @@ func (cfg SystemConfigEmail) GenerateUserBindEmailTpl(code string, now time.Time
 	return result
 }
 
+func (cfg SystemConfigEmail) GenerateRegisterEmailTpl(code string, now time.Time) string {
+	tpl := "您正在进行注册账号操作，请勿将验证码告诉他人，验证码：{{CODE}}(5分钟有效)，发件时间：{{DATETIME}}"
+	result := strings.ReplaceAll(tpl, "{{CODE}}", code)
+	result = strings.ReplaceAll(result, "{{DATETIME}}", now.Format(time.DateTime))
+	return result
+}
+
 func (cfg SystemConfigEmail) GenerateResetPwdTpl(code string, now time.Time) string {
 	result := strings.ReplaceAll(cfg.ResetPwdTpl, "{{CODE}}", code)
 	result = strings.ReplaceAll(result, "{{DATETIME}}", now.Format(time.DateTime))
@@ -196,6 +216,34 @@ func GetSystemConfigEmail(list []*SystemConfig) (result SystemConfigEmail) {
 			result.Pwd = item.Value
 		case "resetPwdTpl":
 			result.ResetPwdTpl = item.Value
+		}
+	}
+	return result
+}
+
+// SystemConfigSms 短信服务配置（spug推送平台）
+type SystemConfigSms struct {
+	Enable string `json:"enable"` // 是否启用短信服务 1开启 2关闭
+	Token  string `json:"token"`  // spug推送Token
+}
+
+func GenerateSystemConfigSms(enable, token string) []*SystemConfig {
+	return []*SystemConfig{
+		{Kind: SYSTEM_CONFIG_KIND_SMS, Key: "enable", Value: enable},
+		{Kind: SYSTEM_CONFIG_KIND_SMS, Key: "token", Value: token},
+	}
+}
+
+func GetSystemConfigSms(list []*SystemConfig) (result SystemConfigSms) {
+	for _, item := range list {
+		if item.Kind != SYSTEM_CONFIG_KIND_SMS {
+			continue
+		}
+		switch item.Key {
+		case "enable":
+			result.Enable = item.Value
+		case "token":
+			result.Token = item.Value
 		}
 	}
 	return result

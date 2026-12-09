@@ -25,13 +25,17 @@ func (service *service) Delete(claims jwt.Claims, req DeleteReq) error {
 		if forward == nil {
 			return nil
 		}
-		_, _ = tx.GostNodePort.Where(tx.GostNodePort.Port.Eq(forward.Port), tx.GostNodePort.NodeCode.Eq(forward.NodeCode)).Delete()
+		if forward.LoadBalancerGroupCode == "" {
+			_, _ = tx.GostNodePort.Where(tx.GostNodePort.Port.Eq(forward.Port), tx.GostNodePort.NodeCode.Eq(forward.NodeCode)).Delete()
+		}
 		_, _ = tx.GostAuth.Where(tx.GostAuth.TunnelCode.Eq(forward.Code)).Delete()
 		if _, err := tx.GostClientForward.Where(tx.GostClientForward.Code.Eq(forward.Code)).Delete(); err != nil {
 			log.Error("删除用户端口转发失败", zap.Error(err))
 			return errors.New("操作失败")
 		}
-		node_port.ReleasePort(forward.NodeCode, forward.Port)
+		if forward.LoadBalancerGroupCode == "" {
+			node_port.ReleasePort(forward.NodeCode, forward.Port)
+		}
 		engine.ClientRemoveForwardConfig(*forward)
 		cache.DelTunnelInfo(req.Code)
 		cache.DelAdmissionInfo(req.Code)

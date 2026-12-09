@@ -23,7 +23,7 @@ func (service *service) Create(req CreateReq) error {
 	if group != nil {
 		return errors.New("该用户组名称已被使用")
 	}
-	if err := db.SystemUserGroup.Create(&model.SystemUserGroup{
+	group = &model.SystemUserGroup{
 		IndexValue:   req.IndexValue,
 		Name:         req.Name,
 		Remark:       req.Remark,
@@ -31,8 +31,15 @@ func (service *service) Create(req CreateReq) error {
 		ConfigCodes:  req.ConfigCodes,
 		TunnelLimit:  req.TunnelLimit,
 		MonthTraffic: req.MonthTraffic,
-	}); err != nil {
+	}
+	if err := db.SystemUserGroup.Create(group); err != nil {
 		log.Error("新增用户组失败", zap.Error(err))
+		return errors.New("操作失败")
+	}
+	// IndexValue 带 default:1000，GORM Create 省略零值；用 req 值显式落库。
+	if _, err := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(group.Code)).UpdateSimple(
+		db.SystemUserGroup.IndexValue.Value(req.IndexValue),
+	); err != nil {
 		return errors.New("操作失败")
 	}
 	return nil

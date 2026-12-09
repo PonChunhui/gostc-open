@@ -12,7 +12,7 @@ import SearchCard from "../../../layout/components/SearchCard.vue";
 import SearchItem from "../../../layout/components/SearchItem.vue";
 import Modal from "../../../components/Modal.vue";
 import {requiredRule} from "../../../utils/formDataRule.js";
-import {protocols} from "./protocols.js"
+import {protocols, wireProtocols} from "./protocols.js"
 import {apiAdminGostNodeRuleList} from "../../../api/admin/gost_node_rule.js";
 import {apiAdminSystemUserList} from "../../../api/admin/system_user.js";
 import {apiNormalGostNodeBindUpdate} from "../../../api/admin/gost_node_bind.js";
@@ -24,16 +24,6 @@ import moment from "moment/moment.js";
 import {apiNormalGostObsNodeMonth} from "../../../api/normal/gost_obs.js";
 import Obs from "../../../components/Obs.vue";
 import {localStore} from "../../../store/local.js";
-import {apiAdminNodeGroupPage} from "../../../api/admin/gost_node_group.js";
-
-const groups = ref([])
-const loadGroups = async () => {
-  try {
-    const res = await apiAdminNodeGroupPage({page: 1, size: 1000})
-    groups.value = res.data.list || []
-  } catch (e) {
-  }
-}
 
 const state = ref({
   table: {
@@ -64,6 +54,7 @@ const state = ref({
       address: '',
       replaceAddress: '',
       protocol: protocols[0].value,
+      wireProtocol: 'v1',
       allowDomainMatcher: 0,
       urlTpl: '',
       httpPort: '',
@@ -77,9 +68,13 @@ const state = ref({
       limitKind: 0,
       maxPoolCount: 10,
       tunnelLimit: 0,
-      groupCode: '',
-      priority: 0,
-      weight: 1,
+      metricsPort: 0,
+      metricsUser: '',
+      metricsPassword: '',
+      sshGateway: 0,
+      sshPort: 0,
+      allowMultiplexer: 1,
+      allowPortRange: 1,
     },
     dataRules: {
       name: requiredRule('请输入名称'),
@@ -103,6 +98,7 @@ const state = ref({
       address: '',
       replaceAddress: '',
       protocol: protocols[0].value,
+      wireProtocol: 'v1',
       allowDomainMatcher: 0,
       urlTpl: '',
       httpPort: '',
@@ -116,9 +112,13 @@ const state = ref({
       limitKind: 0,
       maxPoolCount: 10,
       tunnelLimit: 0,
-      groupCode: '',
-      priority: 0,
-      weight: 1,
+      metricsPort: 0,
+      metricsUser: '',
+      metricsPassword: '',
+      sshGateway: 0,
+      sshPort: 0,
+      allowMultiplexer: 1,
+      allowPortRange: 1,
     },
     dataRules: {
       name: requiredRule('请输入名称'),
@@ -179,6 +179,7 @@ const openCreate = () => {
     address: '',
     replaceAddress: '',
     protocol: protocols[0].value,
+    wireProtocol: 'v1',
     allowDomainMatcher: 0,
     urlTpl: '',
     httpPort: '',
@@ -192,9 +193,13 @@ const openCreate = () => {
     limitKind: 0,
     maxPoolCount: 10,
     tunnelLimit: 0,
-    groupCode: '',
-    priority: 0,
-    weight: 1,
+    metricsPort: 0,
+    metricsUser: '',
+    metricsPassword: '',
+    sshGateway: 0,
+    sshPort: 0,
+    allowMultiplexer: 1,
+    allowPortRange: 1,
   }
   state.value.create.open = true
 }
@@ -204,7 +209,19 @@ const closeCreate = () => {
 }
 
 const openUpdate = (row) => {
-  state.value.update.data = JSON.parse(JSON.stringify(row))
+  const data = JSON.parse(JSON.stringify(row))
+  if (Array.isArray(data.tags) && data.tags.length === 1 && data.tags[0] === '暂无标签') {
+    data.tags = []
+  }
+  data.wireProtocol = data.wireProtocol || 'v1'
+  data.metricsPort = data.metricsPort || 0
+  data.metricsUser = data.metricsUser || ''
+  data.metricsPassword = data.metricsPassword || ''
+  data.sshGateway = data.sshGateway || 0
+  data.sshPort = data.sshPort || 0
+  data.allowMultiplexer = data.allowMultiplexer ?? 1
+  data.allowPortRange = data.allowPortRange ?? 1
+  state.value.update.data = data
   state.value.update.open = true
 }
 
@@ -372,7 +389,6 @@ const nodeObsLimitFunc = (row) => {
 onBeforeMount(() => {
   pageFunc()
   getRules()
-  loadGroups()
 })
 
 </script>
@@ -430,6 +446,9 @@ onBeforeMount(() => {
               <span>版本：{{ row.version || '未知' }}</span><br>
               <span>地址：{{ row.address }}</span><br>
               <span>协议：{{ row.protocol }}</span><br>
+              <span>Wire协议：{{ row.wireProtocol || 'v1' }}</span><br>
+              <span>监控端点：{{ row.metricsPort > 0 ? row.metricsPort : '关闭' }}</span><br>
+              <span>SSH网关：{{ row.sshGateway === 1 && row.sshPort > 0 ? row.sshPort : '关闭' }}</span><br>
               <span>密钥：{{ row.key }}</span><br>
               <span>介绍：{{ row.remark }}</span><br>
               <span>标签：{{ row.tags.join('、') }}</span><br>
@@ -521,9 +540,9 @@ onBeforeMount(() => {
           <n-select
               v-model:value="state.create.data.tags"
               filterable multiple tag
+              :options="[]"
+              :ignore-composition="false"
               placeholder="请输入"
-              :show-arrow="false"
-              :show="false"
           />
         </n-form-item>
         <n-form-item path="rules" label="规则">
@@ -557,11 +576,37 @@ onBeforeMount(() => {
               value-field="value"
           ></n-select>
         </n-form-item>
+        <n-form-item path="wireProtocol" label="Wire协议(v2需客户端≥0.69)">
+          <n-select
+              :default-value="state.create.data.wireProtocol"
+              v-model:value="state.create.data.wireProtocol"
+              :options="wireProtocols"
+              label-field="label"
+              value-field="value"
+          ></n-select>
+        </n-form-item>
         <n-form-item path="maxPoolCount" label="最大复用连接数量">
           <n-input-number v-model:value="state.create.data.maxPoolCount" :min="0"></n-input-number>
         </n-form-item>
         <n-form-item path="tunnelLimit" label="隧道数量上限(0表示不限制)">
           <n-input-number v-model:value="state.create.data.tunnelLimit" :min="0"></n-input-number>
+        </n-form-item>
+        <n-form-item path="metricsPort" label="监控端点端口(0关闭)">
+          <n-input-number v-model:value="state.create.data.metricsPort" :min="0" :max="65535"></n-input-number>
+          <template #feedback>开启后节点 frps 暴露 /metrics 与 /healthz，平台周期抓取活跃连接/代理数；必须设置用户名和密码</template>
+        </n-form-item>
+        <n-form-item path="metricsUser" label="监控端点用户名">
+          <n-input v-model:value="state.create.data.metricsUser" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="metricsPassword" label="监控端点密码">
+          <n-input v-model:value="state.create.data.metricsPassword" type="password" show-password-on="click" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="sshGateway" label="SSH隧道网关">
+          <n-switch v-model:value="state.create.data.sshGateway" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+          <template #feedback>开启后用户无需 frpc，标准 ssh -R 即可建代理：ssh -R :80:127.0.0.1:8080 v0@节点地址 -p SSH端口 tcp --proxy_name 隧道Code_ssh --remote_port 9090 --token 节点Code --metadatas user=隧道用户,password=隧道密码</template>
+        </n-form-item>
+        <n-form-item path="sshPort" label="SSH网关端口">
+          <n-input-number v-model:value="state.create.data.sshPort" :min="0" :max="65535"></n-input-number>
         </n-form-item>
         <n-form-item label="功能">
           <n-space>
@@ -651,6 +696,14 @@ onBeforeMount(() => {
             <n-form-item path="forwardPorts" label="端口配额">
               <n-input v-model:value="state.create.data.forwardPorts" placeholder="10001-11000,20000,30000"></n-input>
             </n-form-item>
+            <n-form-item path="allowMultiplexer" label="允许复用器">
+              <n-switch v-model:value="state.create.data.allowMultiplexer" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+              <template #feedback>关闭后，该节点下端口转发无法启用多路复用器/按HTTP用户路由。</template>
+            </n-form-item>
+            <n-form-item path="allowPortRange" label="允许范围端口">
+              <n-switch v-model:value="state.create.data.allowPortRange" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+              <template #feedback>关闭后，该节点下端口转发无法设置范围端口。</template>
+            </n-form-item>
           </n-tab-pane>
           <n-tab-pane name="p2p" tab="P2P隧道">
             <div v-show="state.create.data.p2p!==1">
@@ -693,24 +746,6 @@ onBeforeMount(() => {
               ></n-select>
             </n-form-item>
           </n-tab-pane>
-          <n-tab-pane name="group" tab="分组调度">
-            <n-form-item path="groupCode" label="节点分组">
-              <n-select
-                  v-model:value="state.create.data.groupCode"
-                  :options="groups"
-                  label-field="name"
-                  value-field="code"
-                  clearable
-                  placeholder="不分组"
-              ></n-select>
-            </n-form-item>
-            <n-form-item path="priority" label="优先级(故障转移,越小越优先)">
-              <n-input-number v-model:value="state.create.data.priority" :min="0"></n-input-number>
-            </n-form-item>
-            <n-form-item path="weight" label="权重(加权调度)">
-              <n-input-number v-model:value="state.create.data.weight" :min="0"></n-input-number>
-            </n-form-item>
-          </n-tab-pane>
         </n-tabs>
       </n-form>
     </Modal>
@@ -734,9 +769,9 @@ onBeforeMount(() => {
           <n-select
               v-model:value="state.update.data.tags"
               filterable multiple tag
+              :options="[]"
+              :ignore-composition="false"
               placeholder="请输入"
-              :show-arrow="false"
-              :show="false"
           />
         </n-form-item>
         <n-form-item path="rules" label="规则">
@@ -770,11 +805,37 @@ onBeforeMount(() => {
               value-field="value"
           ></n-select>
         </n-form-item>
+        <n-form-item path="wireProtocol" label="Wire协议(v2需客户端≥0.69)">
+          <n-select
+              :default-value="state.update.data.wireProtocol"
+              v-model:value="state.update.data.wireProtocol"
+              :options="wireProtocols"
+              label-field="label"
+              value-field="value"
+          ></n-select>
+        </n-form-item>
         <n-form-item path="maxPoolCount" label="最大复用连接数量">
           <n-input-number v-model:value="state.update.data.maxPoolCount" :min="0"></n-input-number>
         </n-form-item>
         <n-form-item path="tunnelLimit" label="隧道数量上限(0表示不限制)">
           <n-input-number v-model:value="state.update.data.tunnelLimit" :min="0"></n-input-number>
+        </n-form-item>
+        <n-form-item path="metricsPort" label="监控端点端口(0关闭)">
+          <n-input-number v-model:value="state.update.data.metricsPort" :min="0" :max="65535"></n-input-number>
+          <template #feedback>开启后节点 frps 暴露 /metrics 与 /healthz，平台周期抓取活跃连接/代理数；必须设置用户名和密码</template>
+        </n-form-item>
+        <n-form-item path="metricsUser" label="监控端点用户名">
+          <n-input v-model:value="state.update.data.metricsUser" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="metricsPassword" label="监控端点密码">
+          <n-input v-model:value="state.update.data.metricsPassword" type="password" show-password-on="click" placeholder="开启监控端点时必填"></n-input>
+        </n-form-item>
+        <n-form-item path="sshGateway" label="SSH隧道网关">
+          <n-switch v-model:value="state.update.data.sshGateway" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+          <template #feedback>开启后用户无需 frpc，标准 ssh -R 即可建代理：ssh -R :80:127.0.0.1:8080 v0@节点地址 -p SSH端口 tcp --proxy_name 隧道Code_ssh --remote_port 9090 --token 节点Code --metadatas user=隧道用户,password=隧道密码</template>
+        </n-form-item>
+        <n-form-item path="sshPort" label="SSH网关端口">
+          <n-input-number v-model:value="state.update.data.sshPort" :min="0" :max="65535"></n-input-number>
         </n-form-item>
         <n-form-item label="功能">
           <n-space>
@@ -864,6 +925,14 @@ onBeforeMount(() => {
             <n-form-item path="forwardPorts" label="端口配额">
               <n-input v-model:value="state.update.data.forwardPorts" placeholder="10001-11000,20000,30000"></n-input>
             </n-form-item>
+            <n-form-item path="allowMultiplexer" label="允许复用器">
+              <n-switch v-model:value="state.update.data.allowMultiplexer" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+              <template #feedback>关闭后，该节点下端口转发无法启用多路复用器/按HTTP用户路由。</template>
+            </n-form-item>
+            <n-form-item path="allowPortRange" label="允许范围端口">
+              <n-switch v-model:value="state.update.data.allowPortRange" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
+              <template #feedback>关闭后，该节点下端口转发无法设置范围端口。</template>
+            </n-form-item>
           </n-tab-pane>
           <n-tab-pane name="p2p" tab="P2P隧道">
             <div v-show="state.update.data.p2p!==1">
@@ -904,24 +973,6 @@ onBeforeMount(() => {
                   :default-value="state.update.data.limitKind"
                   :options="[{label:'全部',value:0},{label:'上行',value:1},{label:'下行',value:2}]"
               ></n-select>
-            </n-form-item>
-          </n-tab-pane>
-          <n-tab-pane name="group" tab="分组调度">
-            <n-form-item path="groupCode" label="节点分组">
-              <n-select
-                  v-model:value="state.update.data.groupCode"
-                  :options="groups"
-                  label-field="name"
-                  value-field="code"
-                  clearable
-                  placeholder="不分组"
-              ></n-select>
-            </n-form-item>
-            <n-form-item path="priority" label="优先级(故障转移,越小越优先)">
-              <n-input-number v-model:value="state.update.data.priority" :min="0"></n-input-number>
-            </n-form-item>
-            <n-form-item path="weight" label="权重(加权调度)">
-              <n-input-number v-model:value="state.update.data.weight" :min="0"></n-input-number>
             </n-form-item>
           </n-tab-pane>
         </n-tabs>

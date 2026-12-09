@@ -60,6 +60,7 @@ type ItemConfig struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -163,7 +164,8 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 				Amount:       proxy.Amount.String(),
 				Limiter:      proxy.Limiter,
 				LimitTotal:   proxy.LimitTotal,
-				//RLimiter:     proxy.RLimiter,
+				RLimiter:     proxy.RLimiter,
+				ConnRate:     proxy.ConnRate,
 				//CLimiter:     proxy.CLimiter,
 				ExpAt: time.Unix(proxy.ExpAt, 0).Format(time.DateTime),
 			},

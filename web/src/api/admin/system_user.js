@@ -51,3 +51,27 @@ export const apiAdminSystemUserBan = (data) => {
         data
     })
 }
+
+export const apiAdminSystemUserDetail = (data) => {
+    return request.request({
+        url: `${baseUrl}/detail`,
+        method: 'POST',
+        data
+    })
+}
+
+export const apiAdminSystemUserQuotaQuery = (data) => {
+    return request.request({
+        url: `${baseUrl}/quota/query`,
+        method: 'POST',
+        data
+    })
+}
+
+export const apiAdminSystemUserQuotaSave = (data) => {
+    return request.request({
+        url: `${baseUrl}/quota/save`,
+        method: 'POST',
+        data
+    })
+}

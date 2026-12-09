@@ -11,9 +11,29 @@ export function generateTableColumns(
     },
     unban = (row) => {
     },
+    quota = (row) => {
+    },
+    detail = (row) => {
+    },
 ) {
     return [
-        {title: '账号', key: 'account', ellipsis: {tooltip: true}},
+        {
+            title: '账号',
+            key: 'account',
+            ellipsis: {tooltip: true},
+            render(row) {
+                return h(NButton, {
+                    text: true,
+                    type: 'info',
+                    focusable: false,
+                    onClick() {
+                        detail(row)
+                    },
+                }, {
+                    default: () => row.account,
+                })
+            }
+        },
         {title: '邮箱', key: 'email', ellipsis: {tooltip: true}},
         {title: '备注', key: 'remark', ellipsis: {tooltip: true}},
         {
@@ -37,11 +57,17 @@ export function generateTableColumns(
             title: '用户组',
             key: 'groupName',
             ellipsis: {tooltip: true},
-            width: 130,
+            width: 160,
             render(row) {
-                return h(NTag, {size: 'small', type: row.groupCode ? 'info' : ''}, {
+                const tags = [h(NTag, {size: 'small', type: row.groupCode ? 'info' : ''}, {
                     default: () => row.groupName || '无组'
-                })
+                })]
+                if (row.hasQuota) {
+                    tags.push(h(NTag, {size: 'small', type: 'warning'}, {
+                        default: () => '自定义'
+                    }))
+                }
+                return h(NSpace, {size: 4, wrap: false}, {default: () => tags})
             }
         },
         {
@@ -74,10 +100,11 @@ export function generateTableColumns(
         {
             title: '操作',
             key: 'operator',
-            width: 210,
+            width: 280,
             render(row) {
                 return generateButtonGroup(
                     generateUpdateButton(row, update),
+                    generateQuotaButton(row, quota),
                     generateBanButton(row, ban, unban),
                     generateDeleteButton(row, remove),
                 )
@@ -97,6 +124,21 @@ function generateStatusTag(row) {
     }
     return h(NTag, {size: 'small', type: 'success'}, {
         default: () => '正常'
+    })
+}
+
+function generateQuotaButton(row, event) {
+    if (row.admin === 1) {
+        return null
+    }
+    return h(NButton, {
+        size: 'small',
+        type: 'info',
+        onClick() {
+            event(row)
+        },
+    }, {
+        default: () => '配额',
     })
 }
 

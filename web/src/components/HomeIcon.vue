@@ -27,6 +27,14 @@ const icons = {
     {tag: 'rect', attrs: {x: 3, y: 11, width: 18, height: 11, rx: 2, ry: 2}},
     {tag: 'path', attrs: {d: 'M7 11V7a5 5 0 0 1 10 0v4'}},
   ],
+  mail: [
+    {tag: 'path', attrs: {d: 'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z'}},
+    {tag: 'polyline', attrs: {points: '22,6 12,13 2,6'}},
+  ],
+  phone: [
+    {tag: 'rect', attrs: {x: 5, y: 2, width: 14, height: 20, rx: 2, ry: 2}},
+    {tag: 'line', attrs: {x1: 12, y1: 18, x2: 12.01, y2: 18}},
+  ],
   book: [
     {tag: 'path', attrs: {d: 'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'}},
     {tag: 'path', attrs: {d: 'M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'}},

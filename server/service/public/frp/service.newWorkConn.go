@@ -30,6 +30,10 @@ type NewWorkConnReq struct {
 func (s *service) NewWorkConn(req NewWorkConnReq) (any, error) {
 	now := time.Now()
 	tunnelCode := cache2.GetGostAuth(req.Content.User.Metas.User, req.Content.User.Metas.Password)
+	if tunnelCode == "" && req.Content.User.Metas.User == "" && req.Content.User.Metas.Password == "" {
+		// G：SSH 网关虚拟客户端没有客户端级 metas，回退到 NewProxy 记录的会话映射。
+		tunnelCode = cache2.GetSshRunTunnel(req.Content.User.RunId)
+	}
 	if tunnelCode == "" {
 		return nil, errors.New("unauthorized")
 	}

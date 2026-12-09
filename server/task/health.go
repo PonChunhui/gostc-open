@@ -68,6 +68,7 @@ func healthProbe() {
 		}(it)
 	}
 	wg.Wait()
+	markDisabledTunnels(db)
 	monitorNodes(nodes)
 }
 
@@ -138,6 +139,47 @@ func gatherProbeItems(db *query.Query, nodeMap map[string]*model.GostNode) []pro
 	return items
 }
 
+// markDisabledTunnels 把已停用隧道标记为停用态。
+// 健康探测只探测启用隧道，停用后若不清理，NoExpiration 缓存会残留旧的"健康"状态，
+// 导致组详情/健康页对停用隧道仍显示健康。这里周期性把停用隧道统一标记为"已停用"。
+func markDisabledTunnels(db *query.Query) {
+	hosts, _ := db.GostClientHost.Where(db.GostClientHost.Enable.Neq(1)).Find()
+	for _, h := range hosts {
+		markTunnelDisabled(db, h.Code, model.TUNNEL_HEALTH_TYPE_HOST, h.UserCode, h.ClientCode, h.NodeCode)
+	}
+	forwards, _ := db.GostClientForward.Where(db.GostClientForward.Enable.Neq(1)).Find()
+	for _, f := range forwards {
+		markTunnelDisabled(db, f.Code, model.TUNNEL_HEALTH_TYPE_FORWARD, f.UserCode, f.ClientCode, f.NodeCode)
+	}
+	proxies, _ := db.GostClientProxy.Where(db.GostClientProxy.Enable.Neq(1)).Find()
+	for _, p := range proxies {
+		markTunnelDisabled(db, p.Code, model.TUNNEL_HEALTH_TYPE_PROXY, p.UserCode, p.ClientCode, p.NodeCode)
+	}
+	tunnels, _ := db.GostClientTunnel.Where(db.GostClientTunnel.Enable.Neq(1)).Find()
+	for _, t := range tunnels {
+		markTunnelDisabled(db, t.Code, model.TUNNEL_HEALTH_TYPE_TUNNEL, t.UserCode, t.ClientCode, t.NodeCode)
+	}
+	p2ps, _ := db.GostClientP2P.Where(db.GostClientP2P.Enable.Neq(1)).Find()
+	for _, p := range p2ps {
+		markTunnelDisabled(db, p.Code, model.TUNNEL_HEALTH_TYPE_P2P, p.UserCode, p.ClientCode, p.NodeCode)
+	}
+}
+
+func markTunnelDisabled(db *query.Query, code string, typ int, userCode, clientCode, nodeCode string) {
+	prev := cache2.GetTunnelHealth(code)
+	if prev.HealthStatus == 0 && prev.TunnelRegistered == 2 && prev.LastError == "隧道已停用" {
+		return
+	}
+	h := cache2.TunnelHealth{
+		TunnelCode: code, TunnelType: typ, UserCode: userCode, ClientCode: clientCode, NodeCode: nodeCode,
+		ClientOnline: b2i(cache2.GetClientOnline(clientCode)), TunnelRegistered: 2, BackendReachable: 0,
+		HealthStatus: 0, LastCheckAt: time.Now().Unix(), LastError: "隧道已停用", ProbeDisable: prev.ProbeDisable,
+	}
+	cache2.SetTunnelHealth(code, h)
+	cache2.SetTunnelRegistered(code, false)
+	upsertHealth(db, h)
+}
+
 func probeOne(db *query.Query, it probeItem, node *model.GostNode, timeout time.Duration) {
 	prev := cache2.GetTunnelHealth(it.Code)
 	online := cache2.GetClientOnline(it.ClientCode)
@@ -163,10 +205,41 @@ func probeOne(db *query.Query, it probeItem, node *model.GostNode, timeout time.
 		cache2.SetTunnelRegistered(it.Code, registered)
 	}
 
+	// D2：proxy/tunnel/p2p 面板侧无法直接探测，用客户端上报的真实运行态作 ground truth。
+	// 仅在上报新鲜且含该隧道时校正，避免面板重启后注册缓存丢失被误判为未注册。
+	if it.Type == model.TUNNEL_HEALTH_TYPE_PROXY || it.Type == model.TUNNEL_HEALTH_TYPE_TUNNEL || it.Type == model.TUNNEL_HEALTH_TYPE_P2P {
+		if runMap, fresh := cache2.GetClientRunning(it.ClientCode); fresh {
+			if r, ok := runMap[it.Code]; ok {
+				registered = r
+				cache2.SetTunnelRegistered(it.Code, registered)
+			}
+		}
+		// A：代理级工作状态是更细粒度的 ground truth——frpc 实例存活（running）
+		// 不代表代理注册成功，可能处于 start error / check failed。新鲜上报优先。
+		if statusMap, fresh := cache2.GetClientProxyStatus(it.ClientCode); fresh {
+			if list, ok := statusMap[it.Code]; ok && len(list) > 0 {
+				allRunning := true
+				for _, ps := range list {
+					if ps.Phase != "running" {
+						allRunning = false
+						if ps.Err != "" {
+							lastErr = ps.Err
+						} else {
+							lastErr = "代理状态异常: " + ps.Phase
+						}
+						break
+					}
+				}
+				registered = allRunning
+				cache2.SetTunnelRegistered(it.Code, registered)
+			}
+		}
+	}
+
 	status := decideHealth(online, registered, reachable)
 	if !online {
 		lastErr = "客户端离线"
-	} else if !registered {
+	} else if !registered && lastErr == "" {
 		lastErr = "隧道未在节点注册"
 	}
 

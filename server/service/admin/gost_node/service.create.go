@@ -24,6 +24,7 @@ type CreateReq struct {
 	Address            string   `binding:"required" json:"address"`
 	ReplaceAddress     string   `json:"replaceAddress"`
 	Protocol           string   `binding:"required" json:"protocol"`
+	WireProtocol       string   `json:"wireProtocol"`
 	HttpPort           string   `json:"httpPort"`
 	Domain             string   `json:"domain"`
 	DenyDomainPrefix   string   `json:"denyDomainPrefix"`
@@ -39,13 +40,41 @@ type CreateReq struct {
 	LimitKind       int `json:"limitKind"`
 	TunnelLimit     int `json:"tunnelLimit"`
 
-	GroupCode string `json:"groupCode"`
-	Priority  int    `json:"priority"`
-	Weight    int    `json:"weight"`
+	MetricsPort     int    `json:"metricsPort"`
+	MetricsUser     string `json:"metricsUser"`
+	MetricsPassword string `json:"metricsPassword"`
+
+	SshGateway int `json:"sshGateway"`
+	SshPort    int `json:"sshPort"`
+
+	AllowMultiplexer int `json:"allowMultiplexer"`
+	AllowPortRange   int `json:"allowPortRange"`
 }
 
 func (service *service) Create(req CreateReq) error {
 	db, _, log := repository.Get("")
+	// C：wire protocol 仅允许 v1/v2，其余值（含空）归一为 v1。
+	if req.WireProtocol != "v2" {
+		req.WireProtocol = "v1"
+	}
+	// D：监控端点开启时必须设置 Basic Auth 凭据，避免裸暴露 /metrics。
+	if req.MetricsPort < 0 || req.MetricsPort > 65535 {
+		return errors.New("监控端点端口不合法")
+	}
+	if req.MetricsPort > 0 && (req.MetricsUser == "" || req.MetricsPassword == "") {
+		return errors.New("启用监控端点必须设置用户名和密码")
+	}
+	// G：SSH 网关开启时必须指定合法端口。
+	if req.SshGateway == 1 && (req.SshPort <= 0 || req.SshPort > 65535) {
+		return errors.New("启用SSH网关必须设置合法端口")
+	}
+	// 节点级策略：仅 0/1 合法，非法值归一为 1（允许）。
+	if req.AllowMultiplexer != 0 {
+		req.AllowMultiplexer = 1
+	}
+	if req.AllowPortRange != 0 {
+		req.AllowPortRange = 1
+	}
 	var node = model.GostNode{
 		Key:                uuid.NewString(),
 		Name:               req.Name,
@@ -62,6 +91,7 @@ func (service *service) Create(req CreateReq) error {
 		ReplaceAddress:     req.ReplaceAddress,
 		UrlTpl:             req.UrlTpl,
 		Protocol:           req.Protocol,
+		WireProtocol:       req.WireProtocol,
 		HttpPort:           req.HttpPort,
 		ForwardPorts:       req.ForwardPorts,
 		P2PDisableForward:  req.P2PDisableForward,
@@ -73,12 +103,27 @@ func (service *service) Create(req CreateReq) error {
 		LimitKind:          req.LimitKind,
 		MaxPoolCount:       req.MaxPoolCount,
 		TunnelLimit:        req.TunnelLimit,
-		GroupCode:          req.GroupCode,
-		Priority:           req.Priority,
-		Weight:             req.Weight,
+		MetricsPort:        req.MetricsPort,
+		MetricsUser:        req.MetricsUser,
+		MetricsPassword:    req.MetricsPassword,
+		SshGateway:         req.SshGateway,
+		SshPort:            req.SshPort,
+		AllowMultiplexer:   req.AllowMultiplexer,
+		AllowPortRange:     req.AllowPortRange,
 	}
 	if err := db.GostNode.Create(&node); err != nil {
 		log.Error("新增节点失败", zap.Error(err))
+		return errors.New("操作失败")
+	}
+	// 带非零 default 标签的列（策略 default:1、IndexValue default:1000、MaxPoolCount default:5），
+	// GORM Create 会省略零值并把结构体字段重置回默认值；用归一后的 req 值 UpdateSimple 逐列显式写值。
+	if _, err := db.GostNode.Where(db.GostNode.Code.Eq(node.Code)).UpdateSimple(
+		db.GostNode.AllowMultiplexer.Value(req.AllowMultiplexer),
+		db.GostNode.AllowPortRange.Value(req.AllowPortRange),
+		db.GostNode.IndexValue.Value(req.IndexValue),
+		db.GostNode.MaxPoolCount.Value(req.MaxPoolCount),
+	); err != nil {
+		log.Error("设置节点策略失败", zap.Error(err))
 		return errors.New("操作失败")
 	}
 	cache2.RefreshNodeObsLimit(node.Code, node.LimitResetIndex)

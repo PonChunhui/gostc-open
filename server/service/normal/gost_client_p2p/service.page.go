@@ -40,8 +40,6 @@ type Item struct {
 	NatType        string     `json:"natType"`
 	RelayBytes     int64      `json:"relayBytes"`
 	KeepTunnelOpen int        `json:"keepTunnelOpen"`
-	BackupNodeCode string     `json:"backupNodeCode"`
-	FailoverEnable int        `json:"failoverEnable"`
 }
 
 type ItemClient struct {
@@ -65,6 +63,7 @@ type ItemConfig struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -121,7 +120,8 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 				Amount:       p2p.Amount.String(),
 				Limiter:      p2p.Limiter,
 				LimitTotal:   p2p.LimitTotal,
-				//RLimiter:     p2p.RLimiter,
+				RLimiter:     p2p.RLimiter,
+				ConnRate:     p2p.ConnRate,
 				//CLimiter:     p2p.CLimiter,
 				ExpAt: time.Unix(p2p.ExpAt, 0).Format(time.DateTime),
 			},
@@ -135,8 +135,6 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 			NatType:        p2p.NatType,
 			RelayBytes:     p2p.RelayBytes,
 			KeepTunnelOpen: p2p.KeepTunnelOpen,
-			BackupNodeCode: p2p.BackupNodeCode,
-			FailoverEnable: p2p.FailoverEnable,
 		})
 	}
 	return list, total

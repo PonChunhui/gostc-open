@@ -44,10 +44,8 @@ func ClientHostConfig(tx *query.Query, hostCode string) {
 		return
 	}
 	engine, ok := EngineRegistry.Get(host.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", host.ClientCode) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetClient().HostConfig(tx, hostCode)
@@ -55,10 +53,8 @@ func ClientHostConfig(tx *query.Query, hostCode string) {
 
 func ClientRemoveHostConfig(tx *query.Query, host model.GostClientHost, node model.GostNode) {
 	engine, ok := EngineRegistry.Get(host.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", host.ClientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
 		return
 	}
 	engine.GetClient().RemoveHost(tx, host, node)
@@ -70,10 +66,8 @@ func ClientForwardConfig(tx *query.Query, forwardCode string) {
 		return
 	}
 	engine, ok := EngineRegistry.Get(forward.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", forward.ClientCode) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetClient().ForwardConfig(tx, forwardCode)
@@ -81,10 +75,8 @@ func ClientForwardConfig(tx *query.Query, forwardCode string) {
 
 func ClientRemoveForwardConfig(forward model.GostClientForward) {
 	engine, ok := EngineRegistry.Get(forward.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", forward.ClientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
 		return
 	}
 	engine.GetClient().RemoveForward(nil, forward)
@@ -96,10 +88,8 @@ func ClientTunnelConfig(tx *query.Query, tunnelCode string) {
 		return
 	}
 	engine, ok := EngineRegistry.Get(tunnel.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", tunnel.ClientCode) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetClient().TunnelConfig(tx, tunnelCode)
@@ -107,10 +97,8 @@ func ClientTunnelConfig(tx *query.Query, tunnelCode string) {
 
 func ClientRemoveTunnelConfig(tx *query.Query, tunnel model.GostClientTunnel, node model.GostNode) {
 	engine, ok := EngineRegistry.Get(tunnel.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", tunnel.ClientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
 		return
 	}
 	engine.GetClient().RemoveTunnel(tx, tunnel, node)
@@ -122,10 +110,8 @@ func ClientProxyConfig(tx *query.Query, proxyCode string) {
 		return
 	}
 	engine, ok := EngineRegistry.Get(proxy.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", proxy.ClientCode) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetClient().ProxyConfig(tx, proxyCode)
@@ -133,10 +119,8 @@ func ClientProxyConfig(tx *query.Query, proxyCode string) {
 
 func ClientRemoveProxyConfig(proxy model.GostClientProxy) {
 	engine, ok := EngineRegistry.Get(proxy.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", proxy.ClientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
 		return
 	}
 	engine.GetClient().RemoveProxy(nil, proxy)
@@ -148,10 +132,8 @@ func ClientP2PConfig(tx *query.Query, p2pCode string) {
 		return
 	}
 	engine, ok := EngineRegistry.Get(p2p.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", p2p.ClientCode) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetClient().P2PConfig(tx, p2pCode)
@@ -159,10 +141,8 @@ func ClientP2PConfig(tx *query.Query, p2pCode string) {
 
 func ClientRemoveP2PConfig(p2p model.GostClientP2P) {
 	engine, ok := EngineRegistry.Get(p2p.ClientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", p2p.ClientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
 		return
 	}
 	engine.GetClient().RemoveP2P(nil, p2p)
@@ -185,10 +165,8 @@ func ClientCfgConfig(tx *query.Query, code string) error {
 		return nil
 	}
 	engine, ok := EngineRegistry.Get(cfg.ClientCode)
-	if !ok {
-		return nil
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", cfg.ClientCode) // 一期 FR4：离线丢失入对账队列
 		return nil
 	}
 	return engine.GetClient().CustomCfgConfig(tx, code)
@@ -196,10 +174,8 @@ func ClientCfgConfig(tx *query.Query, code string) error {
 
 func ClientCfgRemove(clientCode, code string) {
 	engine, ok := EngineRegistry.Get(clientCode)
-	if !ok {
-		return
-	}
-	if !engine.GetClient().IsRunning() {
+	if !ok || !engine.GetClient().IsRunning() {
+		cache.EnqueuePush("client", clientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
 		return
 	}
 	_ = engine.GetClient().RemoveCustomCfg(nil, code)

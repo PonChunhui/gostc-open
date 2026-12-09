@@ -20,6 +20,7 @@ type ConfigReq struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -57,7 +58,8 @@ func (service *service) Config(req ConfigReq) error {
 		tunnel.Amount = amount
 		tunnel.Limiter = req.Limiter
 		tunnel.LimitTotal = req.LimitTotal
-		//tunnel.RLimiter = req.RLimiter
+		tunnel.RLimiter = req.RLimiter
+		tunnel.ConnRate = req.ConnRate
 		//tunnel.CLimiter = req.CLimiter
 		tunnel.ExpAt = expAt.Unix()
 		if err = tx.GostClientTunnel.Save(tunnel); err != nil {

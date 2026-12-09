@@ -30,6 +30,7 @@ type QueryResp struct {
 	Address            string `json:"address"`
 	ReplaceAddress     string `json:"replaceAddress"`
 	Protocol           string `json:"protocol"`
+	WireProtocol       string `json:"wireProtocol"`
 	HttpPort           string `json:"httpPort"`
 	AllowDomainMatcher int    `json:"allowDomainMatcher"`
 
@@ -41,6 +42,14 @@ type QueryResp struct {
 	IndexValue int `json:"indexValue"`
 
 	TunnelLimit int `json:"tunnelLimit"`
+
+	MetricsPort      int    `json:"metricsPort"`
+	MetricsUser      string `json:"metricsUser"`
+	MetricsPassword  string `json:"metricsPassword"`
+	SshGateway       int    `json:"sshGateway"`
+	SshPort          int    `json:"sshPort"`
+	AllowMultiplexer int    `json:"allowMultiplexer"`
+	AllowPortRange   int    `json:"allowPortRange"`
 }
 
 func (service *service) Query(req QueryReq) (QueryResp, error) {
@@ -71,11 +80,19 @@ func (service *service) Query(req QueryReq) (QueryResp, error) {
 		Address:            node.Address,
 		ReplaceAddress:     node.ReplaceAddress,
 		Protocol:           node.Protocol,
+		WireProtocol:       node.WireProtocol,
 		HttpPort:           node.HttpPort,
 		ForwardPorts:       node.ForwardPorts,
 		Rules:              node.GetRules(),
 		RuleNames:          ruleNames,
 		Tags:               node.GetTags(),
 		TunnelLimit:        node.TunnelLimit,
+		MetricsPort:        node.MetricsPort,
+		MetricsUser:        node.MetricsUser,
+		MetricsPassword:    node.MetricsPassword,
+		SshGateway:         node.SshGateway,
+		SshPort:            node.SshPort,
+		AllowMultiplexer:   node.AllowMultiplexer,
+		AllowPortRange:     node.AllowPortRange,
 	}, nil
 }

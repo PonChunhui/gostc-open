@@ -10,6 +10,7 @@ const (
 	client_online_key    = "client:online:"
 	client_last_time_key = "client:last_time:"
 	client_version_key   = "client:version:"
+	client_os_key        = "client:os:"
 	client_port_use_key  = "client:port:"
 )
 
@@ -32,6 +33,14 @@ func SetClientVersion(code string, version string) {
 
 func GetClientVersion(code string) string {
 	return global.Cache.GetString(client_version_key + code)
+}
+
+func SetClientOs(code string, os string) {
+	global.Cache.SetString(client_os_key+code, os, cache.NoExpiration)
+}
+
+func GetClientOs(code string) string {
+	return global.Cache.GetString(client_os_key + code)
 }
 
 func SetClientLastTime(code string) {

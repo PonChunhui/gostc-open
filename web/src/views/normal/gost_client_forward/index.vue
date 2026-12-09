@@ -9,7 +9,8 @@ import {
   apiNormalGostClientForwardPage,
   apiNormalGostClientForwardRenew,
   apiNormalGostClientForwardUpdate,
-  apiNormalGostClientForwardAdvanced
+  apiNormalGostClientForwardAdvanced,
+  apiNormalGostClientForwardSshCommand
 } from "../../../api/normal/gost_client_forward.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import SearchCard from "../../../layout/components/SearchCard.vue";
@@ -20,7 +21,7 @@ import {regexpRule, requiredRule} from "../../../utils/formDataRule.js";
 import {regexpLocalIp, regexpPort} from "../../../utils/regexp.js";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
 import Empty from "../../../components/Empty.vue";
-import {configExpText, configText, limitTotalText, limiterText} from "./index.js";
+import {configExpText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import Alert from "../../../icon/alert.vue";
 import Online from "../../../icon/online.vue";
 import {flowFormat} from "../../../utils/flow.js";
@@ -114,17 +115,24 @@ const state = ref({
   advanced: {
     multiplexer: '',
     routeByHTTPUser: '',
-    bandwidthLimit: '',
-    bandwidthMode: '',
     portRange: '',
     loadBalancerGroup: '',
     loadBalancerGroupKey: '',
     healthCheckType: '',
+    healthCheckPath: '',
     healthCheckInterval: 0,
     healthCheckTimeout: 0,
     healthCheckMaxFailed: 0,
-    backupNodeCode: '',
-    failoverEnable: 0,
+  },
+  ssh: {
+    open: false,
+    loading: false,
+    code: '',
+    port: '',
+    forwardPorts: '',
+    command: '',
+    nodeAddress: '',
+    sshPort: 0,
   },
 })
 
@@ -157,17 +165,14 @@ const openUpdate = (row) => {
   state.value.advanced = {
     multiplexer: row.multiplexer || '',
     routeByHTTPUser: row.routeByHTTPUser || '',
-    bandwidthLimit: row.bandwidthLimit || '',
-    bandwidthMode: row.bandwidthMode || '',
     portRange: row.portRange || '',
     loadBalancerGroup: row.loadBalancerGroup || '',
     loadBalancerGroupKey: row.loadBalancerGroupKey || '',
     healthCheckType: row.healthCheckType || '',
+    healthCheckPath: row.healthCheckPath || '',
     healthCheckInterval: row.healthCheckInterval || 0,
     healthCheckTimeout: row.healthCheckTimeout || 0,
     healthCheckMaxFailed: row.healthCheckMaxFailed || 0,
-    backupNodeCode: row.backupNodeCode || '',
-    failoverEnable: row.failoverEnable || 0,
   }
   state.value.update.open = true
 }
@@ -188,17 +193,14 @@ const updateFunc = () => {
           code: state.value.update.data.code,
           multiplexer: adv.multiplexer,
           routeByHTTPUser: adv.routeByHTTPUser,
-          bandwidthLimit: adv.bandwidthLimit,
-          bandwidthMode: adv.bandwidthMode,
           portRange: adv.portRange,
           loadBalancerGroup: adv.loadBalancerGroup,
           loadBalancerGroupKey: adv.loadBalancerGroupKey,
           healthCheckType: adv.healthCheckType,
+          healthCheckPath: adv.healthCheckPath,
           healthCheckInterval: adv.healthCheckInterval,
           healthCheckTimeout: adv.healthCheckTimeout,
           healthCheckMaxFailed: adv.healthCheckMaxFailed,
-          backupNodeCode: adv.backupNodeCode,
-          failoverEnable: adv.failoverEnable,
         })
         refreshTable()
         closeUpdate()
@@ -364,6 +366,60 @@ const migrateFunc = async () => {
   }
 }
 
+const openSshCommand = (row) => {
+  state.value.ssh = {
+    open: true,
+    loading: false,
+    code: row.code,
+    port: '',
+    forwardPorts: row.node.forwardPorts || '',
+    command: '',
+    nodeAddress: '',
+    sshPort: 0,
+  }
+}
+
+const closeSshCommand = () => {
+  state.value.ssh.open = false
+}
+
+const sshCommandFunc = async () => {
+  if (!state.value.ssh.port) {
+    window.$message.warning('请输入远程端口')
+    return
+  }
+  try {
+    state.value.ssh.loading = true
+    const res = await apiNormalGostClientForwardSshCommand({
+      code: state.value.ssh.code,
+      port: state.value.ssh.port,
+    })
+    state.value.ssh.command = res.data.command
+    state.value.ssh.nodeAddress = res.data.nodeAddress
+    state.value.ssh.sshPort = res.data.sshPort
+  } finally {
+    state.value.ssh.loading = false
+  }
+}
+
+const copySshCommand = async () => {
+  try {
+    await navigator.clipboard.writeText(state.value.ssh.command)
+    window.$message.success(t('common.copied'))
+  } catch (e) {
+    const textarea = document.createElement('textarea')
+    textarea.value = state.value.ssh.command
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      document.execCommand('copy')
+      window.$message.success(t('common.copied'))
+    } finally {
+      document.body.removeChild(textarea)
+    }
+  }
+}
+
 onBeforeMount(() => {
   pageFunc()
   clientListFunc()
@@ -394,6 +450,12 @@ const operatorOptions = [
     key: 'migrate',
     disabled: false,
     func: openMigrateModal,
+  },
+  {
+    label: 'SSH 命令',
+    key: 'sshCommand',
+    disabled: false,
+    func: openSshCommand,
   },
 ]
 const operatorSelect = (key, row) => {
@@ -522,13 +584,19 @@ const operatorRenderLabel = (option) => {
             <div>
               <span>节点：
                 <Online :size="10" :online="row.node.online===1"></Online>
-                &nbsp&nbsp{{ row.node.name }}</span><br>
+                &nbsp&nbsp{{ row.node.name }}
+                <n-tag v-if="row.node.sshGateway===1" size="small" type="info" :bordered="false"
+                       style="margin-left: 4px">SSH</n-tag></span><br>
               <span>客户端：<Online :size="10" :online="row.client.online===1"></Online>&nbsp&nbsp{{
                   row.client.name
                 }}</span><br>
               <span>内网目标：{{ row.targetIp + ':' + row.targetPort }}</span><br>
-              <span>访问地址：{{ row.node.address + ':' + row.port }}</span><br>
+              <span>访问地址：{{ row.node.address + ':' + row.port }}</span>
+              <n-tag v-if="row.loadBalancerGroupCode" size="small" type="success" :bordered="false"
+                     style="margin-left: 4px">组：{{ row.loadBalancerGroupName || row.loadBalancerGroupCode }}</n-tag><br>
               <span>速率：{{ limiterText(row.config.limiter) }}</span><br>
+              <span>并发：{{ rLimiterText(row.config.rLimiter) }}</span><br>
+              <span>连接速率：{{ connRateText(row.config.connRate) }}</span><br>
               <span>流量包：{{ limitTotalText(row.config.limitTotal) }}</span><br>
               <span>套餐：{{ configText(row.config) }}</span><br>
               <span>到期时间：{{ configExpText(row.config) }}</span><br>
@@ -662,30 +730,39 @@ const operatorRenderLabel = (option) => {
         <n-collapse>
           <n-collapse-item :title="t('common.advanced')" name="advanced">
             <n-form-item :label="t('advanced.multiplexer')">
-              <n-input v-model:value="state.advanced.multiplexer"/>
+              <n-input v-model:value="state.advanced.multiplexer"
+                       :disabled="state.update.data.node.allowMultiplexer!==1"/>
+              <template #feedback>
+                <span v-if="state.update.data.node.allowMultiplexer!==1">该节点未开放复用器，无法设置。</span>
+              </template>
             </n-form-item>
             <n-form-item :label="t('advanced.routeByHTTPUser')">
-              <n-input v-model:value="state.advanced.routeByHTTPUser"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.bandwidthLimit')">
-              <n-input v-model:value="state.advanced.bandwidthLimit" placeholder="1MB"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.bandwidthMode')">
-              <n-select v-model:value="state.advanced.bandwidthMode"
-                        :options="[{label:'client',value:'client'},{label:'server',value:'server'}]"/>
+              <n-input v-model:value="state.advanced.routeByHTTPUser"
+                       :disabled="state.update.data.node.allowMultiplexer!==1"/>
             </n-form-item>
             <n-form-item :label="t('advanced.portRange')">
-              <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"/>
+              <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"
+                       :disabled="state.update.data.node.allowPortRange!==1"/>
+              <template #feedback>
+                <span v-if="state.update.data.node.allowPortRange!==1">该节点未开放范围端口，无法设置。</span>
+              </template>
             </n-form-item>
             <n-form-item :label="t('advanced.loadBalancerGroup')">
-              <n-input v-model:value="state.advanced.loadBalancerGroup"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.loadBalancerGroupKey')">
-              <n-input v-model:value="state.advanced.loadBalancerGroupKey"/>
+              <n-space v-if="state.update.data.loadBalancerGroupCode" align="center">
+                <n-tag type="success" size="small" bordered>{{ state.update.data.loadBalancerGroupName || state.update.data.loadBalancerGroupCode }}</n-tag>
+                <span style="font-size:0.85em;opacity:0.7">由负载均衡组统一管理，前往「负载均衡」页查看成员与密钥</span>
+              </n-space>
+              <n-tag v-else-if="state.advanced.loadBalancerGroup" type="warning" size="small" bordered>
+                {{ state.advanced.loadBalancerGroup }}（旧版自由文本组）
+              </n-tag>
+              <span v-else style="font-size:0.85em;opacity:0.7">未加入组。可在创建端口转发时选择负载均衡组，实现多后端分摊。</span>
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckType')">
               <n-select v-model:value="state.advanced.healthCheckType"
                         :options="[{label:t('advanced.healthCheckNone'),value:''},{label:t('advanced.healthCheckTcp'),value:'tcp'},{label:t('advanced.healthCheckHttp'),value:'http'}]"/>
+            </n-form-item>
+            <n-form-item v-if="state.advanced.healthCheckType==='http'" label="健康检查路径">
+              <n-input v-model:value="state.advanced.healthCheckPath" placeholder="/health"/>
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckInterval')">
               <n-input-number v-model:value="state.advanced.healthCheckInterval" :min="0"/>
@@ -695,12 +772,6 @@ const operatorRenderLabel = (option) => {
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckMaxFailed')">
               <n-input-number v-model:value="state.advanced.healthCheckMaxFailed" :min="0"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.backupNodeCode')">
-              <n-input v-model:value="state.advanced.backupNodeCode"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.failoverEnable')">
-              <n-switch v-model:value="state.advanced.failoverEnable" :checked-value="1" :unchecked-value="0"/>
             </n-form-item>
           </n-collapse-item>
         </n-collapse>
@@ -857,6 +928,43 @@ const operatorRenderLabel = (option) => {
           ></n-select>
         </n-form-item>
       </n-form>
+    </Modal>
+
+    <Modal
+        title="SSH 隧道命令"
+        :show="state.ssh.open"
+        confirm-text="生成命令"
+        cancel-text="关闭"
+        @on-confirm="sshCommandFunc"
+        @on-cancel="closeSshCommand"
+        :confirm-loading="state.ssh.loading"
+        width="640px"
+    >
+      <n-alert type="info" :bordered="false">
+        无需安装客户端，在内网服务所在的机器上运行生成的命令，即可通过节点的 SSH 网关建立临时隧道。
+        按 Ctrl+C 断开后隧道即释放；远程端口不做预留，若被占用 frps 会拒绝该代理。
+      </n-alert>
+      <p></p>
+      <n-form>
+        <n-form-item label="远程端口" path="port">
+          <n-input v-model:value="state.ssh.port" :placeholder="`可选范围：${state.ssh.forwardPorts}`"></n-input>
+        </n-form-item>
+      </n-form>
+      <template v-if="state.ssh.command">
+        <n-divider></n-divider>
+        <n-space vertical>
+          <span>节点地址：{{ state.ssh.nodeAddress }}，SSH 端口：{{ state.ssh.sshPort }}</span>
+          <n-input
+              type="textarea"
+              :value="state.ssh.command"
+              readonly
+              :autosize="{minRows: 3, maxRows: 6}"
+          ></n-input>
+          <n-space justify="end">
+            <n-button size="small" type="info" :focusable="false" @click="copySshCommand">复制命令</n-button>
+          </n-space>
+        </n-space>
+      </template>
     </Modal>
   </div>
 </template>

@@ -16,6 +16,8 @@ func (*service) Delete(req DeleteReq) error {
 	p2p, ok := global.P2PMap.Load(req.Key)
 	if ok {
 		p2p.(service2.Service).Stop()
+		// A2：删除时同步移除实例，避免重建同 key 时复用旧配置/状态
+		global.P2PMap.Delete(req.Key)
 	}
 	return nil
 }

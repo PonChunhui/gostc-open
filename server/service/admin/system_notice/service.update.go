@@ -26,5 +26,11 @@ func (service *service) Update(req UpdateReq) error {
 	if err := db.SystemNotice.Save(notice); err != nil {
 		return errors.New("操作失败")
 	}
+	// IndexValue 带 default:1000，Save 省略零值；用 req 值显式落库。
+	if _, err := db.SystemNotice.Where(db.SystemNotice.Code.Eq(notice.Code)).UpdateSimple(
+		db.SystemNotice.IndexValue.Value(req.IndexValue),
+	); err != nil {
+		return errors.New("操作失败")
+	}
 	return nil
 }

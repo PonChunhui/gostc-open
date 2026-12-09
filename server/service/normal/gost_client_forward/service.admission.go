@@ -7,6 +7,7 @@ import (
 	"server/repository"
 	"server/repository/cache"
 	"server/repository/query"
+	"server/service/engine"
 )
 
 type AdmissionReq struct {
@@ -49,6 +50,8 @@ func (service *service) Admission(claims jwt.Claims, req AdmissionReq) error {
 			BlackEnable: req.BlackEnable,
 			BlackList:   req.Black,
 		})
+		// B：白名单经 ipSet 下发节点本地执行，准入变更后重推配置（Save 已更新 UpdatedAt → UpdateTag 变化）。
+		engine.ClientForwardConfig(tx, forward.Code)
 		return nil
 	})
 }

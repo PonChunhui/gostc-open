@@ -41,8 +41,6 @@ func newGostClientP2P(db *gorm.DB, opts ...gen.DOOption) gostClientP2P {
 	_gostClientP2P.VKey = field.NewString(tableName, "v_key")
 	_gostClientP2P.Forward = field.NewInt(tableName, "forward")
 	_gostClientP2P.NodeCode = field.NewString(tableName, "node_code")
-	_gostClientP2P.BackupNodeCode = field.NewString(tableName, "backup_node_code")
-	_gostClientP2P.FailoverEnable = field.NewInt(tableName, "failover_enable")
 	_gostClientP2P.ClientCode = field.NewString(tableName, "client_code")
 	_gostClientP2P.UserCode = field.NewString(tableName, "user_code")
 	_gostClientP2P.Enable = field.NewInt(tableName, "enable")
@@ -59,6 +57,7 @@ func newGostClientP2P(db *gorm.DB, opts ...gen.DOOption) gostClientP2P {
 	_gostClientP2P.Amount = field.NewField(tableName, "amount")
 	_gostClientP2P.Limiter = field.NewInt(tableName, "limiter")
 	_gostClientP2P.RLimiter = field.NewInt(tableName, "r_limiter")
+	_gostClientP2P.ConnRate = field.NewInt(tableName, "conn_rate")
 	_gostClientP2P.CLimiter = field.NewInt(tableName, "c_limiter")
 	_gostClientP2P.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostClientP2P.ExpAt = field.NewInt64(tableName, "exp_at")
@@ -128,8 +127,6 @@ type gostClientP2P struct {
 	VKey           field.String // 访问密钥
 	Forward        field.Int    // 是否中继
 	NodeCode       field.String // 节点编号
-	BackupNodeCode field.String // 备用节点编号
-	FailoverEnable field.Int    // 故障转移
 	ClientCode     field.String // 客户端编号
 	UserCode       field.String // 用户编号
 	Enable         field.Int    // 启用状态
@@ -146,6 +143,7 @@ type gostClientP2P struct {
 	Amount         field.Field  // 费用
 	Limiter        field.Int    // 速度速率限制
 	RLimiter       field.Int    // 并发数量限制
+	ConnRate       field.Int    // 新建连接速率限制(个/秒),0不限
 	CLimiter       field.Int    // 连接数量限制
 	LimitTotal     field.Int    // 流量包(GB),0无限制
 	ExpAt          field.Int64  // 套餐到期时间
@@ -183,8 +181,6 @@ func (g *gostClientP2P) updateTableName(table string) *gostClientP2P {
 	g.VKey = field.NewString(table, "v_key")
 	g.Forward = field.NewInt(table, "forward")
 	g.NodeCode = field.NewString(table, "node_code")
-	g.BackupNodeCode = field.NewString(table, "backup_node_code")
-	g.FailoverEnable = field.NewInt(table, "failover_enable")
 	g.ClientCode = field.NewString(table, "client_code")
 	g.UserCode = field.NewString(table, "user_code")
 	g.Enable = field.NewInt(table, "enable")
@@ -201,6 +197,7 @@ func (g *gostClientP2P) updateTableName(table string) *gostClientP2P {
 	g.Amount = field.NewField(table, "amount")
 	g.Limiter = field.NewInt(table, "limiter")
 	g.RLimiter = field.NewInt(table, "r_limiter")
+	g.ConnRate = field.NewInt(table, "conn_rate")
 	g.CLimiter = field.NewInt(table, "c_limiter")
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.ExpAt = field.NewInt64(table, "exp_at")
@@ -220,7 +217,7 @@ func (g *gostClientP2P) GetFieldByName(fieldName string) (field.OrderExpr, bool)
 }
 
 func (g *gostClientP2P) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 37)
+	g.fieldMap = make(map[string]field.Expr, 36)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -234,8 +231,6 @@ func (g *gostClientP2P) fillFieldMap() {
 	g.fieldMap["v_key"] = g.VKey
 	g.fieldMap["forward"] = g.Forward
 	g.fieldMap["node_code"] = g.NodeCode
-	g.fieldMap["backup_node_code"] = g.BackupNodeCode
-	g.fieldMap["failover_enable"] = g.FailoverEnable
 	g.fieldMap["client_code"] = g.ClientCode
 	g.fieldMap["user_code"] = g.UserCode
 	g.fieldMap["enable"] = g.Enable
@@ -252,6 +247,7 @@ func (g *gostClientP2P) fillFieldMap() {
 	g.fieldMap["amount"] = g.Amount
 	g.fieldMap["limiter"] = g.Limiter
 	g.fieldMap["r_limiter"] = g.RLimiter
+	g.fieldMap["conn_rate"] = g.ConnRate
 	g.fieldMap["c_limiter"] = g.CLimiter
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["exp_at"] = g.ExpAt

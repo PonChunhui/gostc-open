@@ -195,6 +195,91 @@ func GenResetPwdEmailCode(c *gin.Context) {
 	bean.Response.OkData(c, result)
 }
 
+func GenRegisterEmailCode(c *gin.Context) {
+	var req service.GenRegisterEmailCodeReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	result, err := svr.GenRegisterEmailCode(req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, result)
+}
+
+func GenRegisterSmsCode(c *gin.Context) {
+	var req service.GenRegisterSmsCodeReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	result, err := svr.GenRegisterSmsCode(req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, result)
+}
+
+func GenLoginSmsCode(c *gin.Context) {
+	var req service.GenLoginSmsCodeReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	result, err := svr.GenLoginSmsCode(req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, result)
+}
+
+func LoginSms(c *gin.Context) {
+	var req service.LoginSmsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	result, err := svr.LoginSms(c.ClientIP(), req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, result)
+}
+
+func BindPhone(c *gin.Context) {
+	var req service.BindPhoneReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	claims := middleware.GetClaims(c)
+	if err := svr.BindPhone(claims, req); err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.Ok(c)
+}
+
+func GenBindPhoneCode(c *gin.Context) {
+	var req service.GenBindPhoneCodeReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	claims := middleware.GetClaims(c)
+	result, err := svr.GenBindPhoneCode(claims, req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, result)
+}
+
 func ResetPwd(c *gin.Context) {
 	var req service.ResetPwdReq
 	if err := c.ShouldBindJSON(&req); err != nil {

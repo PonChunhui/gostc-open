@@ -72,30 +72,23 @@ func seed() {
 	}
 	allUsers := append([]string{adminCode}, userCodes...)
 
-	// ---------- 节点分组 ----------
-	grpCore := &model.GostNodeGroup{Name: "核心节点组", Strategy: model.GOST_NODE_GROUP_STRATEGY_PRIORITY, Remark: "按优先级调度"}
-	grpEdge := &model.GostNodeGroup{Name: "边缘节点组", Strategy: model.GOST_NODE_GROUP_STRATEGY_WEIGHT, Remark: "按权重调度"}
-	_ = db.GostNodeGroup.Create(grpCore)
-	_ = db.GostNodeGroup.Create(grpEdge)
-
 	// ---------- 节点 ----------
 	type nodeSpec struct {
-		name, domain, addr, httpPort, group string
-		priority, weight                    int
-		online                              bool
+		name, domain, addr, httpPort string
+		online                       bool
 	}
 	nodeSpecs := []nodeSpec{
-		{"华东-01", "hd01.demo.gostc.shop", "10.0.0.1:7000", "8080", grpCore.Code, 1, 5, true},
-		{"华北-02", "hb02.demo.gostc.shop", "10.0.0.2:7000", "8080", grpCore.Code, 2, 3, true},
-		{"华南-03", "hn03.demo.gostc.shop", "10.0.0.3:7000", "8080", grpEdge.Code, 1, 2, true},
-		{"海外-04", "ov04.demo.gostc.shop", "10.0.0.4:7000", "8080", grpEdge.Code, 2, 1, false},
+		{"华东-01", "hd01.demo.gostc.shop", "10.0.0.1:7000", "8080", true},
+		{"华北-02", "hb02.demo.gostc.shop", "10.0.0.2:7000", "8080", true},
+		{"华南-03", "hn03.demo.gostc.shop", "10.0.0.3:7000", "8080", true},
+		{"海外-04", "ov04.demo.gostc.shop", "10.0.0.4:7000", "8080", false},
 	}
 	var nodeCodes []string
 	for _, s := range nodeSpecs {
 		n := &model.GostNode{
 			Key:  uuid.NewString(),
 			Name: s.name, Domain: s.domain, Address: s.addr, HttpPort: s.httpPort,
-			Protocol: "tcp", GroupCode: s.group, Priority: s.priority, Weight: s.weight,
+			Protocol: "tcp",
 			Web: 1, Tunnel: 1, Forward: 1, Proxy: 1, P2P: 1, AllowDomainMatcher: 1,
 			UrlTpl: "https://{{DOMAIN}}:1443", ForwardPorts: "10001-11000",
 		}

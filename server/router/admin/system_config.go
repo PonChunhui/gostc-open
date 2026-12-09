@@ -13,6 +13,8 @@ func InitSystemConfig(group *gin.RouterGroup) {
 	g.POST("gost", system_config.Gost)
 	g.POST("email", system_config.Email)
 	g.POST("emailVerify", system_config.EmailVerify)
+	g.POST("sms", system_config.Sms)
+	g.POST("smsVerify", system_config.SmsVerify)
 	g.POST("query", system_config.Query)
 	g.POST("download", system_config.Download)
 }

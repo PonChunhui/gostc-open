@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"server/global"
@@ -9,9 +10,10 @@ import (
 	"server/repository/cache"
 	"server/repository/query"
 	"server/service/common/warn_msg"
+	"strconv"
 	"time"
 
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/lesismal/arpc"
 	"go.uber.org/zap"
 )
@@ -68,17 +70,84 @@ func buildHealthCheck(hcType, path string, interval, timeout, maxFailed int) v1.
 	}
 }
 
-// forwardBandwidth 计算端口转发的带宽限制：用户显式设置优先，否则回退套餐限速。
+// forwardBandwidth 端口转发带宽统一按套餐限速（用户侧不再自定义带宽）。
+// 恒用套餐 Limiter（mbps→KB），mode=server 由服务端限速；忽略 forward.BandwidthLimit/BandwidthMode 历史值。
 func forwardBandwidth(forward model.GostClientForward) (limit, mode string) {
-	limit = forward.BandwidthLimit
-	if limit == "" {
-		limit = fmt.Sprintf("%dKB", forward.Limiter*128)
-	}
-	mode = forward.BandwidthMode
-	if mode == "" {
-		mode = "client"
-	}
+	limit = fmt.Sprintf("%dKB", forward.Limiter*128)
+	mode = "server"
 	return limit, mode
+}
+
+// nodePolicy 按节点策略剥离复用器/范围端口：节点禁止(AllowMultiplexer/AllowPortRange!=1)时
+// 返回空值，动态生效且不改写转发记录的历史值。允许(==1)时保留用户设置。
+func nodePolicy(forward model.GostClientForward) (mux, portRange string) {
+	mux = forward.Multiplexer
+	if forward.Node.AllowMultiplexer != 1 {
+		mux = ""
+	}
+	portRange = forward.PortRange
+	if forward.Node.AllowPortRange != 1 {
+		portRange = ""
+	}
+	return mux, portRange
+}
+
+// tunnelMetadatas 构造代理 Metadatas：鉴权信息 + QoS 限制（B）。
+// r_limiter（并发上限）→ maxConn；conn_rate（新建连接速率/秒）→ rLimiter，
+// 由节点侧 frp 补丁（server/proxy/proxy.go NewProxy）读取并执行；0 值不下发。
+func tunnelMetadatas(auth model.GostAuth, cfg model.GostClientConfig) map[string]string {
+	meta := map[string]string{
+		"user":     auth.User,
+		"password": auth.Password,
+	}
+	if cfg.RLimiter > 0 {
+		meta["maxConn"] = strconv.Itoa(cfg.RLimiter)
+	}
+	if cfg.ConnRate > 0 {
+		meta["rLimiter"] = strconv.Itoa(cfg.ConnRate)
+	}
+	return meta
+}
+
+// admissionIPSet 白名单启用（WhiteEnable==1）且非空时下发 ipSet（B），
+// 节点本地拒绝白名单外连接；平台 NewUserConn 插件校验保留作纵深防御。
+func admissionIPSet(meta map[string]string, adm model.GostClientAdmission) {
+	if adm.WhiteEnable != 1 {
+		return
+	}
+	list := adm.GetWhiteList()
+	if len(list) == 0 {
+		return
+	}
+	if data, err := json.Marshal(list); err == nil {
+		meta["ipSet"] = string(data)
+	}
+}
+
+// proxyProtocolVersion H：ProxyProtocol 列 0=关闭 1=v1 2=v2。
+func proxyProtocolVersion(v int) string {
+	switch v {
+	case 1:
+		return "v1"
+	case 2:
+		return "v2"
+	default:
+		return ""
+	}
+}
+
+// resolveLoadBalancer 解析成员隧道的负载均衡注入。
+// 托管组（groupCode 非空）：以组实体为准，Group=组 Code（全局唯一，防跨用户碰撞）、GroupKey=组密钥；
+// 组被停用（Enable!=1）时不注入负载均衡。未入组时回退旧版自由文本字段（向后兼容）。
+func resolveLoadBalancer(tx *query.Query, groupCode, legacyGroup, legacyKey string) v1.LoadBalancerConfig {
+	if groupCode != "" {
+		group, _ := tx.GostLoadBalancerGroup.Where(tx.GostLoadBalancerGroup.Code.Eq(groupCode)).First()
+		if group != nil && group.Enable == 1 {
+			return v1.LoadBalancerConfig{Group: group.Code, GroupKey: group.GroupKey}
+		}
+		return v1.LoadBalancerConfig{}
+	}
+	return v1.LoadBalancerConfig{Group: legacyGroup, GroupKey: legacyKey}
 }
 
 func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
@@ -95,29 +164,25 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 	if err != nil {
 		return err
 	}
+	httpMeta := tunnelMetadatas(*auth, host.GostClientConfig)
+	admissionIPSet(httpMeta, host.GostClientAdmission)
 	var data = HostConfig{
 		Key:       host.Code,
-		UpdateTag: host.UpdatedAt.Format(time.DateTime) + "#" + host.Node.UpdatedAt.Format(time.DateTime),
-		BaseCfg:   e.generateServerCommonCfg(host.PoolCount, host.Node, *auth),
+		UpdateTag: tunnelTag(host.UpdatedAt, host.Node.UpdatedAt),
+		BaseCfg:   e.generateServerCommonCfg(host.PoolCount, host.Node, *auth, host.Code),
 		IsHttps:   host.TargetHttps == 1,
 		Http: HTTPProxyConfig{
 			HTTPProxyConfig: v1.HTTPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: host.Code + "_http",
-					Type: "http",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      host.Code + "_http",
+					Type:      "http",
+					Metadatas: httpMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   host.TargetIp,
 						LocalPort: utils.StrMustInt(host.TargetPort),
 					},
-					LoadBalancer: v1.LoadBalancerConfig{
-						Group:    host.LoadBalancerGroup,
-						GroupKey: host.LoadBalancerGroupKey,
-					},
-					HealthCheck: buildHealthCheck(host.HealthCheckType, host.HealthCheckPath, host.HealthCheckInterval, host.HealthCheckTimeout, host.HealthCheckMaxFailed),
+					LoadBalancer: resolveLoadBalancer(tx, host.LoadBalancerGroupCode, host.LoadBalancerGroup, host.LoadBalancerGroupKey),
+					HealthCheck:  buildHealthCheck(host.HealthCheckType, host.HealthCheckPath, host.HealthCheckInterval, host.HealthCheckTimeout, host.HealthCheckMaxFailed),
 				},
 				DomainConfig: v1.DomainConfig{
 					CustomDomains: []string{
@@ -132,12 +197,12 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 				UseCompression:       host.UseCompression == 1,
 				BandwidthLimit:       fmt.Sprintf("%dKB", host.Limiter*128),
 				BandwidthLimitMode:   "client",
-				ProxyProtocolVersion: "",
+				ProxyProtocolVersion: proxyProtocolVersion(host.ProxyProtocol),
 			},
 		},
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("host_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -145,14 +210,15 @@ func (e *ARpcClientEngine) HostConfig(tx *query.Query, hostCode string) error {
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveHost(tx *query.Query, host model.GostClientHost, node model.GostNode) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", host.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -160,9 +226,10 @@ func (e *ARpcClientEngine) RemoveHost(tx *query.Query, host model.GostClientHost
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -183,111 +250,86 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 	}
 
 	bwLimit, bwMode := forwardBandwidth(*forward)
+	// 节点级策略：禁止复用器/范围端口时强制剥离（动态生效，不改写转发记录历史值）。
+	mux, portRange := nodePolicy(*forward)
+	fwdMeta := tunnelMetadatas(*auth, forward.GostClientConfig)
+	admissionIPSet(fwdMeta, forward.GostClientAdmission)
 	var data = ForwardConfig{
 		Key:       forward.Code,
-		UpdateTag: forward.UpdatedAt.Format(time.DateTime) + "#" + forward.Node.UpdatedAt.Format(time.DateTime),
-		BaseCfg:   e.generateServerCommonCfg(forward.PoolCount, forward.Node, *auth),
-		PortRange: forward.PortRange,
+		UpdateTag: tunnelTag(forward.UpdatedAt, forward.Node.UpdatedAt),
+		BaseCfg:   e.generateServerCommonCfg(forward.PoolCount, forward.Node, *auth, forward.Code),
+		PortRange: portRange,
 		TCP: TCPProxyConfig{
 			TCPProxyConfig: v1.TCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: forward.Code + "_tcp",
-					Type: "tcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      forward.Code + "_tcp",
+					Type:      "tcp",
+					Metadatas: fwdMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   forward.TargetIp,
 						LocalPort: utils.StrMustInt(forward.TargetPort),
 					},
-					LoadBalancer: v1.LoadBalancerConfig{
-						Group:    forward.LoadBalancerGroup,
-						GroupKey: forward.LoadBalancerGroupKey,
-					},
-					HealthCheck: buildHealthCheck(forward.HealthCheckType, "", forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+					LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+					HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 				},
 				RemotePort: utils.StrMustInt(forward.Port),
 			},
 			Transport: ProxyTransport{
-				UseEncryption:      forward.UseEncryption == 1,
-				UseCompression:     forward.UseCompression == 1,
-				BandwidthLimit:     bwLimit,
-				BandwidthLimitMode: bwMode,
-				ProxyProtocolVersion: func() string {
-					switch forward.ProxyProtocol {
-					case 1:
-						return "v1"
-					case 2:
-						return "v2"
-					default:
-						return ""
-					}
-				}(),
+				UseEncryption:        forward.UseEncryption == 1,
+				UseCompression:       forward.UseCompression == 1,
+				BandwidthLimit:       bwLimit,
+				BandwidthLimitMode:   bwMode,
+				ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
 			},
 		},
-		UDP: UDPProxyConfig{
-			UDPProxyConfig: v1.UDPProxyConfig{
-				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: forward.Code + "_udp",
-					Type: "udp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
+		UDP: func() UDPProxyConfig {
+			// frp 不支持 UDP 负载均衡组（server/group 无 udp 控制器，UDP 代理始终独立抢端口）。
+			// 加入托管 TCP 组的转发仅暴露 TCP 代理，避免第二个成员的 UDP 代理因端口冲突注册失败。
+			if forward.LoadBalancerGroupCode != "" {
+				return UDPProxyConfig{}
+			}
+			return UDPProxyConfig{
+				UDPProxyConfig: v1.UDPProxyConfig{
+					ProxyBaseConfig: v1.ProxyBaseConfig{
+						Name:      forward.Code + "_udp",
+						Type:      "udp",
+						Metadatas: fwdMeta,
+						ProxyBackend: v1.ProxyBackend{
+							LocalIP:   forward.TargetIp,
+							LocalPort: utils.StrMustInt(forward.TargetPort),
+						},
+						LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+						HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 					},
-					ProxyBackend: v1.ProxyBackend{
-						LocalIP:   forward.TargetIp,
-						LocalPort: utils.StrMustInt(forward.TargetPort),
-					},
-					LoadBalancer: v1.LoadBalancerConfig{
-						Group:    forward.LoadBalancerGroup,
-						GroupKey: forward.LoadBalancerGroupKey,
-					},
-					HealthCheck: buildHealthCheck(forward.HealthCheckType, "", forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+					RemotePort: utils.StrMustInt(forward.Port),
 				},
-				RemotePort: utils.StrMustInt(forward.Port),
-			},
-			Transport: ProxyTransport{
-				UseEncryption:      forward.UseEncryption == 1,
-				UseCompression:     forward.UseCompression == 1,
-				BandwidthLimit:     bwLimit,
-				BandwidthLimitMode: bwMode,
-				ProxyProtocolVersion: func() string {
-					switch forward.ProxyProtocol {
-					case 1:
-						return "v1"
-					case 2:
-						return "v2"
-					default:
-						return ""
-					}
-				}(),
-			},
-		},
+				Transport: ProxyTransport{
+					UseEncryption:        forward.UseEncryption == 1,
+					UseCompression:       forward.UseCompression == 1,
+					BandwidthLimit:       bwLimit,
+					BandwidthLimitMode:   bwMode,
+					ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
+				},
+			}
+		}(),
 		TCPMux: func() TCPMuxProxyConfig {
-			if forward.Multiplexer == "" {
+			if mux == "" {
 				return TCPMuxProxyConfig{}
 			}
 			return TCPMuxProxyConfig{
 				TCPMuxProxyConfig: v1.TCPMuxProxyConfig{
 					ProxyBaseConfig: v1.ProxyBaseConfig{
-						Name: forward.Code + "_tcpmux",
-						Type: "tcpmux",
-						Metadatas: map[string]string{
-							"user":     auth.User,
-							"password": auth.Password,
-						},
+						Name:      forward.Code + "_tcpmux",
+						Type:      "tcpmux",
+						Metadatas: fwdMeta,
 						ProxyBackend: v1.ProxyBackend{
 							LocalIP:   forward.TargetIp,
 							LocalPort: utils.StrMustInt(forward.TargetPort),
 						},
-						LoadBalancer: v1.LoadBalancerConfig{
-							Group:    forward.LoadBalancerGroup,
-							GroupKey: forward.LoadBalancerGroupKey,
-						},
-						HealthCheck: buildHealthCheck(forward.HealthCheckType, "", forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
+						LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
+						HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
 					},
-					Multiplexer:     forward.Multiplexer,
+					Multiplexer:     mux,
 					RouteByHTTPUser: forward.RouteByHTTPUser,
 				},
 				Transport: ProxyTransport{
@@ -300,7 +342,7 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 		}(),
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("forward_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -308,14 +350,15 @@ func (e *ARpcClientEngine) ForwardConfig(tx *query.Query, forwardCode string) er
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveForward(tx *query.Query, forward model.GostClientForward) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", forward.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -323,9 +366,10 @@ func (e *ARpcClientEngine) RemoveForward(tx *query.Query, forward model.GostClie
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -343,19 +387,17 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 	if err != nil {
 		return err
 	}
+	tunMeta := tunnelMetadatas(*auth, tunnel.GostClientConfig)
 	var data = TunnelConfig{
 		Key:       tunnel.Code,
-		UpdateTag: tunnel.UpdatedAt.Format(time.DateTime) + "#" + tunnel.Node.UpdatedAt.Format(time.DateTime),
-		BaseCfg:   e.generateServerCommonCfg(tunnel.PoolCount, tunnel.Node, *auth),
+		UpdateTag: tunnelTag(tunnel.UpdatedAt, tunnel.Node.UpdatedAt),
+		BaseCfg:   e.generateServerCommonCfg(tunnel.PoolCount, tunnel.Node, *auth, tunnel.Code),
 		STCP: STCPProxyConfig{
 			STCPProxyConfig: v1.STCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: tunnel.Code + "_stcp",
-					Type: "stcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      tunnel.Code + "_stcp",
+					Type:      "stcp",
+					Metadatas: tunMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   tunnel.TargetIp,
 						LocalPort: utils.StrMustInt(tunnel.TargetPort),
@@ -374,12 +416,9 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 		SUDP: SUDPProxyConfig{
 			SUDPProxyConfig: v1.SUDPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: tunnel.Code + "_sudp",
-					Type: "sudp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      tunnel.Code + "_sudp",
+					Type:      "sudp",
+					Metadatas: tunMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   tunnel.TargetIp,
 						LocalPort: utils.StrMustInt(tunnel.TargetPort),
@@ -397,7 +436,7 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 		},
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("tunnel_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -405,14 +444,15 @@ func (e *ARpcClientEngine) TunnelConfig(tx *query.Query, tunnelCode string) erro
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveTunnel(tx *query.Query, tunnel model.GostClientTunnel, node model.GostNode) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", tunnel.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -420,9 +460,10 @@ func (e *ARpcClientEngine) RemoveTunnel(tx *query.Query, tunnel model.GostClient
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -442,19 +483,17 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		return err
 	}
 
+	p2pMeta := tunnelMetadatas(*auth, p2p.GostClientConfig)
 	var data = P2PConfig{
 		Key:       p2p.Code,
-		UpdateTag: p2p.UpdatedAt.Format(time.DateTime) + "#" + p2p.Node.UpdatedAt.Format(time.DateTime),
-		BaseCfg:   e.generateServerCommonCfg(p2p.PoolCount, p2p.Node, *auth),
+		UpdateTag: tunnelTag(p2p.UpdatedAt, p2p.Node.UpdatedAt),
+		BaseCfg:   e.generateServerCommonCfg(p2p.PoolCount, p2p.Node, *auth, p2p.Code),
 		XTCP: XTCPProxyConfig{
 			XTCPProxyConfig: v1.XTCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: p2p.Code + "_p2pxtcp",
-					Type: "xtcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      p2p.Code + "_p2pxtcp",
+					Type:      "xtcp",
+					Metadatas: p2pMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   p2p.TargetIp,
 						LocalPort: utils.StrMustInt(p2p.TargetPort),
@@ -472,12 +511,9 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		STCP: STCPProxyConfig{
 			STCPProxyConfig: v1.STCPProxyConfig{
 				ProxyBaseConfig: v1.ProxyBaseConfig{
-					Name: p2p.Code + "_p2pstcp",
-					Type: "stcp",
-					Metadatas: map[string]string{
-						"user":     auth.User,
-						"password": auth.Password,
-					},
+					Name:      p2p.Code + "_p2pstcp",
+					Type:      "stcp",
+					Metadatas: p2pMeta,
 					ProxyBackend: v1.ProxyBackend{
 						LocalIP:   p2p.TargetIp,
 						LocalPort: utils.StrMustInt(p2p.TargetPort),
@@ -499,7 +535,7 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		data.STCP = STCPProxyConfig{}
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("p2p_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -507,14 +543,15 @@ func (e *ARpcClientEngine) P2PConfig(tx *query.Query, p2pCode string) error {
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveP2P(tx *query.Query, p2p model.GostClientP2P) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", p2p.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -522,9 +559,10 @@ func (e *ARpcClientEngine) RemoveP2P(tx *query.Query, p2p model.GostClientP2P) e
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
@@ -545,23 +583,20 @@ func (e *ARpcClientEngine) ProxyConfig(tx *query.Query, proxyCode string) error 
 	}
 
 	var data = ProxyConfig{
-		Key:      proxy.Code,
-		BaseCfg:  e.generateServerCommonCfg(proxy.PoolCount, proxy.Node, *auth),
-		Name:     proxy.Code + "_proxy",
-		Port:     utils.StrMustInt(proxy.Port),
-		AuthUser: proxy.AuthUser,
-		AuthPwd:  proxy.AuthPwd,
-		Metadata: map[string]string{
-			"user":     auth.User,
-			"password": auth.Password,
-		},
+		Key:            proxy.Code,
+		BaseCfg:        e.generateServerCommonCfg(proxy.PoolCount, proxy.Node, *auth, proxy.Code),
+		Name:           proxy.Code + "_proxy",
+		Port:           utils.StrMustInt(proxy.Port),
+		AuthUser:       proxy.AuthUser,
+		AuthPwd:        proxy.AuthPwd,
+		Metadata:       tunnelMetadatas(*auth, proxy.GostClientConfig),
 		Limiter:        fmt.Sprintf("%dKB", proxy.Limiter*128),
 		UseEncryption:  proxy.UseEncryption,
 		UseCompression: proxy.UseCompression,
-		UpdateTag:      proxy.UpdatedAt.Format(time.DateTime) + "#" + proxy.Node.UpdatedAt.Format(time.DateTime),
+		UpdateTag:      tunnelTag(proxy.UpdatedAt, proxy.Node.UpdatedAt),
 	}
 
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("proxy_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -569,14 +604,15 @@ func (e *ARpcClientEngine) ProxyConfig(tx *query.Query, proxyCode string) error 
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveProxy(tx *query.Query, proxy model.GostClientProxy) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", proxy.Code, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -584,15 +620,18 @@ func (e *ARpcClientEngine) RemoveProxy(tx *query.Query, proxy model.GostClientPr
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
-func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.GostNode, auth model.GostAuth) v1.ClientCommonConfig {
+func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.GostNode, auth model.GostAuth, clientKey string) v1.ClientCommonConfig {
 	serverAddr, serverPort := node.GetAddress()
 	return v1.ClientCommonConfig{
+		// E：ClientID=隧道 key，节点侧可按客户端标识区分连接（0.67+）。
+		ClientID: clientKey,
 		Auth: v1.AuthClientConfig{
 			Token: node.Code,
 		},
@@ -601,6 +640,17 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 		Transport: v1.ClientTransportConfig{
 			Protocol:  node.Protocol,
 			PoolCount: poolCount,
+			// C：节点级 wire protocol 开关（v2=AEAD 控制通道加密+UDP 二进制编码）。
+			// 空值由 frp Complete 默认为 v1；frps 0.69+ 自动识别两种协议。
+			WireProtocol: node.WireProtocol,
+			// E2：数据面 TLS 开关，nil 沿用 frp 默认（启用），可经配置 data-plane-tls 显式控制。
+			// H：useSystemCa 开启时用系统 CA 校验节点证书（0.72+）。
+			TLS: v1.TLSClientConfig{Enable: global.Config.DataPlaneTLS, TLSConfig: v1.TLSConfig{UseSystemCa: global.Config.DataPlaneTLSUseSystemCa}},
+			// 一期 FR1：调短 frpc 心跳与 tcpmux keepalive，加快客户端对节点静默死亡的感知
+			// （内核默认心跳 30s/90s、tcpmux keepalive 30s；tcpmux 开启时应用层心跳默认禁用）。
+			HeartbeatInterval:       int64(global.Config.Health.HeartbeatIntervalSecOr()),
+			HeartbeatTimeout:        int64(global.Config.Health.HeartbeatTimeoutSecOr()),
+			TCPMuxKeepaliveInterval: int64(global.Config.Health.HeartbeatIntervalSecOr()),
 		},
 		Metadatas: map[string]string{
 			"user":     auth.User,
@@ -624,11 +674,11 @@ func (e *ARpcClientEngine) CustomCfgConfig(tx *query.Query, cfgCode string) erro
 
 	var data = CustomCfgConfig{
 		Key:       cfg.Code,
-		UpdateTag: cfg.UpdatedAt.Format(time.DateTime),
+		UpdateTag: singleTag(cfg.UpdatedAt),
 		Type:      cfg.ContentType,
 		Content:   cfg.Content,
 	}
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("custom_cfg_config", data, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -636,14 +686,15 @@ func (e *ARpcClientEngine) CustomCfgConfig(tx *query.Query, cfgCode string) erro
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }
 
 func (e *ARpcClientEngine) RemoveCustomCfg(tx *query.Query, cfgCode string) error {
-	go utils.Retry(func() error {
+	retryPush("client", e.code, func() error {
 		var relay string
 		if err := e.client.Call("remove_config", cfgCode, &relay, time.Second*30); err != nil {
 			global.Logger.Error("send message fail", zap.Error(err))
@@ -651,8 +702,9 @@ func (e *ARpcClientEngine) RemoveCustomCfg(tx *query.Query, cfgCode string) erro
 		}
 		if relay != "success" {
 			global.Logger.Error("send message fail", zap.String("relay", relay))
+			return relayErr(relay)
 		}
 		return nil
-	}, 5, time.Second*5)
+	})
 	return nil
 }

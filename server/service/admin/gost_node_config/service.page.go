@@ -19,6 +19,7 @@ type Item struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	IndexValue   int    `json:"indexValue"`
@@ -44,6 +45,7 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			Amount:       cfg.Amount.String(),
 			Limiter:      cfg.Limiter,
 			RLimiter:     cfg.RLimiter,
+			ConnRate:     cfg.ConnRate,
 			CLimiter:     cfg.CLimiter,
 			LimitTotal:   cfg.LimitTotal,
 			IndexValue:   cfg.IndexValue,

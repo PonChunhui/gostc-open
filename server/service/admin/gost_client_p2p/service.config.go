@@ -20,6 +20,7 @@ type ConfigReq struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 	ExpAt        string `json:"expAt"`
@@ -57,7 +58,8 @@ func (service *service) Config(req ConfigReq) error {
 		p2p.Amount = amount
 		p2p.Limiter = req.Limiter
 		p2p.LimitTotal = req.LimitTotal
-		//p2p.RLimiter = req.RLimiter
+		p2p.RLimiter = req.RLimiter
+		p2p.ConnRate = req.ConnRate
 		//p2p.CLimiter = req.CLimiter
 		p2p.ExpAt = expAt.Unix()
 		if err = tx.GostClientP2P.Save(p2p); err != nil {

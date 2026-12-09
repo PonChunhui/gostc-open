@@ -37,7 +37,8 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		arpcLog.SetLevel(arpcLog.LevelNone)
 	}
 	rpcServer := arpc.NewServer()
-	rpcServer.Handler.SetReadTimeout(time.Second * 50)
+	// 一期 FR1：arpc 读超时由硬编码 50s 改为可配置（默认 20s），加快静默断连发现。
+	rpcServer.Handler.SetReadTimeout(time.Duration(global.Config.Health.ReadTimeoutSecOr()) * time.Second)
 	rpcServer.Handler.HandleConnected(func(client *arpc.Client) {
 		go checkRegister(client)
 	})
@@ -48,6 +49,10 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 			cache3.SetClientOnline(code.(string), false, cache2.NoExpiration)
 			cache3.SetNodeOnline(code.(string), false, cache2.NoExpiration)
 			cache3.DelNodeLoad(code.(string))
+			cache3.DelClientApplied(code.(string))     // C2：断连清理应用态，避免陈旧上报参与对账
+			cache3.DelClientRunning(code.(string))     // D2：断连清理运行态
+			cache3.DelClientProxyStatus(code.(string)) // A：断连清理代理状态
+			engine.StopPushWorker(code.(string))       // C4：关闭推送 worker，避免 goroutine 泄漏
 		}
 	})
 	rpcServer.Handler.HandleMessageDone(func(c *arpc.Client, m *arpc.Message) {
@@ -86,6 +91,83 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		)
 		_ = c.Write("success")
 	})
+	// C2：客户端应用态上报（key→已应用 UpdateTag 摘要），供期望态对账比对。
+	// 旧客户端不发此消息时，服务端退化为现有 reg 重推 + pending 队列对账，向后兼容。
+	rpcServer.Handler.Handle("rpc/client/report", func(c *arpc.Context) {
+		var raw map[string]any
+		if err := c.Bind(&raw); err != nil {
+			_ = c.Write(err.Error())
+			return
+		}
+		code, ok := c.Client.Get("code")
+		if !ok {
+			_ = c.Write("未注册")
+			return
+		}
+		// 兼容两种上报格式：旧客户端直接发 key→tag 映射；新客户端发 {tags, running}（D2 运行态）。
+		tags := make(map[string]string)
+		var running map[string]bool
+		var proxyStatus map[string][]cache3.ProxyStatus
+		if tagsRaw, ok := raw["tags"].(map[string]any); ok {
+			for k, v := range tagsRaw {
+				if s, ok := v.(string); ok {
+					tags[k] = s
+				}
+			}
+			if runRaw, ok := raw["running"].(map[string]any); ok {
+				running = make(map[string]bool)
+				for k, v := range runRaw {
+					if b, ok := v.(bool); ok {
+						running[k] = b
+					}
+				}
+			}
+			// A：代理级工作状态（可选字段，旧客户端不发）。
+			if statusRaw, ok := raw["status"].(map[string]any); ok {
+				proxyStatus = make(map[string][]cache3.ProxyStatus)
+				for k, v := range statusRaw {
+					listRaw, ok := v.([]any)
+					if !ok {
+						continue
+					}
+					var list []cache3.ProxyStatus
+					for _, item := range listRaw {
+						m, ok := item.(map[string]any)
+						if !ok {
+							continue
+						}
+						ps := cache3.ProxyStatus{}
+						ps.Name, _ = m["name"].(string)
+						ps.Type, _ = m["type"].(string)
+						ps.Phase, _ = m["phase"].(string)
+						ps.Err, _ = m["err"].(string)
+						ps.RemoteAddr, _ = m["remoteAddr"].(string)
+						if ps.Name != "" {
+							list = append(list, ps)
+						}
+					}
+					if len(list) > 0 {
+						proxyStatus[k] = list
+					}
+				}
+			}
+		} else {
+			for k, v := range raw {
+				if s, ok := v.(string); ok {
+					tags[k] = s
+				}
+			}
+		}
+		cache3.SetClientOnline(code.(string), true, cache2.NoExpiration)
+		cache3.SetClientApplied(code.(string), tags)
+		if running != nil {
+			cache3.SetClientRunning(code.(string), running)
+		}
+		if proxyStatus != nil {
+			cache3.SetClientProxyStatus(code.(string), proxyStatus)
+		}
+		_ = c.Write("success")
+	})
 	rpcServer.Handler.Handle("rpc/node/ping", func(c *arpc.Context) {
 		code, ok := c.Client.Get("code")
 		if ok {
@@ -118,6 +200,7 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		}
 		key := reply["key"]
 		version := reply["version"]
+		os := reply["os"]
 		if key == "" {
 			_ = c.Write("no key")
 			return
@@ -126,6 +209,7 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		client := c.Client
 		client.Set("key", key)
 		client.Set("version", version)
+		client.Set("os", os)
 		client.Set("registered", 1)
 
 		db, _, _ := repository.Get("")
@@ -141,6 +225,7 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		value, ok := engine.EngineRegistry.Get(gostClient.Code)
 		if ok {
 			value.GetClient().Stop("客户端已在别处连接")
+			engine.StopPushWorker(gostClient.Code) // C4：踢旧连接时关闭其推送 worker
 			time.Sleep(time.Second * 2)
 		}
 
@@ -156,6 +241,7 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		cache3.SetClientLastTime(gostClient.Code)
 		cache3.SetClientOnline(gostClient.Code, true, cache2.NoExpiration)
 		cache3.SetClientVersion(gostClient.Code, version)
+		cache3.SetClientOs(gostClient.Code, os)
 		client.Set("code", gostClient.Code)
 		client.Set("userCode", gostClient.UserCode)
 		engine.ClientAllConfigUpdateByClientCode(db, gostClient.Code)
@@ -191,6 +277,7 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		value, ok := engine.EngineRegistry.Get(gostNode.Code)
 		if ok {
 			value.GetNode().Stop("节点已在别处连接")
+			engine.StopPushWorker(gostNode.Code) // C4：踢旧连接时关闭其推送 worker
 			time.Sleep(time.Second)
 		}
 

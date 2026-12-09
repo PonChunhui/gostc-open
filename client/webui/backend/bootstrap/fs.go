@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"go.uber.org/zap"
 	"gostc-sub/internal/service"
+	"gostc-sub/internal/service/frpcmgr"
 	"gostc-sub/pkg/fs"
 	"gostc-sub/webui/backend/global"
 	"os"
@@ -56,5 +57,7 @@ func InitFS(basePath string) {
 			value.(service.Service).Stop()
 			return true
 		})
+		// B2/B3：兜底停止所有自管 frpc 实例（结构化隧道数据面）
+		frpcmgr.StopAll()
 	})
 }

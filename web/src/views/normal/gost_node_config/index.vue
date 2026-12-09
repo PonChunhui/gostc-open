@@ -3,7 +3,7 @@ import {onBeforeMount, ref, watch} from "vue";
 import AppCard from "../../../layout/components/AppCard.vue";
 import Empty from "../../../components/Empty.vue";
 import {NSpace} from "naive-ui";
-import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText} from "./index.js";
+import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import {apiNormalGostNodeList} from "../../../api/normal/gost_node.js";
 import Online from "../../../icon/online.vue";
 
@@ -157,6 +157,14 @@ onBeforeMount(() => {
               <div style="display: flex;justify-content: space-between">
                 <span style="font-weight: bold;">速率：</span>
                 <span>{{ limiterText(row.limiter) }}</span>
+              </div>
+              <div style="display: flex;justify-content: space-between">
+                <span style="font-weight: bold;">并发：</span>
+                <span>{{ rLimiterText(row.rLimiter) }}</span>
+              </div>
+              <div style="display: flex;justify-content: space-between">
+                <span style="font-weight: bold;">连接速率：</span>
+                <span>{{ connRateText(row.connRate) }}</span>
               </div>
               <div style="display: flex;justify-content: space-between">
                 <span style="font-weight: bold;">流量包：</span>

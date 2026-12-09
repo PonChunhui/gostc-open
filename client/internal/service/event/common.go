@@ -1,8 +1,8 @@
 package event
 
 import (
-	"github.com/SianHH/frp-package/pkg/config/types"
-	v1 "github.com/SianHH/frp-package/pkg/config/v1"
+	"github.com/fatedier/frp/pkg/config/types"
+	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/go-gost/x/config"
 )
 

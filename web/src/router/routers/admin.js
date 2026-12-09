@@ -61,6 +61,17 @@ export const adminRouters = [
                         },
                     },
                     {
+                        path: 'sms',
+                        name: 'AdminSystemConfigSms',
+                        component: () => import('../../views/admin/system_config_sms/index.vue'),
+                        meta: {
+                            title: '短信配置',
+                            layout: 'simple',
+                            hidden: 2,
+                            icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M512 64C264.6 64 64 236.6 64 448c0 122.6 66.2 231.6 169.4 302.2L192 960l224-112c31.4 5.2 63.4 8 96 8 247.4 0 448-172.6 448-384S759.4 64 512 64z m-192 448a48 48 0 1 1 0-96 48 48 0 0 1 0 96z m192 0a48 48 0 1 1 0-96 48 48 0 0 1 0 96z m192 0a48 48 0 1 1 0-96 48 48 0 0 1 0 96z" fill="#888888"></path></svg>',
+                        },
+                    },
+                    {
                         path: 'download',
                         name: 'AdminSystemConfigDownload',
                         component: () => import('../../views/admin/system_config_download/index.vue'),
@@ -107,6 +118,16 @@ export const adminRouters = [
                 }
             },
             {
+                path: 'system/user/detail',
+                name: 'AdminSystemUserDetail',
+                component: () => import('../../views/admin/system_user/detail.vue'),
+                meta: {
+                    title: '用户详情',
+                    layout: 'simple',
+                    hidden: 1,
+                }
+            },
+            {
                 path: 'system/cdk',
                 name: 'AdminSystemCdk',
                 component: () => import('../../views/admin/system_cdk/index.vue'),
@@ -134,6 +155,17 @@ export const adminRouters = [
                 component: () => import('../../views/admin/gost_node_config/index.vue'),
                 meta: {
                     title: '节点套餐',
+                    layout: 'simple',
+                    hidden: 2,
+                    icon: '<svg t="1720285097002" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="34872" width="200" height="200"><path d="M512 0c282.784 0 512 229.216 512 512s-229.216 512-512 512S0 794.784 0 512 229.216 0 512 0z m0 42.656C252.8 42.656 42.656 252.8 42.656 512S252.8 981.344 512 981.344 981.344 771.2 981.344 512 771.2 42.656 512 42.656z" fill="#888888" p-id="34873"></path><path d="M512 512m-256 0a256 256 0 1 0 512 0 256 256 0 1 0-512 0Z" fill="#888888" p-id="34874"></path></svg>',
+                }
+            },
+            {
+                path: 'gost/node/rule',
+                name: 'AdminGostNodeRule',
+                component: () => import('../../views/admin/gost_node_rule/index.vue'),
+                meta: {
+                    title: '节点规则',
                     layout: 'simple',
                     hidden: 2,
                     icon: '<svg t="1720285097002" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="34872" width="200" height="200"><path d="M512 0c282.784 0 512 229.216 512 512s-229.216 512-512 512S0 794.784 0 512 229.216 0 512 0z m0 42.656C252.8 42.656 42.656 252.8 42.656 512S252.8 981.344 512 981.344 981.344 771.2 981.344 512 771.2 42.656 512 42.656z" fill="#888888" p-id="34873"></path><path d="M512 512m-256 0a256 256 0 1 0 512 0 256 256 0 1 0-512 0Z" fill="#888888" p-id="34874"></path></svg>',
@@ -183,6 +215,17 @@ export const adminRouters = [
                 }
             },
             {
+                path: 'gost/load/balancer',
+                name: 'AdminGostLoadBalancer',
+                component: () => import('../../views/admin/gost_load_balancer/index.vue'),
+                meta: {
+                    title: '负载均衡',
+                    layout: 'simple',
+                    hidden: 2,
+                    icon: '<svg t="1722660932986" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M684.8 512L896 723.2l-211.2 211.2-60.330667-60.373333 108.202667-108.202667H170.666667v-85.333333h562.005333l-108.202667-108.16L684.8 512zM339.2 85.333333l60.330667 60.330667L291.328 253.866667H853.333333v85.333333H291.328l108.202667 108.202667L339.2 507.733333 128 296.533333 339.2 85.333333z" fill="#888888"></path></svg>',
+                }
+            },
+            {
                 path: 'gost/client/tunnel',
                 name: 'AdminGostClientTunnel',
                 component: () => import('../../views/admin/gost_client_tunnel/index.vue'),
@@ -227,17 +270,6 @@ export const adminRouters = [
                 }
             },
             {
-                path: 'gost/node/group',
-                name: 'AdminGostNodeGroup',
-                component: () => import('../../views/admin/node_group/index.vue'),
-                meta: {
-                    title: '节点分组',
-                    layout: 'simple',
-                    hidden: 2,
-                    icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M128 128h320v320H128V128z m448 0h320v320H576V128z m-448 448h320v320H128V576z m448 0h320v320H576V576z" fill="#888888"></path></svg>',
-                }
-            },
-            {
                 path: 'gost/client/health',
                 name: 'AdminHealth',
                 component: () => import('../../views/admin/health/index.vue'),
@@ -247,6 +279,39 @@ export const adminRouters = [
                     hidden: 2,
                     icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64z m0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" fill="#888888"></path><path d="M472 320h80v152h152v80H552v152h-80V552H320v-80h152z" fill="#888888"></path></svg>',
                 }
+            },
+            {
+                path: 'review',
+                name: 'AdminReview',
+                meta: {
+                    title: '隧道审查',
+                    hidden: 2,
+                    icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M512 64L128 192v256c0 212 164 408 384 448 220-40 384-236 384-448V192L512 64z m0 70l312 104v210c0 176-136 340-312 378-176-38-312-202-312-378V238l312-104z" fill="#888888"></path><path d="M470 610L356 496l-45 45 159 159 283-283-45-45z" fill="#888888"></path></svg>',
+                },
+                children: [
+                    {
+                        path: 'config',
+                        name: 'AdminReviewConfig',
+                        component: () => import('../../views/admin/review/config.vue'),
+                        meta: {
+                            title: '审查配置',
+                            layout: 'simple',
+                            hidden: 2,
+                            icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M128 256h448v64H128z M704 256h192v64H704z M128 512h192v64H128z M448 512h448v64H448z M128 768h576v64H128z M832 768h64v64h-64z" fill="#888888"></path><path d="M576 192h128v192H576z M320 448h128v192H320z M704 704h128v192H704z" fill="#888888"></path></svg>',
+                        },
+                    },
+                    {
+                        path: 'hit',
+                        name: 'AdminReviewHit',
+                        component: () => import('../../views/admin/review/hit.vue'),
+                        meta: {
+                            title: '命中记录',
+                            layout: 'simple',
+                            hidden: 2,
+                            icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M128 192h576v64H128z M128 384h384v64H128z M128 576h320v64H128z M128 768h256v64H128z" fill="#888888"></path><path d="M704 448a160 160 0 1 0 96 288l128 128 45-45-128-128A160 160 0 0 0 704 448z m0 64a96 96 0 1 1 0 192 96 96 0 0 1 0-192z" fill="#888888"></path></svg>',
+                        },
+                    },
+                ]
             },
             {
                 path: 'alert',
@@ -268,17 +333,6 @@ export const adminRouters = [
                     layout: 'simple',
                     hidden: 2,
                     icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M128 832h768v64H128z M192 448h128v320H192z M448 256h128v512H448z M704 576h128v192H704z" fill="#888888"></path></svg>',
-                }
-            },
-            {
-                path: 'failover',
-                name: 'AdminFailover',
-                component: () => import('../../views/admin/failover/index.vue'),
-                meta: {
-                    title: '故障转移历史',
-                    layout: 'simple',
-                    hidden: 2,
-                    icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M684.8 341.333333L896 552.533333l-211.2 211.2-60.330667-60.373333 108.202667-108.16H170.666667v-85.333333h562.005333l-108.202667-108.202667L684.8 341.333333zM339.2 256l60.330667 60.330667L291.328 424.533333H853.333333v85.333334H291.328l108.202667 108.202666L339.2 678.4 128 467.2 339.2 256z" fill="#888888"></path></svg>',
                 }
             },
             {

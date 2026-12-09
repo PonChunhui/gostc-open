@@ -16,6 +16,7 @@ type CreateReq struct {
 	Amount       string `json:"amount" label:"计费金额"`
 	Limiter      int    `json:"limiter" label:"速率"`
 	RLimiter     int    `json:"rLimiter" label:"并发数"`
+	ConnRate     int    `json:"connRate" label:"连接速率"`
 	CLimiter     int    `json:"cLimiter" label:"连接数"`
 	LimitTotal   int    `json:"limitTotal" label:"流量包(GB)"`
 	NodeCode     string `binding:"required" json:"nodeCode"`
@@ -36,19 +37,27 @@ func (service *service) Create(req CreateReq) (err error) {
 		}
 	}
 
-	if err = db.GostNodeConfig.Create(&model.GostNodeConfig{
+	cfg := &model.GostNodeConfig{
 		Name:         req.Name,
 		ChargingType: req.ChargingType,
 		Cycle:        req.Cycle,
 		Amount:       amount,
 		Limiter:      req.Limiter,
 		RLimiter:     req.RLimiter,
+		ConnRate:     req.ConnRate,
 		CLimiter:     req.CLimiter,
 		LimitTotal:   req.LimitTotal,
 		NodeCode:     req.NodeCode,
 		IndexValue:   req.IndexValue,
-	}); err != nil {
+	}
+	if err = db.GostNodeConfig.Create(cfg); err != nil {
 		log.Error("新增套餐配置失败", zap.Error(err))
+		return errors.New("操作失败")
+	}
+	// IndexValue 带 default:1000，GORM Create 省略零值；用 req 值显式落库。
+	if _, err = db.GostNodeConfig.Where(db.GostNodeConfig.Code.Eq(cfg.Code)).UpdateSimple(
+		db.GostNodeConfig.IndexValue.Value(req.IndexValue),
+	); err != nil {
 		return errors.New("操作失败")
 	}
 	return nil

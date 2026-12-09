@@ -22,8 +22,6 @@ type AdvancedReq struct {
 	HealthCheckInterval  int      `json:"healthCheckInterval"`
 	HealthCheckTimeout   int      `json:"healthCheckTimeout"`
 	HealthCheckMaxFailed int      `json:"healthCheckMaxFailed"`
-	BackupNodeCode       string   `json:"backupNodeCode"`
-	FailoverEnable       int      `json:"failoverEnable"`
 }
 
 func (service *service) Advanced(claims jwt.Claims, req AdvancedReq) error {
@@ -48,12 +46,6 @@ func (service *service) Advanced(claims jwt.Claims, req AdvancedReq) error {
 		host.HealthCheckInterval = req.HealthCheckInterval
 		host.HealthCheckTimeout = req.HealthCheckTimeout
 		host.HealthCheckMaxFailed = req.HealthCheckMaxFailed
-		host.BackupNodeCode = req.BackupNodeCode
-		if req.FailoverEnable == 1 {
-			host.FailoverEnable = 1
-		} else {
-			host.FailoverEnable = 2
-		}
 		if err := tx.GostClientHost.Save(host); err != nil {
 			log.Error("修改域名解析高级配置失败", zap.Error(err))
 			return errors.New("操作失败")

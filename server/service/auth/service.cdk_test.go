@@ -56,11 +56,22 @@ func TestApplyGroupGrant(t *testing.T) {
 		}
 	})
 
-	t.Run("同组已过期_重新发放", func(t *testing.T) {
+	t.Run("同组已过期_重新发放_保留基准", func(t *testing.T) {
 		user := &model.SystemUser{GroupCode: "pro", GroupExpAt: now.Unix() - 86400, PrevGroupCode: "free"}
 		applyGroupGrant(user, "pro", 30, now)
-		if user.GroupExpAt != now.Unix()+30*86400 || user.PrevGroupCode != "" {
+		if user.GroupExpAt != now.Unix()+30*86400 || user.PrevGroupCode != "free" {
 			t.Fatalf("got exp=%d prev=%s", user.GroupExpAt, user.PrevGroupCode)
+		}
+	})
+
+	t.Run("链式升级_限时组再兑异组_保留最初免费组", func(t *testing.T) {
+		// free(永久) → pro(限时)：基准=free
+		user := &model.SystemUser{GroupCode: "free"}
+		applyGroupGrant(user, "pro", 30, now)
+		// pro 未到期再兑 ultra：当前组限时，应保留基准 free，而非覆盖为 pro
+		applyGroupGrant(user, "ultra", 30, now)
+		if user.GroupCode != "ultra" || user.PrevGroupCode != "free" {
+			t.Fatalf("链式升级应保留基准free: group=%s prev=%s", user.GroupCode, user.PrevGroupCode)
 		}
 	})
 }

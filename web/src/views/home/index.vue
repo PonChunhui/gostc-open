@@ -119,10 +119,15 @@ const openEntry = (item) => {
     </section>
 
     <footer class="footer">
-      <span>{{ appStore().siteConfig.title }}</span>
-      <span v-if="appStore().siteConfig.system?.version"> · {{ appStore().siteConfig.system.version }}</span>
-      <span> · Apache-2.0 · </span>
-      <a href="/docs/" target="_blank" rel="noopener">帮助文档</a>
+      <div class="footer-line">
+        <span>{{ appStore().siteConfig.title }}</span>
+        <span v-if="appStore().siteConfig.system?.version"> · {{ appStore().siteConfig.system.version }}</span>
+        <span> · Apache-2.0 · </span>
+        <a href="/docs/" target="_blank" rel="noopener">帮助文档</a>
+      </div>
+      <div class="footer-icp">
+        <a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">蜀ICP备2022011421号-1</a>
+      </div>
     </footer>
   </div>
 </template>
@@ -451,6 +456,20 @@ const openEntry = (item) => {
 
     &:hover {
       text-decoration: underline;
+    }
+  }
+
+  .footer-icp {
+    margin-top: 10px;
+    font-size: .92em;
+
+    a {
+      color: var(--text-3);
+
+      &:hover {
+        color: var(--primary);
+        text-decoration: underline;
+      }
     }
   }
 }

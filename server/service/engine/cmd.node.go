@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"server/repository/cache"
 	"server/repository/query"
 )
 
@@ -28,10 +29,8 @@ func NodeIngress(tx *query.Query, code string) {
 
 func NodeConfig(tx *query.Query, code string) {
 	engine, ok := EngineRegistry.Get(code)
-	if !ok {
-		return
-	}
-	if !engine.GetNode().IsRunning() {
+	if !ok || !engine.GetNode().IsRunning() {
+		cache.EnqueuePush("node", code) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetNode().Config(tx)
@@ -50,10 +49,8 @@ func NodePortCheck(tx *query.Query, code string, port string) error {
 
 func NodeAddDomain(tx *query.Query, code, domain, cert, key string, forceHttps int) {
 	engine, ok := EngineRegistry.Get(code)
-	if !ok {
-		return
-	}
-	if !engine.GetNode().IsRunning() {
+	if !ok || !engine.GetNode().IsRunning() {
+		cache.EnqueuePush("node", code) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetNode().CustomDomain(tx, domain, cert, key, forceHttps)
@@ -67,10 +64,8 @@ func NodeRenewDomain(tx *query.Query, code, domain, cert, key string) {
 // NodeRemoveDomain 移除节点网关上的域名路由（转移/解绑/删证书清理源网关）。
 func NodeRemoveDomain(tx *query.Query, code, domain string, purgeCert bool) {
 	engine, ok := EngineRegistry.Get(code)
-	if !ok {
-		return
-	}
-	if !engine.GetNode().IsRunning() {
+	if !ok || !engine.GetNode().IsRunning() {
+		cache.EnqueuePush("node", code) // 一期 FR4：离线丢失入对账队列
 		return
 	}
 	engine.GetNode().RemoveDomain(tx, domain, purgeCert)

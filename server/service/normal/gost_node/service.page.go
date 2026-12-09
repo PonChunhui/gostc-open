@@ -40,6 +40,8 @@ type Item struct {
 
 	HttpPort          string   `json:"httpPort"`
 	ForwardPorts      string   `json:"forwardPorts"`
+	SshGateway        int      `json:"sshGateway"` // 1=节点开启SSH隧道网关
+	SshPort           int      `json:"sshPort"`    // SSH隧道网关端口
 	Rules             []string `json:"rules"`
 	RuleNames         []string `json:"ruleNames"`
 	Tags              []string `json:"tags"`
@@ -120,6 +122,8 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 			HttpPort:           node.HttpPort,
 			Protocol:           node.Protocol,
 			ForwardPorts:       node.ForwardPorts,
+			SshGateway:         node.SshGateway,
+			SshPort:            node.SshPort,
 			Rules:              node.GetRules(),
 			RuleNames:          ruleNames,
 			Tags:               node.GetTags(),

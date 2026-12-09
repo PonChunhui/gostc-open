@@ -9,7 +9,7 @@ import (
 
 func InitAuth(group *gin.RouterGroup) {
 	group.POST("login", auth.Login)
-	group.POST("register", auth.Register)
+	group.POST("register", middleware.IpLimiter, auth.Register)
 	group.POST("loginOtp", auth.LoginOtp)
 	group.POST("captcha", middleware.IpLimiter, auth.Captcha)
 	group.POST("renew", middleware.Auth(global.Jwt), auth.Renew)
@@ -23,6 +23,12 @@ func InitAuth(group *gin.RouterGroup) {
 	group.POST("bindEmail", middleware.Auth(global.Jwt), auth.BindEmail)
 	group.POST("genBindEmailCode", middleware.Auth(global.Jwt), auth.GenBindEmailCode)
 	group.POST("unBindEmail", middleware.Auth(global.Jwt), auth.UnBindEmail)
+	group.POST("genRegisterEmailCode", middleware.IpLimiter, auth.GenRegisterEmailCode)
+	group.POST("genRegisterSmsCode", middleware.IpLimiter, auth.GenRegisterSmsCode)
+	group.POST("genLoginSmsCode", middleware.IpLimiter, auth.GenLoginSmsCode)
+	group.POST("loginSms", middleware.IpLimiter, auth.LoginSms)
+	group.POST("bindPhone", middleware.Auth(global.Jwt), auth.BindPhone)
+	group.POST("genBindPhoneCode", middleware.Auth(global.Jwt), auth.GenBindPhoneCode)
 	group.POST("genResetPwdEmailCode", auth.GenResetPwdEmailCode)
 	group.POST("resetPwd", auth.ResetPwd)
 }

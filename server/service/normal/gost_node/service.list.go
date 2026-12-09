@@ -27,6 +27,8 @@ type ListItem struct {
 	P2P                int    `json:"p2p"`
 	ForwardPorts       string `json:"forwardPorts"`
 	AllowDomainMatcher int    `json:"allowDomainMatcher"`
+	SshGateway         int    `json:"sshGateway"` // 1=节点开启SSH隧道网关
+	SshPort            int    `json:"sshPort"`    // SSH隧道网关端口
 
 	Rules        []string         `json:"rules"`
 	RuleNames    []string         `json:"ruleNames"`
@@ -49,6 +51,7 @@ type ListItemConfig struct {
 	Amount       string `json:"amount"`
 	Limiter      int    `json:"limiter"`
 	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
 	CLimiter     int    `json:"cLimiter"`
 	LimitTotal   int    `json:"limitTotal"`
 }
@@ -99,6 +102,7 @@ func (service *service) List(claims jwt.Claims, req ListReq) (list []ListItem) {
 				Amount:       cfg.Amount.String(),
 				Limiter:      cfg.Limiter,
 				RLimiter:     cfg.RLimiter,
+				ConnRate:     cfg.ConnRate,
 				CLimiter:     cfg.CLimiter,
 				LimitTotal:   cfg.LimitTotal,
 			})
@@ -122,6 +126,8 @@ func (service *service) List(claims jwt.Claims, req ListReq) (list []ListItem) {
 			P2P:                node.P2P,
 			AllowDomainMatcher: node.AllowDomainMatcher,
 			ForwardPorts:       node.ForwardPorts,
+			SshGateway:         node.SshGateway,
+			SshPort:            node.SshPort,
 			Rules:              node.GetRules(),
 			RuleNames:          ruleNames,
 			Tags:               node.GetTags(),

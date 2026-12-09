@@ -105,6 +105,15 @@ export const apiAuthCloseOtp = (data) => {
     })
 }
 
+// 发送注册邮箱验证码
+export const apiAuthGenRegisterEmailCode = (data) => {
+    return request.request({
+        url: `${baseUrl}/genRegisterEmailCode`,
+        method: 'POST',
+        data
+    })
+}
+
 // 发送重置密码邮箱验证码
 export const apiAuthGenResetPwdEmailCode = (data) => {
     return request.request({
@@ -146,6 +155,51 @@ export const apiAuthBindEmail = (data) => {
 export const apiAuthUnBindEmail = (data) => {
     return request.request({
         url: `${baseUrl}/unBindEmail`,
+        method: 'POST',
+        data
+    })
+}
+
+// 发送注册短信验证码
+export const apiAuthGenRegisterSmsCode = (data) => {
+    return request.request({
+        url: `${baseUrl}/genRegisterSmsCode`,
+        method: 'POST',
+        data
+    })
+}
+
+// 发送短信登录验证码
+export const apiAuthGenLoginSmsCode = (data) => {
+    return request.request({
+        url: `${baseUrl}/genLoginSmsCode`,
+        method: 'POST',
+        data
+    })
+}
+
+// 短信验证码登录
+export const apiAuthLoginSms = (data) => {
+    return request.request({
+        url: `${baseUrl}/loginSms`,
+        method: 'POST',
+        data
+    })
+}
+
+// 发送绑定/更换手机号验证码
+export const apiAuthGenBindPhoneCode = (data) => {
+    return request.request({
+        url: `${baseUrl}/genBindPhoneCode`,
+        method: 'POST',
+        data
+    })
+}
+
+// 绑定/更换手机号
+export const apiAuthBindPhone = (data) => {
+    return request.request({
+        url: `${baseUrl}/bindPhone`,
         method: 'POST',
         data
     })

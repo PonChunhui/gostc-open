@@ -24,6 +24,7 @@ type LoginReq struct {
 			User     string `json:"user"`
 		} `json:"metas"`
 		ClientSpec struct {
+			Type string `json:"type"`
 		} `json:"client_spec"`
 		PoolCount     int    `json:"pool_count"`
 		ClientAddress string `json:"client_address"`
@@ -31,6 +32,14 @@ type LoginReq struct {
 }
 
 func (s *service) Login(req LoginReq) (any, error) {
+	// G：SSH 隧道网关的虚拟客户端（client_spec.type=ssh-tunnel）无法携带客户端级
+	// metas（frp SSH 模式不注册 --meta flag）。其准入由两道既有闸门保证：
+	//  1. frps 核心强制 token 校验（未配 authorizedKeysFile → NoClientAuth，token=节点 Code）；
+	//  2. NewProxy 插件按 --metadatas 凭据 + 代理名 <隧道Code>_ 前缀校验隧道归属/过期/封禁/配额。
+	// 故此处对 ssh-tunnel 直接放行，普通客户端仍走 metas 凭据校验。
+	if req.Content.ClientSpec.Type == "ssh-tunnel" {
+		return nil, nil
+	}
 	now := time.Now()
 	code := cache2.GetGostAuth(req.Content.Metas.User, req.Content.Metas.Password)
 	if code == "" {

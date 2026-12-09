@@ -36,7 +36,14 @@ func (s *service) NewUserConn(req NewUserConnReq) (any, error) {
 	reqCode := strings.Split(req.Content.ProxyName, "_")[0]
 	tunnelCode := cache2.GetGostAuth(req.Content.User.Metas.User, req.Content.User.Metas.Password)
 	if tunnelCode == "" || reqCode != tunnelCode {
-		return nil, errors.New("unauthorized")
+		// G：SSH 网关虚拟客户端没有客户端级 metas，回退到 NewProxy 记录的
+		// 会话映射，且代理名前缀必须与该会话注册的隧道一致。
+		if req.Content.User.Metas.User == "" && req.Content.User.Metas.Password == "" {
+			tunnelCode = cache2.GetSshRunTunnel(req.Content.User.RunId)
+		}
+		if tunnelCode == "" || reqCode != tunnelCode {
+			return nil, errors.New("unauthorized")
+		}
 	}
 	result := cache2.GetTunnelInfo(tunnelCode)
 	if result.Code == "" || (result.ExpAt < now.Unix() && result.ChargingTye == model.GOST_CONFIG_CHARGING_CUCLE_DAY) {

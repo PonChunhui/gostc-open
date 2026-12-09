@@ -15,12 +15,19 @@ type CreateReq struct {
 
 func (service *service) Create(req CreateReq) error {
 	db, _, _ := repository.Get("")
-	if err := db.SystemNotice.Create(&model.SystemNotice{
+	notice := &model.SystemNotice{
 		Title:      req.Title,
 		Content:    req.Content,
 		Hidden:     req.Hidden,
 		IndexValue: req.IndexValue,
-	}); err != nil {
+	}
+	if err := db.SystemNotice.Create(notice); err != nil {
+		return errors.New("操作失败")
+	}
+	// IndexValue 带 default:1000，GORM Create 省略零值；用 req 值显式落库。
+	if _, err := db.SystemNotice.Where(db.SystemNotice.Code.Eq(notice.Code)).UpdateSimple(
+		db.SystemNotice.IndexValue.Value(req.IndexValue),
+	); err != nil {
 		return errors.New("操作失败")
 	}
 	return nil

@@ -20,7 +20,7 @@ import Modal from "../../../components/Modal.vue";
 import Empty from "../../../components/Empty.vue";
 import Alert from "../../../icon/alert.vue";
 import Online from "../../../icon/online.vue";
-import {configExpText, configText, limitTotalText, limiterText} from "./index.js";
+import {configExpText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "./index.js";
 import {flowFormat} from "../../../utils/flow.js";
 import {NButton, NSpace} from "naive-ui";
 import moment from "moment/moment.js";
@@ -122,8 +122,6 @@ const state = ref({
     healthCheckInterval: 0,
     healthCheckTimeout: 0,
     healthCheckMaxFailed: 0,
-    backupNodeCode: '',
-    failoverEnable: 0,
   },
 })
 
@@ -163,8 +161,6 @@ const openUpdate = (row) => {
     healthCheckInterval: row.healthCheckInterval || 0,
     healthCheckTimeout: row.healthCheckTimeout || 0,
     healthCheckMaxFailed: row.healthCheckMaxFailed || 0,
-    backupNodeCode: row.backupNodeCode || '',
-    failoverEnable: row.failoverEnable || 0,
   }
   state.value.update.open = true
 }
@@ -192,8 +188,6 @@ const updateFunc = () => {
           healthCheckInterval: adv.healthCheckInterval,
           healthCheckTimeout: adv.healthCheckTimeout,
           healthCheckMaxFailed: adv.healthCheckMaxFailed,
-          backupNodeCode: adv.backupNodeCode,
-          failoverEnable: adv.failoverEnable,
         })
         refreshTable()
         closeUpdate()
@@ -544,6 +538,8 @@ const operatorRenderLabel = (option) => {
               <span>内网目标：{{ row.targetIp + ':' + row.targetPort }}</span><br>
               <span>访问地址：{{ row.domainFull }}</span><br>
               <span>速率：{{ limiterText(row.config.limiter) }}</span><br>
+              <span>并发：{{ rLimiterText(row.config.rLimiter) }}</span><br>
+              <span>连接速率：{{ connRateText(row.config.connRate) }}</span><br>
               <span>流量包：{{ limitTotalText(row.config.limitTotal) }}</span><br>
               <span>套餐：{{ configText(row.config) }}</span><br>
               <span>到期时间：{{ configExpText(row.config) }}</span><br>
@@ -672,10 +668,14 @@ const operatorRenderLabel = (option) => {
               <n-input v-model:value="state.advanced.hostHeaderRewrite"/>
             </n-form-item>
             <n-form-item :label="t('advanced.loadBalancerGroup')">
-              <n-input v-model:value="state.advanced.loadBalancerGroup"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.loadBalancerGroupKey')">
-              <n-input v-model:value="state.advanced.loadBalancerGroupKey"/>
+              <n-space v-if="state.update.data.loadBalancerGroupCode" align="center">
+                <n-tag type="success" size="small" bordered>{{ state.update.data.loadBalancerGroupName || state.update.data.loadBalancerGroupCode }}</n-tag>
+                <span style="font-size:0.85em;opacity:0.7">由负载均衡组统一管理，前往「负载均衡」页查看成员与密钥</span>
+              </n-space>
+              <n-tag v-else-if="state.advanced.loadBalancerGroup" type="warning" size="small" bordered>
+                {{ state.advanced.loadBalancerGroup }}（旧版自由文本组）
+              </n-tag>
+              <span v-else style="font-size:0.85em;opacity:0.7">未加入组。HTTP/HTTPS 负载均衡组可在「负载均衡」页创建。</span>
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckType')">
               <n-select v-model:value="state.advanced.healthCheckType"
@@ -692,12 +692,6 @@ const operatorRenderLabel = (option) => {
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckMaxFailed')">
               <n-input-number v-model:value="state.advanced.healthCheckMaxFailed" :min="0"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.backupNodeCode')">
-              <n-input v-model:value="state.advanced.backupNodeCode"/>
-            </n-form-item>
-            <n-form-item :label="t('advanced.failoverEnable')">
-              <n-switch v-model:value="state.advanced.failoverEnable" :checked-value="1" :unchecked-value="0"/>
             </n-form-item>
           </n-collapse-item>
         </n-collapse>

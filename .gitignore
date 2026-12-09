@@ -66,3 +66,13 @@ bili_cookies.txt
 *.log
 *_linux_amd64
 
+# 本地运行/验收/部署 scratch（不入库）
+/.local-run
+/.deploy-build
+/.bwtest
+/.e2e-review
+/.sms-accept
+
+# 前端打包备份产物（不入库）
+dist.zip.bak.*
+

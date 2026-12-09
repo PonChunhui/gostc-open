@@ -38,6 +38,13 @@ type Item struct {
 	Address            string `json:"address"`
 	ReplaceAddress     string `json:"replaceAddress"`
 	Protocol           string `json:"protocol"`
+	WireProtocol       string `json:"wireProtocol"`
+	MetricsPort        int    `json:"metricsPort"`
+	MetricsUser        string `json:"metricsUser"`
+	SshGateway         int    `json:"sshGateway"`
+	SshPort            int    `json:"sshPort"`
+	AllowMultiplexer   int    `json:"allowMultiplexer"`
+	AllowPortRange     int    `json:"allowPortRange"`
 	HttpPort           string `json:"httpPort"`
 	AllowDomainMatcher int    `json:"allowDomainMatcher"`
 
@@ -60,9 +67,6 @@ type Item struct {
 	MaxPoolCount    int   `json:"maxPoolCount"`
 
 	TunnelLimit int             `json:"tunnelLimit"` // 隧道数量上限，0表示不限制
-	GroupCode   string          `json:"groupCode"`
-	Priority    int             `json:"priority"`
-	Weight      int             `json:"weight"`
 	TunnelCount int64           `json:"tunnelCount"` // 已分配隧道数量
 	Load        cache2.NodeLoad `json:"load"`        // 节点实时负载
 }
@@ -142,6 +146,13 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			Address:            node.Address,
 			ReplaceAddress:     node.ReplaceAddress,
 			Protocol:           node.Protocol,
+			WireProtocol:       node.WireProtocol,
+			MetricsPort:        node.MetricsPort,
+			MetricsUser:        node.MetricsUser,
+			SshGateway:         node.SshGateway,
+			SshPort:            node.SshPort,
+			AllowMultiplexer:   node.AllowMultiplexer,
+			AllowPortRange:     node.AllowPortRange,
 			HttpPort:           node.HttpPort,
 			ForwardPorts:       node.ForwardPorts,
 			Rules:              node.GetRules(),
@@ -159,9 +170,6 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			LimitKind:          node.LimitKind,
 			MaxPoolCount:       node.MaxPoolCount,
 			TunnelLimit:        node.TunnelLimit,
-			GroupCode:          node.GroupCode,
-			Priority:           node.Priority,
-			Weight:             node.Weight,
 			TunnelCount:        tunnelCounts[node.Code],
 			Load:               cache2.GetNodeLoad(node.Code),
 		})

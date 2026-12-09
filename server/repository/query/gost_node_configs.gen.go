@@ -42,6 +42,7 @@ func newGostNodeConfig(db *gorm.DB, opts ...gen.DOOption) gostNodeConfig {
 	_gostNodeConfig.Amount = field.NewField(tableName, "amount")
 	_gostNodeConfig.Limiter = field.NewInt(tableName, "limiter")
 	_gostNodeConfig.RLimiter = field.NewInt(tableName, "r_limiter")
+	_gostNodeConfig.ConnRate = field.NewInt(tableName, "conn_rate")
 	_gostNodeConfig.CLimiter = field.NewInt(tableName, "c_limiter")
 	_gostNodeConfig.LimitTotal = field.NewInt(tableName, "limit_total")
 	_gostNodeConfig.NodeCode = field.NewString(tableName, "node_code")
@@ -87,6 +88,7 @@ type gostNodeConfig struct {
 	Amount       field.Field  // 费用
 	Limiter      field.Int    // 速率(mbps)
 	RLimiter     field.Int    // 并发数
+	ConnRate     field.Int    // 新建连接速率限制(个/秒),0不限
 	CLimiter     field.Int    // 连接数
 	LimitTotal   field.Int    // 流量包(GB),0无限制
 	NodeCode     field.String // 节点编号
@@ -121,6 +123,7 @@ func (g *gostNodeConfig) updateTableName(table string) *gostNodeConfig {
 	g.Amount = field.NewField(table, "amount")
 	g.Limiter = field.NewInt(table, "limiter")
 	g.RLimiter = field.NewInt(table, "r_limiter")
+	g.ConnRate = field.NewInt(table, "conn_rate")
 	g.CLimiter = field.NewInt(table, "c_limiter")
 	g.LimitTotal = field.NewInt(table, "limit_total")
 	g.NodeCode = field.NewString(table, "node_code")
@@ -140,7 +143,7 @@ func (g *gostNodeConfig) GetFieldByName(fieldName string) (field.OrderExpr, bool
 }
 
 func (g *gostNodeConfig) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 18)
+	g.fieldMap = make(map[string]field.Expr, 19)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -155,6 +158,7 @@ func (g *gostNodeConfig) fillFieldMap() {
 	g.fieldMap["amount"] = g.Amount
 	g.fieldMap["limiter"] = g.Limiter
 	g.fieldMap["r_limiter"] = g.RLimiter
+	g.fieldMap["conn_rate"] = g.ConnRate
 	g.fieldMap["c_limiter"] = g.CLimiter
 	g.fieldMap["limit_total"] = g.LimitTotal
 	g.fieldMap["node_code"] = g.NodeCode

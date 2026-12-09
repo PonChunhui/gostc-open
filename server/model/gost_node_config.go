@@ -20,6 +20,7 @@ type GostNodeConfig struct {
 	Amount       decimal.Decimal `gorm:"column:amount;default:0;comment:费用"`
 	Limiter      int             `gorm:"column:limiter;comment:速率(mbps)"`
 	RLimiter     int             `gorm:"column:r_limiter;comment:并发数"`
+	ConnRate     int             `gorm:"column:conn_rate;default:0;comment:新建连接速率限制(个/秒),0不限"`
 	CLimiter     int             `gorm:"column:c_limiter;comment:连接数"`
 	LimitTotal   int             `gorm:"column:limit_total;default:0;comment:流量包(GB),0无限制"`
 	NodeCode     string          `gorm:"column:node_code;index;comment:节点编号"`
