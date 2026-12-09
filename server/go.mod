@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/dgrijalva/jwt-go v3.2.0+incompatible
-	github.com/fatedier/frp v0.72.0-gostc.1
+	github.com/fatedier/frp v0.72.0
 	github.com/fogleman/gg v1.3.0
 	github.com/gin-contrib/gzip v1.2.5
 	github.com/gin-gonic/gin v1.11.0
@@ -27,6 +27,7 @@ require (
 	go.uber.org/zap v1.27.1
 	golang.org/x/crypto v0.58.0
 	golang.org/x/image v0.34.0
+	golang.org/x/sys v0.49.0
 	golang.org/x/time v0.16.0
 	gopkg.in/gomail.v2 v2.0.0-20160411212932-81ebce5c23df
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
@@ -94,7 +95,6 @@ require (
 	golang.org/x/mod v0.41.0 // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/tools v0.51.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
@@ -109,4 +109,4 @@ require (
 )
 
 // gostc: use our own fork of frp (v0.72.0 + embedded service layer ported from frp-package).
-replace github.com/fatedier/frp => github.com/PonChunhui/frp v0.72.0-gostc.1
+replace github.com/fatedier/frp => github.com/PonChunhui/frp v0.72.0
