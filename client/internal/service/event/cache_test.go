@@ -17,11 +17,11 @@ func TestCacheSaveLoadDelete(t *testing.T) {
 	CacheSave(req.Key, "tunnel", req)
 	all := CacheLoadAll()
 	entry, ok := all["tunnel-key"]
-	if !ok || entry.Kind != "tunnel" {
+	if !ok || entry.Entries["tunnel"] == nil {
 		t.Fatalf("expected tunnel entry, got %+v", all)
 	}
 	var back TunnelConfig
-	if err := json.Unmarshal(entry.Req, &back); err != nil {
+	if err := json.Unmarshal(entry.Entries["tunnel"], &back); err != nil {
 		t.Fatalf("roundtrip unmarshal: %v", err)
 	}
 	if back.UpdateTag != "tag1" || back.BaseCfg.ServerPort != 7000 {
@@ -75,6 +75,20 @@ func TestReplayEntryUnknownKind(t *testing.T) {
 	}
 }
 
+// TestCacheMultiKindCoexist 同一 key 多类型共存不互相覆盖（server 与 custom_cfg）。
+func TestCacheMultiKindCoexist(t *testing.T) {
+	t.Chdir(t.TempDir())
+	CacheSave("dev", "server", map[string]any{"key": "dev", "updateTag": "cfg"})
+	CacheSave("dev", "custom_cfg", map[string]any{"key": "dev", "updateTag": "custom"})
+	entry, ok := CacheLoadAll()["dev"]
+	if !ok {
+		t.Fatal("entry missing")
+	}
+	if entry.Entries["server"] == nil || entry.Entries["custom_cfg"] == nil {
+		t.Fatalf("both kinds must coexist, got %+v", entry.Entries)
+	}
+}
+
 // TestCacheRoundtripWithBandwidth 限速字段（指针接收者 MarshalJSON）往返不丢失。
 func TestCacheRoundtripWithBandwidth(t *testing.T) {
 	t.Chdir(t.TempDir())
@@ -92,7 +106,7 @@ func TestCacheRoundtripWithBandwidth(t *testing.T) {
 		t.Fatal("entry missing")
 	}
 	var back TunnelConfig
-	if err := json.Unmarshal(entry.Req, &back); err != nil {
+	if err := json.Unmarshal(entry.Entries["tunnel"], &back); err != nil {
 		t.Fatalf("roundtrip with bandwidth: %v", err)
 	}
 	if back.STCP.Transport.BandwidthLimit != "1MB" || back.STCP.ProxyBaseConfig.Name != "s1" {

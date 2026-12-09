@@ -14,6 +14,7 @@ func init() {
 		gostClient()
 		gostNode()
 		gostNodePort()
+		gostMetric()
 
 		// 需要先将obs回写到cache，在处理obs数据
 		gostObsWriteBack()

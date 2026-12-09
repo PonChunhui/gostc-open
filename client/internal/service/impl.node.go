@@ -109,15 +109,14 @@ func (svc *Node) IsRunning() bool {
 // UpdateTag 会被 checkUpdate 跳过，更新则正常覆盖。
 func (svc *Node) replayCache() {
 	for key, entry := range event.CacheLoadAll() {
-		if entry.Kind != "server" {
-			continue
-		}
 		if _, ok := svc.svcUpdateMap.Load(key); ok {
 			continue
 		}
 		mu := keylock.Get(key)
 		mu.Lock()
-		tag, err := event.ReplayEntry(entry.Kind, entry.Req, svc.generate.HttpUrl())
+		tag, err := event.ReplayAll(entry, svc.generate.HttpUrl(), func(kind string) bool {
+			return kind != "server" // 节点仅回放 frps
+		})
 		mu.Unlock()
 		if err != nil {
 			common.Logger.AddLog("client", key+" 节点离线缓存回放失败: "+err.Error())

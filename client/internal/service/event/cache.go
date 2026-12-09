@@ -33,9 +33,16 @@ func marshalAddressable(req any) ([]byte, error) {
 // 平台恢复连接后以期望态对账（C2/C6）为准：补推缺失、清理多余。
 
 type cacheEntry struct {
-	Kind string          `json:"kind"`
-	Req  json.RawMessage `json:"req"`
+	// Entries 同一 key 下多种配置类型共存，
+	// 避免单 kind 单文件相互覆盖导致回放丢配置。
+	Entries map[string]json.RawMessage `json:"entries"`
+	// 兼容旧版单 kind 文件。
+	Kind string          `json:"kind,omitempty"`
+	Req  json.RawMessage `json:"req,omitempty"`
 }
+
+// cacheKindsOrder 回放顺序：配置先于依赖它的衍生配置。
+var cacheKindsOrder = []string{"host", "forward", "tunnel", "proxy", "p2p", "custom_cfg", "server"}
 
 func cacheDir() string {
 	return filepath.Join("data", "frpc-cache")
@@ -59,7 +66,19 @@ func CacheSave(key, kind string, req any) {
 	if err != nil {
 		return
 	}
-	data, err := json.Marshal(cacheEntry{Kind: kind, Req: raw})
+	entry := cacheEntry{Entries: map[string]json.RawMessage{}}
+	if old, err := os.ReadFile(path); err == nil {
+		var prev cacheEntry
+		if json.Unmarshal(old, &prev) == nil {
+			if prev.Entries != nil {
+				entry.Entries = prev.Entries
+			} else if prev.Kind != "" && len(prev.Req) > 0 {
+				entry.Entries[prev.Kind] = prev.Req
+			}
+		}
+	}
+	entry.Entries[kind] = raw
+	data, err := json.Marshal(entry)
 	if err != nil {
 		return
 	}
@@ -108,7 +127,17 @@ func CacheLoadAll() map[string]cacheEntry {
 			continue
 		}
 		var entry cacheEntry
-		if err := json.Unmarshal(data, &entry); err != nil || entry.Kind == "" || len(entry.Req) == 0 {
+		if err := json.Unmarshal(data, &entry); err != nil {
+			_ = os.Remove(path)
+			continue
+		}
+		if entry.Entries == nil {
+			entry.Entries = map[string]json.RawMessage{}
+			if entry.Kind != "" && len(entry.Req) > 0 {
+				entry.Entries[entry.Kind] = entry.Req
+			}
+		}
+		if len(entry.Entries) == 0 {
 			_ = os.Remove(path)
 			continue
 		}
@@ -166,4 +195,22 @@ func ReplayEntry(kind string, raw json.RawMessage, httpUrl string) (updateTag st
 	default:
 		return "", fmt.Errorf("未知缓存类型: %s", kind)
 	}
+}
+
+// ReplayAll 按固定顺序回放同一 key 下的全部配置类型。
+// skip 返回 true 的类型跳过（如客户端跳过节点侧 server）。
+// 返回主配置的 UpdateTag（供期望态对账）；无主配置时返回最后一个成功 tag。
+func ReplayAll(entry cacheEntry, httpUrl string, skip func(kind string) bool) (updateTag string, err error) {
+	for _, kind := range cacheKindsOrder {
+		raw, ok := entry.Entries[kind]
+		if !ok || (skip != nil && skip(kind)) {
+			continue
+		}
+		tag, e := ReplayEntry(kind, raw, httpUrl)
+		if e != nil {
+			return updateTag, e
+		}
+		updateTag = tag
+	}
+	return updateTag, nil
 }

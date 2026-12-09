@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -33,9 +34,25 @@ var checkClient = &http.Client{
 	},
 }
 
+// normalizeBase 规范化面板基址，修复用户填写省略协议的地址（如 gostc.shop / gostc.shop:8080）
+// 导致 http.Get 报 "unsupported protocol scheme \"\"" 的问题。
+// 规则：去首尾空白与结尾斜杠；已带 http/https 协议的原样保留；其余一律补 https://。
+// 注意 url.Parse 会把 "host:port" 的首段当成 scheme，故仅当 scheme 为 http/https 且 Host 非空才视为已带协议。
+func normalizeBase(base string) string {
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	if base == "" {
+		return ""
+	}
+	if u, err := url.Parse(base); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+		return base
+	}
+	return "https://" + base
+}
+
 // CheckLatest 查询面板最新版本。无更新（data 为空/版本不高于当前）返回 (nil, nil)。
-// base 为面板基址（如 https://gostc.shop）；uid 用于灰度分桶（客户端/节点 key）。
+// base 为面板基址（如 https://gostc.shop，允许省略协议）；uid 用于灰度分桶（客户端/节点 key）。
 func CheckLatest(base, channel, uid, current string) (*Info, error) {
+	base = normalizeBase(base)
 	if base == "" {
 		return nil, fmt.Errorf("面板地址为空")
 	}
