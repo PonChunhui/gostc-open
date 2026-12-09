@@ -20,6 +20,8 @@ import {flowFormat} from "../../../utils/flow.js";
 import {nodeFull, nodeTunnelText, nodeLoadText} from "../../../utils/nodeLoad.js";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
 import Empty from "../../../components/Empty.vue";
+import StatusBadge from "../../../components/StatusBadge.vue";
+import InfoGrid from "../../../components/InfoGrid.vue";
 import moment from "moment/moment.js";
 import {apiNormalGostObsNodeMonth} from "../../../api/normal/gost_obs.js";
 import Obs from "../../../components/Obs.vue";
@@ -317,17 +319,6 @@ const searchUsers = async (account) => {
   }
 }
 
-const statusStyle = (row) => {
-  return {
-    display: 'inline-block',
-    fontSize: '0.8em',
-    color: row?.online === 1 ? '#0F0' : '#F00',
-  }
-}
-
-const statusText = (row) => {
-  return row?.online === 1 ? '在线' : '离线'
-}
 
 const openObsModal = (row) => {
   state.value.obs.code = row.code
@@ -386,6 +377,62 @@ const nodeObsLimitFunc = (row) => {
   return flowFormat(row.limitUseTotal) + " | " + row.limitTotal + 'GB'
 }
 
+// 详细配置键值表（折叠区内展示）
+const nodeInfoItems = (row) => [
+  {label: '归属用户', value: row.userAccount || '系统'},
+  {label: '版本', value: row.version || '未知'},
+  {label: '地址', value: row.address, span: 2},
+  {label: '协议', value: row.protocol},
+  {label: 'Wire协议', value: row.wireProtocol || 'v1'},
+  {label: '监控端点', value: row.metricsPort > 0 ? row.metricsPort : '关闭'},
+  {label: 'SSH网关', value: row.sshGateway === 1 && row.sshPort > 0 ? row.sshPort : '关闭'},
+  {label: '流量循环', value: nodeObsLimitFunc(row)},
+  {label: '代理隧道', value: row.proxy === 1 ? '启用' : '禁用'},
+  {label: '实时负载', value: nodeLoadText(row), span: 2},
+  {label: '标签', value: row.tags?.join('、') || '暂无', span: 2},
+  {label: '规则', value: row.ruleNames?.join('、') || '暂无', span: 2},
+  {label: '介绍', value: row.remark || '暂无', span: 2},
+]
+
+// 密钥脱敏：默认掩码，可切换明文/复制
+const toggleKey = (row) => {
+  row.keyVisible = !row.keyVisible
+}
+const copyKey = async (row) => {
+  try {
+    await navigator.clipboard.writeText(row.key)
+    $message.create('密钥已复制', {type: 'success', duration: 1500})
+  } catch (e) {
+    $message.create('复制失败，请显示密钥后手动复制', {type: 'warning', duration: 2000})
+  }
+}
+
+// 低频操作收进「更多」菜单
+const nodeMoreOptions = [
+  {label: '流量', key: 'obs'},
+  {label: '绑定', key: 'bind'},
+  {label: '清除端口占用缓存', key: 'clean'},
+  {type: 'divider', key: 'd1'},
+  {label: '删除', key: 'delete'},
+]
+const onNodeMoreSelect = (key, row) => {
+  if (key === 'obs') {
+    openObsModal(row)
+  } else if (key === 'bind') {
+    openBind(row)
+  } else if (key === 'clean') {
+    nodeCleanPortFunc(row)
+  } else if (key === 'delete') {
+    $dialog.warning({
+      title: '删除节点',
+      content: '此操作会删除使用该节点的所有隧道，确认删除吗？',
+      positiveText: '删除',
+      negativeText: '取消',
+      onPositiveClick: () => deleteFunc(row),
+    })
+  }
+}
+
 onBeforeMount(() => {
   pageFunc()
   getRules()
@@ -417,9 +464,9 @@ onBeforeMount(() => {
       ></SearchItem>
       <SearchItem type="custom">
         <n-space>
-          <n-button type="info" :focusable="false" @click="searchTable">搜索</n-button>
-          <n-button type="info" :focusable="false" @click="refreshTable">刷新</n-button>
-          <n-button type="info" :focusable="false" @click="openCreate">新增</n-button>
+          <n-button type="primary" :focusable="false" @click="searchTable">搜索</n-button>
+          <n-button :focusable="false" @click="refreshTable">刷新</n-button>
+          <n-button type="primary" :focusable="false" @click="openCreate">新增</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
@@ -431,80 +478,67 @@ onBeforeMount(() => {
           <n-el class="client-item" tag="div" :style="{
                 border: '1px solid var(--border-color)', background: 'var(--card-color)',
                 borderRadius:'var(--border-radius)',
-                padding: '12px',
-                cursor: 'pointer'}">
-            <n-h4 style="margin-bottom: 8px !important;">
-              <n-space justify="space-between">
-                <span style="font-weight: bold">{{ row.name }}</span>
-                <span :style="statusStyle(row)">
-                {{ statusText(row) }}
-              </span>
-              </n-space>
-            </n-h4>
-            <div>
-              <span>归属用户：{{ row.userAccount || '系统' }}</span><br>
-              <span>版本：{{ row.version || '未知' }}</span><br>
-              <span>地址：{{ row.address }}</span><br>
-              <span>协议：{{ row.protocol }}</span><br>
-              <span>Wire协议：{{ row.wireProtocol || 'v1' }}</span><br>
-              <span>监控端点：{{ row.metricsPort > 0 ? row.metricsPort : '关闭' }}</span><br>
-              <span>SSH网关：{{ row.sshGateway === 1 && row.sshPort > 0 ? row.sshPort : '关闭' }}</span><br>
-              <span>密钥：{{ row.key }}</span><br>
-              <span>介绍：{{ row.remark }}</span><br>
-              <span>标签：{{ row.tags.join('、') }}</span><br>
-              <span>规则：{{ row.ruleNames.join('、') }}</span><br>
-              <span>流量循环：{{ nodeObsLimitFunc(row) }}</span><br>
-              <span>30天流量( IN | OUT )：{{
-                  flowFormat(row.inputBytes) + ' | ' + flowFormat(row.outputBytes)
-                }}</span><br>
-              <span>代理隧道：{{ row.proxy === 1 ? '启用' : '禁用' }}</span><br>
-              <span>隧道用量：{{ nodeTunnelText(row) }}{{ nodeFull(row) ? '（满载）' : '' }}</span><br>
-              <span>实时负载：{{ nodeLoadText(row) }}</span><br>
-              <n-tabs animated size="small">
-                <n-tab-pane name="web" tab="域名解析">
-                  <span>访问端口：{{ row.httpPort }}</span><br>
-                  <span>基础域名：{{ row.domain }}</span><br>
-                  <span>不允许的域名前缀：{{ row.denyDomainPrefix || '暂无' }}</span><br>
-                  <span>绑定域名：{{ row.customDomain === 1 ? '支持' : '不支持' }}</span><br>
-                  <span>绑定域名：{{ row.allowDomainMatcher === 1 ? '允许' : '禁止' }}</span><br>
-                </n-tab-pane>
-                <n-tab-pane name="forward" tab="端口转发">
-                  <span>开放端口：{{ row.forwardPorts }}</span><br>
-                </n-tab-pane>
-                <n-tab-pane name="p2p" tab="P2P隧道">
-                  <span>中继转发：{{ row.p2pDisableForward === 0 ? '启用' : '禁用' }}</span><br>
-                </n-tab-pane>
-              </n-tabs>
+                padding: '12px'}">
+            <div class="node-head">
+              <span class="node-name">{{ row.name }}</span>
+              <n-tag size="small" :bordered="false" :type="row.userAccount ? 'default' : 'info'">
+                {{ row.userAccount ? '用户节点' : '系统节点' }}
+              </n-tag>
+              <StatusBadge :online="row.online === 1"/>
             </div>
-            <n-space justify="end" style="width: 100%">
-              <n-button size="tiny" :focusable="false" quaternary type="info" @click="openObsModal(row)">
-                流量
+            <div class="node-metrics">
+              <div class="metric">
+                <div class="m-value">{{ flowFormat(row.inputBytes) }} | {{ flowFormat(row.outputBytes) }}</div>
+                <div class="m-label">30天流量 IN|OUT</div>
+              </div>
+              <div class="metric">
+                <div class="m-value">
+                  {{ nodeTunnelText(row) }}
+                  <n-tag v-if="nodeFull(row)" size="small" type="warning" :bordered="false">满载</n-tag>
+                </div>
+                <div class="m-label">隧道用量</div>
+              </div>
+              <div class="metric">
+                <div class="m-value">{{ row.online === 1 ? (row.load?.connectionCount || 0) : '—' }}</div>
+                <div class="m-label">实时连接</div>
+              </div>
+            </div>
+            <div class="node-key">
+              <span class="key-label">密钥</span>
+              <span class="key-value">{{ row.keyVisible ? row.key : '••••••••' }}</span>
+              <n-button text size="tiny" type="info" :focusable="false" @click="toggleKey(row)">
+                {{ row.keyVisible ? '隐藏' : '显示' }}
               </n-button>
-              <n-button size="tiny" :focusable="false" quaternary type="info" @click="openBind(row)">
-                绑定
-              </n-button>
-              <n-button size="tiny" :focusable="false" quaternary type="info" @click="nodeCleanPortFunc(row)">
-                清除端口占用缓存
-              </n-button>
-              <n-button size="tiny" :focusable="false" quaternary type="success" @click="openUpdate(row)">
-                编辑
-              </n-button>
-              <n-popconfirm
-                  @positive-click="deleteFunc(row)"
-                  :positive-button-props="{loading:row.deleteLoading}"
-              >
-                <template #trigger>
-                  <n-button
-                      size="tiny"
-                      :focusable="false"
-                      type="error"
-                      quaternary
-                  >删除
-                  </n-button>
-                </template>
-                此操作会删除使用该节点的所有隧道，确认删除吗？
-              </n-popconfirm>
-            </n-space>
+              <n-button text size="tiny" type="info" :focusable="false" @click="copyKey(row)">复制</n-button>
+            </div>
+            <n-collapse :bordered="false" class="node-detail">
+              <n-collapse-item title="详细配置" name="detail">
+                <InfoGrid :items="nodeInfoItems(row)"/>
+                <n-tabs animated size="small" style="margin-top: 8px">
+                  <n-tab-pane name="web" tab="域名解析">
+                    <InfoGrid :items="[
+                      {label: '访问端口', value: row.httpPort},
+                      {label: '基础域名', value: row.domain},
+                      {label: '不允许的域名前缀', value: row.denyDomainPrefix || '暂无', span: 2},
+                      {label: '绑定域名', value: row.customDomain === 1 ? '支持' : '不支持'},
+                      {label: '域名匹配', value: row.allowDomainMatcher === 1 ? '允许' : '禁止'},
+                    ]"/>
+                  </n-tab-pane>
+                  <n-tab-pane name="forward" tab="端口转发">
+                    <InfoGrid :items="[{label: '开放端口', value: row.forwardPorts, span: 2}]"/>
+                  </n-tab-pane>
+                  <n-tab-pane name="p2p" tab="P2P隧道">
+                    <InfoGrid :items="[{label: '中继转发', value: row.p2pDisableForward === 0 ? '启用' : '禁用', span: 2}]"/>
+                  </n-tab-pane>
+                </n-tabs>
+              </n-collapse-item>
+            </n-collapse>
+            <div class="node-actions">
+              <n-button size="tiny" type="primary" :focusable="false" @click="openUpdate(row)">编辑</n-button>
+              <n-dropdown trigger="click" :options="nodeMoreOptions" @select="key => onNodeMoreSelect(key, row)">
+                <n-button size="tiny" quaternary :focusable="false">更多</n-button>
+              </n-dropdown>
+            </div>
           </n-el>
         </n-grid-item>
       </n-grid>
@@ -512,14 +546,17 @@ onBeforeMount(() => {
 
 
     <AppCard :show-border="false">
+      <div style="display: flex; justify-content: flex-end">
       <n-pagination
           :page-size="state.table.search.size"
           :page="state.table.search.page"
           :item-count="state.table.total"
-          :simple="true"
           :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
           :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"
-      />
+      :show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.table.total }} 条</template>
+      </n-pagination>
+    </div>
     </AppCard>
 
     <Modal
@@ -1029,5 +1066,84 @@ onBeforeMount(() => {
 </template>
 
 <style scoped lang="scss">
+.node-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
 
+  .node-name {
+    font-weight: 700;
+    font-size: 15px;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.node-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--border-radius);
+  background: var(--action-color);
+
+  .metric {
+    min-width: 0;
+  }
+
+  .m-value {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    word-break: break-all;
+  }
+
+  .m-label {
+    font-size: 12px;
+    color: var(--text-color-3, #999);
+  }
+}
+
+.node-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+
+  .key-label {
+    color: var(--text-color-3, #999);
+    flex-shrink: 0;
+  }
+
+  .key-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: monospace;
+  }
+}
+
+.node-detail {
+  margin-top: 4px;
+
+  :deep(.n-collapse-item__header-main) {
+    font-size: 12px;
+    color: var(--text-color-3, #999);
+  }
+}
+
+.node-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
 </style>

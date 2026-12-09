@@ -111,7 +111,6 @@ watch(result, () => {
       {{ props.label + '：' }}
     </div>
     <div v-if="props.type!=='custom'" class="body">
-      <n-scrollbar x-scrollable style="overflow-y: hidden">
         <!--  输入框  -->
         <n-input
             :style="styleComputed"
@@ -180,7 +179,6 @@ watch(result, () => {
             :clearable="props.clearable"
         >
         </n-select>
-      </n-scrollbar>
     </div>
   </div>
 </template>
@@ -190,24 +188,17 @@ watch(result, () => {
   display: flex;
   align-items: center;
   margin: 4px 0;
-  overflow: hidden;
 
   .label {
-    font-size: 1.1em;
-    font-weight: bold;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-color-2, #666);
+    flex-shrink: 0;
   }
 
   .body {
     flex: 1;
-    overflow: hidden;
-
-    :deep(.n-scrollbar-container) {
-      overflow-y: hidden;
-    }
-
-    :deep(.n-scrollbar-rail--horizontal) {
-      bottom: 0;
-    }
+    min-width: 0;
   }
 }
 </style>

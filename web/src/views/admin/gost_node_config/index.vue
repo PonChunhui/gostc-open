@@ -277,7 +277,7 @@ onBeforeMount(() => {
         </n-space>
 
         <n-h4 style="font-weight: bold">套餐信息：</n-h4>
-        <n-button type="info" size="small" :focusable="false" @click="openCreate">新增套餐</n-button>
+        <n-button type="primary" size="small" :focusable="false" @click="openCreate">新增套餐</n-button>
         <p></p>
         <Empty v-if="state.configs.length===0" border description="该节点暂无套餐"></Empty>
         <n-grid v-else x-gap="12" y-gap="12" cols="1 520:2 900:3 1400:4">

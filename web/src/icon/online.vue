@@ -17,7 +17,7 @@ const props = defineProps({
     display: 'inline-block',
     width: props.size + 'px',
     height: props.size + 'px',
-    backgroundColor: props.online ? '#0F0' : '#F00',
+    backgroundColor: props.online ? 'var(--success-color, #18a058)' : 'var(--error-color, #d03050)',
     borderRadius: '50%'
   }"></span>
 </template>

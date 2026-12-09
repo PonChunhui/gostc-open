@@ -13,6 +13,8 @@ import {requiredRule} from "../../../utils/formDataRule.js";
 import {apiAdminSystemUserList} from "../../../api/admin/system_user.js";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
 import Empty from "../../../components/Empty.vue";
+import StatusBadge from "../../../components/StatusBadge.vue";
+import InfoGrid from "../../../components/InfoGrid.vue";
 import {copyToClipboard} from "../../../utils/copy.js";
 import {flowFormat} from "../../../utils/flow.js";
 import {apiNormalGostObsClientMonth} from "../../../api/normal/gost_obs.js";
@@ -154,17 +156,6 @@ const copyFunc = async () => {
   }
 }
 
-const statusStyle = (row) => {
-  return {
-    display: 'inline-block',
-    fontSize: '0.8em',
-    color: row?.online === 1 ? '#0F0' : '#F00',
-  }
-}
-
-const statusText = (row) => {
-  return row?.online === 1 ? '在线' : '离线'
-}
 
 const osText = (os) => {
   if (!os) return '未知'
@@ -234,9 +225,9 @@ onBeforeMount(() => {
       ></SearchItem>
       <SearchItem type="custom">
         <n-space>
-          <n-button type="info" :focusable="false" @click="searchTable">搜索</n-button>
-          <n-button type="info" :focusable="false" @click="refreshTable">刷新</n-button>
-          <n-button type="info" :focusable="false" @click="openCreate">新增</n-button>
+          <n-button type="primary" :focusable="false" @click="searchTable">搜索</n-button>
+          <n-button :focusable="false" @click="refreshTable">刷新</n-button>
+          <n-button type="primary" :focusable="false" @click="openCreate">新增</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
@@ -248,24 +239,22 @@ onBeforeMount(() => {
           <n-el class="client-item" tag="div" :style="{
                 border: '1px solid var(--border-color)', background: 'var(--card-color)',
                 borderRadius:'var(--border-radius)',
-                padding: '12px',
-                cursor: 'pointer'}">
-            <n-h4 style="margin-bottom: 8px !important;">
-              <n-space justify="space-between">
-                <span style="font-weight: bold">{{ row.name }}</span>
-                <span :style="statusStyle(row)">
-                {{ statusText(row) }}
-              </span>
-              </n-space>
-            </n-h4>
-            <div>
-              <span>所属用户：{{ row.userAccount }}</span><br>
-              <span>版本：{{ row.version || '未知' }}</span><br>
-              <span>系统：{{ osText(row.os) }}</span><br>
-              <span>上线时间：{{ row.lastTime || '未知' }}</span><br>
-              <span>流量( IN | OUT )：{{ flowFormat(row.inputBytes) + ' | ' + flowFormat(row.outputBytes) }}</span><br>
+                padding: '12px'}">
+            <div class="client-head">
+              <span class="client-name">{{ row.name }}</span>
+              <StatusBadge :online="row.online === 1"/>
             </div>
-            <n-space justify="end" style="width: 100%">
+            <InfoGrid :items="[
+              {label: '所属用户', value: row.userAccount},
+              {label: '版本', value: row.version || '未知'},
+              {label: '系统', value: osText(row.os)},
+              {label: '上线时间', value: row.lastTime || '未知'},
+            ]"/>
+            <div class="client-flow">
+              <span class="flow-label">流量 IN|OUT</span>
+              <span class="flow-value">{{ flowFormat(row.inputBytes) }} | {{ flowFormat(row.outputBytes) }}</span>
+            </div>
+            <div class="client-actions">
               <n-button size="tiny" :focusable="false" quaternary type="info"
                         @click="router.push({name:'AdminGostClientLogger',query:{clientCode:row.code}})">
                 日志
@@ -291,21 +280,24 @@ onBeforeMount(() => {
                 </template>
                 确认删除吗？
               </n-popconfirm>
-            </n-space>
+            </div>
           </n-el>
         </n-grid-item>
       </n-grid>
     </AppCard>
 
     <AppCard :show-border="false">
+      <div style="display: flex; justify-content: flex-end">
       <n-pagination
           :page-size="state.table.search.size"
           :page="state.table.search.page"
           :item-count="state.table.total"
-          :simple="true"
           :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
           :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"
-      />
+      :show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.table.total }} 条</template>
+      </n-pagination>
+    </div>
     </AppCard>
 
     <Modal title="客户端密钥" :show="state.look.open"
@@ -370,5 +362,49 @@ onBeforeMount(() => {
 </template>
 
 <style scoped lang="scss">
+.client-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
 
+  .client-name {
+    font-weight: 700;
+    font-size: 15px;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.client-flow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: var(--border-radius);
+  background: var(--action-color);
+  font-size: 12px;
+
+  .flow-label {
+    color: var(--text-color-3, #999);
+  }
+
+  .flow-value {
+    font-weight: 600;
+    font-size: 13px;
+  }
+}
+
+.client-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
 </style>

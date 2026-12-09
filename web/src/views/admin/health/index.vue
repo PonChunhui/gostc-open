@@ -127,7 +127,7 @@ onBeforeMount(() => {
         <n-grid-item v-for="card in overviewCards" :key="card.label">
           <n-statistic :label="card.label" :value="card.value">
             <template #prefix>
-              <n-tag size="small" :type="card.type" :bordered="false" style="margin-right:6px">●</n-tag>
+              <span class="health-dot" :class="'dot-' + card.type"></span>
             </template>
           </n-statistic>
         </n-grid-item>
@@ -165,13 +165,41 @@ onBeforeMount(() => {
     </AppCard>
 
     <AppCard :show-border="false">
+      <div style="display: flex; justify-content: flex-end">
       <n-pagination :page-size="state.table.search.size" :page="state.table.search.page"
-                    :item-count="state.table.total" :simple="true"
+                    :item-count="state.table.total"
                     :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
-                    :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"/>
+                    :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}":show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.table.total }} 条</template>
+      </n-pagination>
+    </div>
     </AppCard>
   </div>
 </template>
 
 <style scoped lang="scss">
+.health-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+
+  &.dot-success {
+    background: var(--success-color, #18a058);
+  }
+
+  &.dot-error {
+    background: var(--error-color, #d03050);
+  }
+
+  &.dot-warning {
+    background: var(--warning-color, #f0a020);
+  }
+
+  &.dot-default {
+    background: var(--text-color-3, #999);
+  }
+}
 </style>

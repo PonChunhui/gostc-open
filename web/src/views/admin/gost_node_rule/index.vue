@@ -155,7 +155,7 @@ onBeforeMount(() => {
     <AppCard>
       <n-space justify="end" style="margin-bottom: 12px">
         <n-button type="info" :focusable="false" @click="loadList">刷新</n-button>
-        <n-button type="info" :focusable="false" @click="openCreate">新增规则</n-button>
+        <n-button type="primary" :focusable="false" @click="openCreate">新增规则</n-button>
       </n-space>
       <n-data-table
           :columns="tableColumns"

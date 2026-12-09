@@ -17,6 +17,7 @@ import {flowFormat} from "../../../utils/flow.js";
 import {nodeFull, nodeTunnelText, nodeLoadText} from "../../../utils/nodeLoad.js";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
 import Empty from "../../../components/Empty.vue";
+import StatusBadge from "../../../components/StatusBadge.vue";
 import {goToUrl} from "../../../utils/browser.js";
 import {apiNormalGostObsNodeMonth} from "../../../api/normal/gost_obs.js";
 import Obs from "../../../components/Obs.vue";
@@ -220,17 +221,6 @@ const deleteFunc = async (row) => {
   }
 }
 
-const statusStyle = (row) => {
-  return {
-    display: 'inline-block',
-    fontSize: '0.8em',
-    color: row?.online === 1 ? '#0F0' : '#F00',
-  }
-}
-
-const statusText = (row) => {
-  return row?.online === 1 ? '在线' : '离线'
-}
 
 const openObsModal = (row) => {
   state.value.obs.code = row.code
@@ -349,9 +339,7 @@ const generateCmdString = () => {
             <n-h4 style="margin-bottom: 8px !important;">
               <n-space justify="space-between">
                 <span style="font-weight: bold">{{ row.name }}</span>
-                <span :style="statusStyle(row)">
-                {{ statusText(row) }}
-              </span>
+                <StatusBadge :online="row.online === 1"/>
               </n-space>
             </n-h4>
             <div>

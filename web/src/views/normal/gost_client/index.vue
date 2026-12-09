@@ -5,6 +5,7 @@ import {NButton, NPopconfirm, NSpace} from 'naive-ui'
 import AppCard from "../../../layout/components/AppCard.vue";
 import Modal from "../../../components/Modal.vue";
 import Empty from "../../../components/Empty.vue";
+import StatusBadge from "../../../components/StatusBadge.vue";
 import {requiredRule} from "../../../utils/formDataRule.js";
 import {
   apiNormalGostClientCreate,
@@ -181,17 +182,6 @@ const copyFunc = () => {
   state.value.look.open = false
 }
 
-const statusStyle = (row) => {
-  return {
-    display: 'inline-block',
-    fontSize: '0.8em',
-    color: row?.online === 1 ? '#0F0' : '#F00',
-  }
-}
-
-const statusText = (row) => {
-  return row?.online === 1 ? '在线' : '离线'
-}
 
 const openObsModal = (row) => {
   state.value.obs.code = row.code
@@ -305,9 +295,7 @@ const generateCmdString = () => {
                               :on-update:checked="v => batchToggle(row.code, v)"/>
                   <span style="font-weight: bold">{{ row.name }}</span>
                 </n-space>
-                <span :style="statusStyle(row)">
-                {{ statusText(row) }}
-              </span>
+                <StatusBadge :online="row.online === 1"/>
               </n-space>
             </n-h4>
             <div>

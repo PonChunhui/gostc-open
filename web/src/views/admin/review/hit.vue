@@ -172,10 +172,14 @@ onBeforeMount(() => {
     </AppCard>
 
     <AppCard :show-border="false">
+      <div style="display: flex; justify-content: flex-end">
       <n-pagination :page-size="state.search.size" :page="state.search.page"
-                    :item-count="state.total" :simple="true"
+                    :item-count="state.total"
                     :on-update-page="(val) => {state.search.page = val;refreshTable()}"
-                    :on-update-page-size="(val) => {state.search.size = val;refreshTable()}"/>
+                    :on-update-page-size="(val) => {state.search.size = val;refreshTable()}":show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.total }} 条</template>
+      </n-pagination>
+    </div>
     </AppCard>
 
     <Modal

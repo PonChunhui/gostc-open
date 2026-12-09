@@ -356,8 +356,8 @@ const operatorRenderLabel = (option)=>{
       ></SearchItem>
       <SearchItem type="custom">
         <n-space>
-          <n-button type="info" :focusable="false" @click="searchTable">搜索</n-button>
-          <n-button type="info" :focusable="false" @click="refreshTable">刷新</n-button>
+          <n-button type="primary" :focusable="false" @click="searchTable">搜索</n-button>
+          <n-button :focusable="false" @click="refreshTable">刷新</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
@@ -452,14 +452,17 @@ const operatorRenderLabel = (option)=>{
     </AppCard>
 
     <AppCard :show-border="false">
+      <div style="display: flex; justify-content: flex-end">
       <n-pagination
           :page-size="state.table.search.size"
           :page="state.table.search.page"
           :item-count="state.table.total"
-          :simple="true"
           :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
           :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"
-      />
+      :show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.table.total }} 条</template>
+      </n-pagination>
+    </div>
     </AppCard>
 
     <Modal

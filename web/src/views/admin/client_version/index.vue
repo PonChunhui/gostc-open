@@ -138,7 +138,7 @@ onBeforeMount(() => { pageFunc() })
         <n-space>
           <n-button type="info" :focusable="false" @click="searchTable">{{ t('common.search') }}</n-button>
           <n-button type="info" :focusable="false" @click="refreshTable">{{ t('common.refresh') }}</n-button>
-          <n-button type="info" :focusable="false" @click="openCreate">{{ t('common.create') }}</n-button>
+          <n-button type="primary" :focusable="false" @click="openCreate">{{ t('common.create') }}</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
@@ -161,10 +161,14 @@ onBeforeMount(() => { pageFunc() })
       </n-data-table>
     </AppCard>
     <AppCard :show-border="false">
+      <div style="display: flex; justify-content: flex-end">
       <n-pagination :page-size="state.table.search.size" :page="state.table.search.page"
-                    :item-count="state.table.total" :simple="true"
+                    :item-count="state.table.total"
                     :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
-                    :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"/>
+                    :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}":show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.table.total }} 条</template>
+      </n-pagination>
+    </div>
     </AppCard>
 
     <Modal :show="state.create.open" :title="t('common.create')" width="520px" :confirm-text="t('common.save')"

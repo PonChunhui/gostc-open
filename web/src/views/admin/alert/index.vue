@@ -149,10 +149,14 @@ onBeforeMount(() => { rulePageFunc() })
           </n-data-table>
         </AppCard>
         <AppCard :show-border="false">
-          <n-pagination :page-size="state.rule.search.size" :page="state.rule.search.page"
-                        :item-count="state.rule.total" :simple="true"
+          <div style="display: flex; justify-content: flex-end">
+      <n-pagination :page-size="state.rule.search.size" :page="state.rule.search.page"
+                        :item-count="state.rule.total"
                         :on-update-page="(val) => {state.rule.search.page = val;refreshRule()}"
-                        :on-update-page-size="(val) => {state.rule.search.size = val;refreshRule()}"/>
+                        :on-update-page-size="(val) => {state.rule.search.size = val;refreshRule()}":show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.rule.total }} 条</template>
+      </n-pagination>
+    </div>
         </AppCard>
       </n-tab-pane>
 
@@ -182,10 +186,14 @@ onBeforeMount(() => { rulePageFunc() })
           </n-data-table>
         </AppCard>
         <AppCard :show-border="false">
-          <n-pagination :page-size="state.log.search.size" :page="state.log.search.page"
-                        :item-count="state.log.total" :simple="true"
+          <div style="display: flex; justify-content: flex-end">
+      <n-pagination :page-size="state.log.search.size" :page="state.log.search.page"
+                        :item-count="state.log.total"
                         :on-update-page="(val) => {state.log.search.page = val;refreshLog()}"
-                        :on-update-page-size="(val) => {state.log.search.size = val;refreshLog()}"/>
+                        :on-update-page-size="(val) => {state.log.search.size = val;refreshLog()}":show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
+        <template #prefix>共 {{ state.log.total }} 条</template>
+      </n-pagination>
+    </div>
         </AppCard>
       </n-tab-pane>
     </n-tabs>
