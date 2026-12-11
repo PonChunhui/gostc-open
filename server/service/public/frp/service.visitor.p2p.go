@@ -21,27 +21,17 @@ func (s *service) VisitorP2P(key string) (P2PConfig, error) {
 
 	auth, err := db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(p2p.Code)).First()
 	if auth == nil {
+		if err == nil {
+			err = errors.New("p2p auth not found")
+		}
 		return P2PConfig{}, err
 	}
 
-	serverAddr, serverPort := p2p.Node.GetAddress()
+	// R1：共享 visitorCommon（WireProtocol/TLS 对齐托管侧；不注入 ClientID，B1）。
+	common := visitorCommon(p2p.Node, *auth)
+	common.NatHoleSTUNServer = global.Config.P2PStunServer
 	result := P2PConfig{
-		Common: v1.ClientCommonConfig{
-			Auth: v1.AuthClientConfig{
-				Token: p2p.NodeCode,
-			},
-			ServerAddr: serverAddr,
-			ServerPort: serverPort,
-			Transport: v1.ClientTransportConfig{
-				Protocol: p2p.Node.Protocol,
-			},
-			Metadatas: map[string]string{
-				"user":     auth.User,
-				"password": auth.Password,
-			},
-			LoginFailExit:     new(bool),
-			NatHoleSTUNServer: global.Config.P2PStunServer,
-		},
+		Common: common,
 		STCP: v1.STCPVisitorConfig{
 			VisitorBaseConfig: v1.VisitorBaseConfig{
 				Name: p2p.Code + "_visitorp2pstcp",

@@ -18,6 +18,7 @@ type Config struct {
 	Metric     Metric        `yaml:"metric"`
 	ACME       ACME          `yaml:"acme"`
 	DBResolver DBResolver    `yaml:"db-resolver"`
+	FrpCfg     FrpCfg        `yaml:"frp-cfg"`
 	Pay        Pay           `yaml:"pay"`
 	Reconcile  Reconcile     `yaml:"reconcile"`
 	Review     Review        `yaml:"review"`
@@ -31,5 +32,7 @@ type Config struct {
 	DataPlaneTLS *bool `yaml:"data-plane-tls"`
 	// DataPlaneTLSUseSystemCa H：frpc 校验节点证书时使用系统 CA（frp 0.72 transport.tls.useSystemCa）。
 	// 节点使用公共 CA 签发证书时可开启，免去自签 CA 分发；默认 false 沿用 frp 行为（不校验证书）。
+	// R1/D5 联动约束：节点 frps 可信证书下发尚未实现（frps 自签证书），开启会在配置加载期被
+	// frpwire.ValidateUseSystemCa 拒绝（fail-fast）；证书下发另立任务，见 PRD §5。
 	DataPlaneTLSUseSystemCa bool `yaml:"data-plane-tls-use-system-ca"`
 }

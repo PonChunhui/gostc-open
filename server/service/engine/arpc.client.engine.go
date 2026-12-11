@@ -9,6 +9,7 @@ import (
 	"server/pkg/utils"
 	"server/repository/cache"
 	"server/repository/query"
+	"server/service/common/frpwire"
 	"server/service/common/warn_msg"
 	"strconv"
 	"time"
@@ -629,8 +630,10 @@ func (e *ARpcClientEngine) RemoveProxy(tx *query.Query, proxy model.GostClientPr
 
 func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.GostNode, auth model.GostAuth, clientKey string) v1.ClientCommonConfig {
 	serverAddr, serverPort := node.GetAddress()
-	return v1.ClientCommonConfig{
+	cfg := v1.ClientCommonConfig{
 		// E：ClientID=隧道 key，节点侧可按客户端标识区分连接（0.67+）。
+		// 注意：仅托管侧（每隧道单实例）可注入固定 ClientID；visitor 侧禁止，
+		// 见 frpwire 包注释（frps 显式 ClientID 唯一性约束，PRD B1）。
 		ClientID: clientKey,
 		Auth: v1.AuthClientConfig{
 			Token: node.Code,
@@ -640,12 +643,6 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 		Transport: v1.ClientTransportConfig{
 			Protocol:  node.Protocol,
 			PoolCount: poolCount,
-			// C：节点级 wire protocol 开关（v2=AEAD 控制通道加密+UDP 二进制编码）。
-			// 空值由 frp Complete 默认为 v1；frps 0.69+ 自动识别两种协议。
-			WireProtocol: node.WireProtocol,
-			// E2：数据面 TLS 开关，nil 沿用 frp 默认（启用），可经配置 data-plane-tls 显式控制。
-			// H：useSystemCa 开启时用系统 CA 校验节点证书（0.72+）。
-			TLS: v1.TLSClientConfig{Enable: global.Config.DataPlaneTLS, TLSConfig: v1.TLSConfig{UseSystemCa: global.Config.DataPlaneTLSUseSystemCa}},
 			// 一期 FR1：调短 frpc 心跳与 tcpmux keepalive，加快客户端对节点静默死亡的感知
 			// （内核默认心跳 30s/90s、tcpmux keepalive 30s；tcpmux 开启时应用层心跳默认禁用）。
 			HeartbeatInterval:       int64(global.Config.Health.HeartbeatIntervalSecOr()),
@@ -659,6 +656,9 @@ func (e *ARpcClientEngine) generateServerCommonCfg(poolCount int, node model.Gos
 		LoginFailExit:     new(bool),
 		NatHoleSTUNServer: global.Config.P2PStunServer,
 	}
+	// R1：wire protocol（C）与数据面 TLS（E2/H）经共享注入，与 visitor 侧保持一致。
+	frpwire.ApplyWireTLS(&cfg.Transport, node.WireProtocol)
+	return cfg
 }
 
 func (e *ARpcClientEngine) CustomCfgConfig(tx *query.Query, cfgCode string) error {

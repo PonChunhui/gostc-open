@@ -12,7 +12,8 @@ import (
 
 func InitConfig() {
 	configFilePath := global.BASE_PATH + "/data/config.yaml"
-	_ = os.MkdirAll(filepath.Dir(configFilePath), 0666)
+	// 目录必须带执行位（0755）：0666 会导致全新部署首次启动无法进入目录（permission denied）。
+	_ = os.MkdirAll(filepath.Dir(configFilePath), 0755)
 
 	global.Logger.Info("init config", zap.String("path", configFilePath))
 	stat, err := os.Stat(configFilePath)

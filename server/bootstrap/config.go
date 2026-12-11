@@ -10,12 +10,14 @@ import (
 	"server/global"
 	"server/pkg/env"
 	"server/pkg/utils"
+	"server/service/common/frpwire"
 	"time"
 )
 
 func InitConfig() {
 	configFilePath := global.BASE_PATH + "/data/config.yaml"
-	_ = os.MkdirAll(filepath.Dir(configFilePath), 0666)
+	// 目录必须带执行位（0755）：0666 会导致全新部署首次启动无法进入目录（permission denied）。
+	_ = os.MkdirAll(filepath.Dir(configFilePath), 0755)
 
 	global.Logger.Info("init config", zap.String("path", configFilePath))
 	stat, err := os.Stat(configFilePath)
@@ -37,6 +39,10 @@ func InitConfig() {
 	}
 	if err := yaml.Unmarshal(configFileBytes, &global.Config); err != nil {
 		global.Logger.Fatal("config serialize fail", zap.String("path", configFilePath), zap.Error(err))
+	}
+	// R1/D5 联动校验：节点 frps 可信证书下发未实现前，useSystemCa 开启必然校验失败，拒绝启动并明确报错。
+	if err := frpwire.ValidateUseSystemCa(); err != nil {
+		global.Logger.Fatal("config validate fail", zap.String("path", configFilePath), zap.Error(err))
 	}
 	global.Logger.Info("config load finish", zap.String("path", configFilePath))
 

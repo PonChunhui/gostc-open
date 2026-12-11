@@ -1,6 +1,8 @@
 package frp
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"gopkg.in/yaml.v3"
 	cache2 "server/repository/cache"
@@ -141,7 +143,7 @@ func VisitorTunnel(c *gin.Context) {
 	key := c.Query("key")
 	result, err := svr.VisitorTunnel(key)
 	if err != nil {
-		_ = c.Error(err)
+		visitorConfigError(c, err)
 		return
 	}
 	marshal, _ := yaml.Marshal(result)
@@ -152,9 +154,20 @@ func VisitorP2P(c *gin.Context) {
 	key := c.Query("key")
 	result, err := svr.VisitorP2P(key)
 	if err != nil {
-		_ = c.Error(err)
+		visitorConfigError(c, err)
 		return
 	}
 	marshal, _ := yaml.Marshal(result)
 	_, _ = c.Writer.Write(marshal)
+}
+
+// visitorConfigError visitor 配置拉取失败必须返回非 200 + 错误信息：
+// 旧行为 c.Error 后返回 200 空 body，客户端 YAML 解析空 body 得到零值配置且无错误，
+// 会静默用空配置重建 visitor。banned → 403，其余（key 无效/凭据缺失等）→ 404。
+func visitorConfigError(c *gin.Context, err error) {
+	status := http.StatusNotFound
+	if err.Error() == "banned" {
+		status = http.StatusForbidden
+	}
+	c.JSON(status, gin.H{"code": 1, "msg": err.Error()})
 }

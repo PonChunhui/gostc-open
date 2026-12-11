@@ -20,26 +20,15 @@ func (s *service) VisitorTunnel(key string) (TunnelConfig, error) {
 
 	auth, err := db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(tunnel.Code)).First()
 	if auth == nil {
+		if err == nil {
+			err = errors.New("tunnel auth not found")
+		}
 		return TunnelConfig{}, err
 	}
 
-	serverAddr, serverPort := tunnel.Node.GetAddress()
 	return TunnelConfig{
-		Common: v1.ClientCommonConfig{
-			Auth: v1.AuthClientConfig{
-				Token: tunnel.NodeCode,
-			},
-			ServerAddr: serverAddr,
-			ServerPort: serverPort,
-			Transport: v1.ClientTransportConfig{
-				Protocol: tunnel.Node.Protocol,
-			},
-			Metadatas: map[string]string{
-				"user":     auth.User,
-				"password": auth.Password,
-			},
-			LoginFailExit: new(bool),
-		},
+		// R1：共享 visitorCommon（WireProtocol/TLS 对齐托管侧；不注入 ClientID，B1）。
+		Common: visitorCommon(tunnel.Node, *auth),
 		STCP: v1.STCPVisitorConfig{
 			VisitorBaseConfig: v1.VisitorBaseConfig{
 				Name: tunnel.Code + "_visitorstcp",

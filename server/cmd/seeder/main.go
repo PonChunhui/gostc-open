@@ -194,6 +194,20 @@ func seed() {
 			continue
 		}
 		tunnelCodes = append(tunnelCodes, code)
+		// 连接凭据（visitor 接口与托管侧 metas 依赖）；注意健康类型与授权类型常量值不同，需映射。
+		authType := map[int]int{
+			model.TUNNEL_HEALTH_TYPE_HOST:    model.GOST_TUNNEL_TYPE_HOST,
+			model.TUNNEL_HEALTH_TYPE_FORWARD: model.GOST_TUNNEL_TYPE_FORWARD,
+			model.TUNNEL_HEALTH_TYPE_PROXY:   model.GOST_TUNNEL_TYPE_PROXY,
+			model.TUNNEL_HEALTH_TYPE_TUNNEL:  model.GOST_TUNNEL_TYPE_TUNNEL,
+			model.TUNNEL_HEALTH_TYPE_P2P:     model.GOST_TUNNEL_TYPE_P2P,
+		}[s.typ]
+		_ = db.GostAuth.Create(&model.GostAuth{
+			TunnelType: authType,
+			TunnelCode: code,
+			User:       utils.RandStr(10, utils.AllDict),
+			Password:   utils.RandStr(10, utils.AllDict),
+		})
 		h := &model.GostTunnelHealth{
 			TunnelCode: code, TunnelType: s.typ, UserCode: uc, ClientCode: cc, NodeCode: nc,
 			ClientOnline: s.online, TunnelRegistered: s.reg, BackendReachable: s.reach,
