@@ -12,12 +12,8 @@ import {
   apiAuthBindEmail,
   apiAuthBindPhone,
   apiAuthCdkRedeem,
-  apiAuthCloseOtp,
   apiAuthGenBindEmailCode,
   apiAuthGenBindPhoneCode,
-  apiAuthGenOtp,
-  apiAuthOpenOtp,
-  apiAuthPassword,
   apiAuthUnBindEmail,
   apiAuthUserCheckin,
   apiAuthUserInfo
@@ -43,31 +39,6 @@ const state = ref({
   userInfo: {},
   gost: {},
   notices: [],
-  password: {
-    data: {
-      oldPwd: '',
-      newPwd: '',
-    },
-    dataRules: {
-      oldPwd: requiredRule('请输入原密码'),
-      newPwd: requiredRule('请输入新密码'),
-    },
-    open: false,
-    loading: false,
-  },
-  openOtp: {
-    data: {
-      key: '',
-      value: '',
-    },
-    img: '',
-    open: false,
-    loading: false,
-    genOtpLoading: false,
-  },
-  closeOtp: {
-    loading: false,
-  },
   checkinLoading: false,
   cdk: {
     open: false,
@@ -230,100 +201,6 @@ const clientTunnelObsDateFunc = async (date) => {
   } finally {
 
   }
-}
-
-const logoutFunc = () => {
-  localStore().auth.token = ''
-  localStore().auth.expAt = ''
-  window.location.reload()
-}
-
-const passwordRef = ref()
-const passwordFunc = () => {
-  passwordRef.value.validate(async valid => {
-    if (!valid) {
-      try {
-        state.value.password.loading = true
-        await apiAuthPassword(state.value.password.data)
-        closePwdModal()
-        localStore().auth.expAt = ''
-        localStore().auth.token = ''
-        window.location.reload()
-      } finally {
-        state.value.password.loading = false
-      }
-    }
-  })
-}
-
-const openPwdModal = () => {
-  state.value.password.data = {
-    oldPwd: '',
-    newPwd: '',
-  }
-  state.value.password.open = true
-}
-
-const closePwdModal = () => {
-  state.value.password.open = false
-}
-
-const genOtpFunc = async () => {
-  try {
-    state.value.openOtp.genOtpLoading = true
-    let res = await apiAuthGenOtp()
-    state.value.openOtp.data.key = res.data.key
-    state.value.openOtp.img = res.data.img
-  } finally {
-    state.value.openOtp.genOtpLoading = false
-  }
-}
-
-const otpImageComputed = computed(() => {
-  return 'data:image/png;base64,' + state.value.openOtp.img
-})
-
-const openOtpFunc = async () => {
-  if (!state.value.openOtp.data.value) {
-    $message.create('请输入TOTP工具生成的数字', {
-      type: "warning",
-      closable: true,
-      duration: 1500,
-    })
-  } else {
-    try {
-      state.value.openOtp.loading = true
-      await apiAuthOpenOtp(state.value.openOtp.data)
-      state.value.userInfo.otp = 1
-      appStore().userInfo.otp = 1
-      closeOtpModal()
-    } catch (err) {
-      await genOtpFunc()
-    } finally {
-      state.value.openOtp.loading = false
-    }
-  }
-}
-
-const closeOtpFunc = async () => {
-  try {
-    state.value.closeOtp.loading = true
-    await apiAuthCloseOtp()
-    state.value.userInfo.otp = 2
-    appStore().userInfo.otp = 2
-  } finally {
-    state.value.closeOtp.loading = false
-  }
-}
-
-const openOtpModal = () => {
-  genOtpFunc()
-  state.value.openOtp.data.value = ''
-  state.value.openOtp.open = true
-}
-
-const closeOtpModal = () => {
-  state.value.openOtp.open = false
 }
 
 const checkinFunc = async () => {
@@ -652,32 +529,6 @@ const userInfoResize = (arg) => {
                   <span>每月流量(近30天)：{{ flowFormat(state.gost.monthTrafficUsed) }} / {{ state.gost.monthTrafficLimit > 0 ? state.gost.monthTrafficLimit + ' GB' : '不限' }}</span>
                 </n-space>
               </n-alert>
-
-              <n-divider title-placement="left" style="margin: 18px 0 12px">
-                <span class="section-title">账号操作</span>
-              </n-divider>
-              <n-space :size="20">
-                <n-button text type="info" @click="openPwdModal">修改密码</n-button>
-                <n-button text type="warning" v-if="state.userInfo.otp===2" @click="openOtpModal">
-                  二步验证(未开启)
-                </n-button>
-                <n-popconfirm
-                    v-else
-                    @positive-click="closeOtpFunc"
-                    :positive-button-props="{loading:state.closeOtp.loading}"
-                >
-                  <template #trigger>
-                    <n-button text type="success">二步验证(已开启)</n-button>
-                  </template>
-                  确认关闭吗？
-                </n-popconfirm>
-                <n-popconfirm @positive-click="logoutFunc">
-                  <template #trigger>
-                    <n-button text type="error">退出登录</n-button>
-                  </template>
-                  确认退出吗？
-                </n-popconfirm>
-              </n-space>
             </AppCard>
           </n-el>
         </n-grid-item>
@@ -850,51 +701,6 @@ const userInfoResize = (arg) => {
         </n-grid-item>
       </n-grid>
     </AppCard>
-
-    <Modal
-        :show="state.password.open"
-        title="修改密码"
-        width="400px"
-        confirm-text="保存"
-        cancel-text="取消"
-        :confirm-loading="state.password.loading"
-        @on-confirm="passwordFunc"
-        @on-cancel="closePwdModal"
-        mask-close
-    >
-      <n-form ref="passwordRef" :rules="state.password.dataRules" :model="state.password.data">
-        <n-form-item path="oldPwd" label="原密码">
-          <n-input v-model:value.trim="state.password.data.oldPwd" type="password" show-password-on="click"></n-input>
-        </n-form-item>
-        <n-form-item path="newPwd" label="新密码">
-          <n-input v-model:value.trim="state.password.data.newPwd" type="password" show-password-on="click"></n-input>
-        </n-form-item>
-      </n-form>
-    </Modal>
-
-    <Modal
-        title="二步验证"
-        :show="state.openOtp.open"
-        confirm-text="绑定"
-        width="500px"
-        @on-cancel="closeOtpModal"
-        @on-confirm="openOtpFunc"
-        :confirm-loading="state.openOtp.loading"
-    >
-      <n-grid :x-gap="12" :y-gap="12" :cols="2">
-        <n-grid-item :span="6">
-          <div style="display: flex;align-items: center;justify-content: center">
-            <img alt="" style="width: 100%;max-width:200px;object-fit: fill" :src="otpImageComputed">
-          </div>
-        </n-grid-item>
-        <n-grid-item :span="18">
-          <span>请使用任意二步验证APP或者支持二步验证的密码管理软件扫描左侧二维码添加本站。扫描完成后请填写二步验证APP给出的6位验证码以开启二步验证。</span>
-          <br>
-          <br>
-          <n-input placeholder="TOTP验证码" v-model:value="state.openOtp.data.value"></n-input>
-        </n-grid-item>
-      </n-grid>
-    </Modal>
 
     <Modal
         title="绑定邮箱"

@@ -1,6 +1,7 @@
 <script setup>
 import MenuCollapsed from "./MenuCollapsed.vue";
 import MenuSearch from "./MenuSearch.vue";
+import UserMenu from "./UserMenu.vue";
 import {NButton, NIcon, useThemeVars} from "naive-ui"
 import {appStore} from "../../store/app.js";
 import {computed, onMounted, onUnmounted, ref} from "vue";
@@ -34,28 +35,6 @@ const onGlobalKeydown = (e) => {
 }
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
-
-// 用户菜单
-const avatarInitial = computed(() => (appStore().userInfo.account || 'U').trim().charAt(0).toUpperCase())
-const isAdmin = computed(() => appStore().userInfo.admin === 1)
-const userOptions = [
-  {label: '个人仪表盘', key: 'dashboard'},
-  {type: 'divider', key: 'd1'},
-  {label: '退出登录', key: 'logout'},
-]
-const onUserSelect = (key) => {
-  if (key === 'dashboard') {
-    router.push({name: 'Dashboard'})
-  } else if (key === 'logout') {
-    logoutFunc()
-  }
-}
-
-const logoutFunc = () => {
-  localStore().auth.token = ''
-  localStore().auth.expAt = ''
-  window.location.reload()
-}
 </script>
 
 <template>
@@ -104,23 +83,8 @@ const logoutFunc = () => {
           </n-icon>
         </template>
       </n-button>
-      <!--  用户菜单  -->
-      <n-dropdown v-if="localStore().auth.token" trigger="click" :options="userOptions" @select="onUserSelect">
-        <div class="header-user">
-          <n-avatar round :size="30" class="user-avatar">{{ avatarInitial }}</n-avatar>
-          <span v-if="appStore().width >= 500" class="user-account">{{ appStore().userInfo.account }}</span>
-          <n-tag v-if="appStore().width >= 500" size="small" :bordered="false"
-                 :type="isAdmin ? 'info' : 'default'">
-            {{ isAdmin ? '管理员' : '用户' }}
-          </n-tag>
-          <n-icon :size="14">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </n-icon>
-        </div>
-      </n-dropdown>
+      <!--  用户菜单（含账户操作：修改密码/二步验证/退出登录）  -->
+      <UserMenu v-if="localStore().auth.token"/>
     </div>
 
     <MenuSearch v-model:show="searchOpen"/>
@@ -160,36 +124,6 @@ const logoutFunc = () => {
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-
-  .header-user {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 8px;
-    border-radius: var(--border-radius, 8px);
-    cursor: pointer;
-    user-select: none;
-    transition: background-color .2s ease;
-
-    &:hover {
-      background-color: rgba(128, 128, 128, .12);
-    }
-
-    .user-avatar {
-      background-color: var(--primary-color, #2299dd);
-      color: #fff;
-      font-weight: 600;
-      flex-shrink: 0;
-    }
-
-    .user-account {
-      max-width: 120px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 13px;
-    }
   }
 }
 </style>
