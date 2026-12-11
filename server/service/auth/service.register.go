@@ -2,6 +2,8 @@ package service
 
 import (
 	"errors"
+	"regexp"
+
 	"go.uber.org/zap"
 	"server/model"
 	"server/pkg/utils"
@@ -9,6 +11,9 @@ import (
 	cache2 "server/repository/cache"
 	"server/repository/query"
 )
+
+// registerEmailRegexp 注册邮箱格式校验（与前端规则一致）。
+var registerEmailRegexp = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 type RegisterReq struct {
 	Account      string `binding:"required" json:"account" label:"账号"`
@@ -40,6 +45,10 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 		}
 		if !cache2.ValidCaptcha(req.CaptchaKey, req.CaptchaValue, true) {
 			return errors.New("验证码错误")
+		}
+		// 图形验证码注册模式：邮箱选填，填写则校验格式（绑定时再查唯一性）。
+		if req.Email != "" && !registerEmailRegexp.MatchString(req.Email) {
+			return errors.New("邮箱格式错误")
 		}
 	} else {
 		// 邮箱/短信验证任选其一通过即可；提供了凭证的通道必须完整校验
@@ -94,7 +103,9 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 		if user != nil {
 			return errors.New("该账号已被注册")
 		}
-		if emailVerified {
+		// 邮箱绑定：验证通道注册=已验证邮箱；图形验证码注册=选填邮箱（未验证，仅格式+唯一性校验）。
+		bindEmail := emailVerified || (!emailOn && !smsOn && req.Email != "")
+		if bindEmail {
 			if exist, _ := tx.SystemUserEmail.Where(tx.SystemUserEmail.Email.Eq(req.Email)).First(); exist != nil {
 				return errors.New("该邮箱已被其他账号绑定")
 			}
@@ -127,7 +138,7 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 			log.Error("注册账号失败", zap.Error(err))
 			return errors.New("注册失败，请联系管理员")
 		}
-		if emailVerified {
+		if bindEmail {
 			if err = tx.SystemUserEmail.Create(&model.SystemUserEmail{
 				Email:    req.Email,
 				UserCode: newUser.Code,

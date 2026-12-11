@@ -15,4 +15,6 @@ func InitFrpClientCfg(group *gin.RouterGroup) {
 	g.POST("enable", frp_client_cfg.Enable)
 	g.POST("delete", frp_client_cfg.Delete)
 	g.POST("page", frp_client_cfg.Page)
+	// R7：下发前静态校验（限流防解析滥用；纯静态无副作用）
+	g.POST("verify", middleware.IpLimiter, frp_client_cfg.Verify)
 }

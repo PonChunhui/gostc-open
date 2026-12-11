@@ -43,6 +43,9 @@ func newFrpClientCfg(db *gorm.DB, opts ...gen.DOOption) frpClientCfg {
 	_frpClientCfg.ContentType = field.NewString(tableName, "content_type")
 	_frpClientCfg.ClientCode = field.NewString(tableName, "client_code")
 	_frpClientCfg.UserCode = field.NewString(tableName, "user_code")
+	_frpClientCfg.ApplyError = field.NewString(tableName, "apply_error")
+	_frpClientCfg.ApplyErrorAt = field.NewInt64(tableName, "apply_error_at")
+	_frpClientCfg.ApplyErrorTag = field.NewString(tableName, "apply_error_tag")
 	_frpClientCfg.Client = frpClientCfgBelongsToClient{
 		db: db.Session(&gorm.Session{}),
 
@@ -76,23 +79,26 @@ func newFrpClientCfg(db *gorm.DB, opts ...gen.DOOption) frpClientCfg {
 type frpClientCfg struct {
 	frpClientCfgDo
 
-	ALL         field.Asterisk
-	Id          field.Int
-	Code        field.String // code
-	AllowEdit   field.Int    // 是否可编辑
-	AllowDel    field.Int    // 是否可删除
-	Version     field.Int64
-	CreatedAt   field.Time
-	UpdatedAt   field.Time
-	Name        field.String // 名称
-	Enable      field.Int    // 启用状态
-	Address     field.String // 访问地址(仅提示作用)
-	Platform    field.String // FRP平台(仅提示作用)
-	Content     field.String // 配置内容
-	ContentType field.String // 配置类型
-	ClientCode  field.String // 客户端编号
-	UserCode    field.String // 用户编号
-	Client      frpClientCfgBelongsToClient
+	ALL           field.Asterisk
+	Id            field.Int
+	Code          field.String // code
+	AllowEdit     field.Int    // 是否可编辑
+	AllowDel      field.Int    // 是否可删除
+	Version       field.Int64
+	CreatedAt     field.Time
+	UpdatedAt     field.Time
+	Name          field.String // 名称
+	Enable        field.Int    // 启用状态
+	Address       field.String // 访问地址(仅提示作用)
+	Platform      field.String // FRP平台(仅提示作用)
+	Content       field.String // 配置内容
+	ContentType   field.String // 配置类型
+	ClientCode    field.String // 客户端编号
+	UserCode      field.String // 用户编号
+	ApplyError    field.String // 最近应用失败原因
+	ApplyErrorAt  field.Int64  // 最近应用失败时间
+	ApplyErrorTag field.String // 失败对应内容版本tag
+	Client        frpClientCfgBelongsToClient
 
 	User frpClientCfgBelongsToUser
 
@@ -126,6 +132,9 @@ func (f *frpClientCfg) updateTableName(table string) *frpClientCfg {
 	f.ContentType = field.NewString(table, "content_type")
 	f.ClientCode = field.NewString(table, "client_code")
 	f.UserCode = field.NewString(table, "user_code")
+	f.ApplyError = field.NewString(table, "apply_error")
+	f.ApplyErrorAt = field.NewInt64(table, "apply_error_at")
+	f.ApplyErrorTag = field.NewString(table, "apply_error_tag")
 
 	f.fillFieldMap()
 
@@ -142,7 +151,7 @@ func (f *frpClientCfg) GetFieldByName(fieldName string) (field.OrderExpr, bool) 
 }
 
 func (f *frpClientCfg) fillFieldMap() {
-	f.fieldMap = make(map[string]field.Expr, 17)
+	f.fieldMap = make(map[string]field.Expr, 20)
 	f.fieldMap["id"] = f.Id
 	f.fieldMap["code"] = f.Code
 	f.fieldMap["allow_edit"] = f.AllowEdit
@@ -158,6 +167,9 @@ func (f *frpClientCfg) fillFieldMap() {
 	f.fieldMap["content_type"] = f.ContentType
 	f.fieldMap["client_code"] = f.ClientCode
 	f.fieldMap["user_code"] = f.UserCode
+	f.fieldMap["apply_error"] = f.ApplyError
+	f.fieldMap["apply_error_at"] = f.ApplyErrorAt
+	f.fieldMap["apply_error_tag"] = f.ApplyErrorTag
 
 }
 

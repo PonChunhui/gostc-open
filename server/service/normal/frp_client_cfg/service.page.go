@@ -25,6 +25,9 @@ type Item struct {
 	Platform string     `json:"platform"`
 	Enable   int        `json:"enable"`
 	Client   ItemClient `json:"client"`
+	// 配置隧道增强期2：应用失败归因（永久性，需修改配置后重新保存）
+	ApplyError   string `json:"applyError"`
+	ApplyErrorAt int64  `json:"applyErrorAt"`
 }
 
 type ItemClient struct {
@@ -60,6 +63,8 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 			Address:  cfg.Address,
 			Platform: cfg.Platform,
 			Enable:   cfg.Enable,
+			ApplyError:   cfg.ApplyError,
+			ApplyErrorAt: cfg.ApplyErrorAt,
 			Client: ItemClient{
 				Code:   cfg.ClientCode,
 				Name:   cfg.Client.Name,

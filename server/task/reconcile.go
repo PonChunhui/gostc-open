@@ -96,6 +96,8 @@ func reconcileExpectedState() {
 			continue // 陈旧上报不参与比对
 		}
 		expected := engine.ClientExpectedState(db, code)
+		// 配置隧道增强期2：应用失败豁免的 cfg 既不补推也不按"多余"清理（避免误删旧实例/误报漂移）。
+		applyFailed := engine.ClientCfgApplyFailed(db, code)
 		drift := false
 		for key, exp := range expected {
 			if tag, present := applied[key]; !present || tag != exp.Tag {
@@ -104,6 +106,9 @@ func reconcileExpectedState() {
 			}
 		}
 		for key := range applied {
+			if applyFailed[key] {
+				continue
+			}
 			if _, present := expected[key]; !present {
 				drift = true
 				engine.ClientRemoveByKey(code, key)

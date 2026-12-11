@@ -3,11 +3,13 @@ package service
 import (
 	"errors"
 	"go.uber.org/zap"
+	"server/global"
 	"server/model"
 	"server/pkg/jwt"
 	"server/pkg/utils"
 	"server/repository"
 	"server/repository/query"
+	"server/service/common/cfgverify"
 	"server/service/engine"
 )
 
@@ -21,6 +23,12 @@ type CreateReq struct {
 }
 
 func (service *service) Create(claims jwt.Claims, req CreateReq) error {
+	// R7 保存门禁（默认关）：开启时静态校验失败阻断保存。
+	if global.Config.FrpCfg.VerifyOnSave {
+		if msg := cfgverify.VerifyForSave(req.Type, req.Content); msg != "" {
+			return errors.New(msg)
+		}
+	}
 	db, _, log := repository.Get("")
 	return db.Transaction(func(tx *query.Query) error {
 		user, _ := tx.SystemUser.Where(tx.SystemUser.Code.Eq(claims.Code)).First()

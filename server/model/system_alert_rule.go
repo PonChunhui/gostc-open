@@ -9,6 +9,7 @@ const (
 	ALERT_EVENT_CERT_EXPIRE   = "cert_expire"   // 证书即将到期
 	ALERT_EVENT_PUSH_FAILED     = "push_failed"     // 一期 FR4：配置推送重试耗尽，待对账自愈
 	ALERT_EVENT_REVIEW_HIT      = "review_hit"      // P8：隧道内容审查命中
+	ALERT_EVENT_CFG_APPLY_FAILED = "cfg_apply_failed" // 配置隧道增强期2：原生配置应用失败（永久性，需用户修改配置）
 )
 
 // 告警目标范围。

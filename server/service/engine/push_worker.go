@@ -135,10 +135,25 @@ func (w *pushWorker) retire() {
 }
 
 func (w *pushWorker) execute(task pushTask) {
-	if err := utils.Retry(task.fn, 5, time.Second*5); err != nil {
+	// 配置隧道增强期2：首试即分类——应用层永久性失败（apply_error 前缀）不重试、
+	// 不入对账队列，落库归因+一次性告警；传输层/其他错误维持既有重试语义（合计 6 次尝试）。
+	err := task.fn()
+	if err == nil {
+		notePushSuccess(task.kind, task.code)
+		return
+	}
+	if isCfgApplyError(err) {
+		global.Logger.Warn("cfg apply failed (permanent), no retry/reconcile",
+			zap.String("kind", task.kind), zap.String("code", task.code), zap.Error(err))
+		noteCfgApplyFailure(task.code, err)
+		return
+	}
+	if err = utils.Retry(task.fn, 5, time.Second*5); err != nil {
 		global.Logger.Error("push retry exhausted, enqueue reconcile",
 			zap.String("kind", task.kind), zap.String("code", task.code), zap.Error(err))
 		cache.EnqueuePush(task.kind, task.code)
 		alertPushFailed(task.kind, task.code, err)
+		return
 	}
+	notePushSuccess(task.kind, task.code)
 }

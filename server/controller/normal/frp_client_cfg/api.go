@@ -83,3 +83,12 @@ func Page(c *gin.Context) {
 	list, total := svr.Page(middleware.GetClaims(c), req)
 	bean.Response.OkData(c, bean.NewPage(list, total))
 }
+
+func Verify(c *gin.Context) {
+	var req service.VerifyReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	bean.Response.OkData(c, svr.Verify(middleware.GetClaims(c), req))
+}
