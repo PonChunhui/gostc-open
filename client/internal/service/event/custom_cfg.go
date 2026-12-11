@@ -30,7 +30,10 @@ func CustomCfgHandle(client *arpc.Client, callback func(key, updateTag string), 
 		}
 
 		if err := ApplyCustomCfg(req); err != nil {
-			_ = c.Write(err.Error())
+			// 配置隧道增强期2：应用层失败（多为配置本身错误，永久性）加前缀，
+			// 服务端据此分类为不可重试——落库归因+一次性告警，不再无限重试/对账重推。
+			// 旧服务端仅把前缀当普通错误文本，行为不劣化。
+			_ = c.Write("apply_error: " + err.Error())
 			return
 		}
 		// F：应用成功后持久化原始请求，供离线启动回放。

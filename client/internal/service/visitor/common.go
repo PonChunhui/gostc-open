@@ -1,6 +1,8 @@
 package service
 
 import (
+	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -33,4 +35,26 @@ var visitorHTTPClient = &http.Client{Timeout: 10 * time.Second}
 func configSig(v any) string {
 	b, _ := yaml.Marshal(v)
 	return string(b)
+}
+
+// readConfigResponse 校验配置拉取响应：非 200 或空 body 必须报错。
+// 旧服务端出错时返回 200 空 body，YAML 解析空 body 得到零值配置且无错误，
+// 会静默用空配置重建 visitor；此处显式拦截，刷新路径保持旧配置继续运行。
+func readConfigResponse(response *http.Response) ([]byte, error) {
+	defer response.Body.Close()
+	bytes, err := io.ReadAll(response.Body)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode != http.StatusOK {
+		snippet := string(bytes)
+		if len(snippet) > 200 {
+			snippet = snippet[:200]
+		}
+		return nil, fmt.Errorf("配置拉取失败: HTTP %d: %s", response.StatusCode, snippet)
+	}
+	if len(bytes) == 0 {
+		return nil, fmt.Errorf("配置拉取失败: 服务端返回空配置（HTTP 200）")
+	}
+	return bytes, nil
 }

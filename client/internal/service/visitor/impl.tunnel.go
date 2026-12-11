@@ -8,7 +8,6 @@ import (
 	"gopkg.in/yaml.v3"
 	"gostc-sub/internal/common"
 	service2 "gostc-sub/internal/service"
-	"io"
 	"os"
 	"time"
 )
@@ -152,8 +151,7 @@ func (svc *Tunnel) loadConfig(url string) (result TunnelConfig, err error) {
 	if err != nil {
 		return result, err
 	}
-	defer response.Body.Close()
-	bytes, err := io.ReadAll(response.Body)
+	bytes, err := readConfigResponse(response)
 	if err != nil {
 		return result, err
 	}
