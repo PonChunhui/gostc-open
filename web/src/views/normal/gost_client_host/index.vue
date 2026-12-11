@@ -692,6 +692,9 @@ const operatorRenderLabel = (option) => {
             </n-form-item>
             <n-form-item :label="t('advanced.healthCheckMaxFailed')">
               <n-input-number v-model:value="state.advanced.healthCheckMaxFailed" :min="0"/>
+              <template #feedback>
+                <span style="font-size:0.85em;opacity:0.7">{{ t('advanced.healthCheckMaxFailedHint') }}</span>
+              </template>
             </n-form-item>
           </n-collapse-item>
         </n-collapse>

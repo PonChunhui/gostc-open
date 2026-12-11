@@ -87,7 +87,14 @@ onBeforeMount(() => {
 
 onBeforeUpdate(() => {
   state.value.size = props.size
-  result.value = props.default
+  // 修复：此处原先每次重渲染都 result.value = props.default——父组件内联 @onChange
+  // 箭头函数每次渲染换新引用触发子组件更新，导致输入一个字符立即被重置（无法填写）。
+  // 默认值只在挂载时应用；父组件编程式修改 default 由下方 watch 跟随。
+})
+
+// 父组件编程式变更 default（如重置按钮）时跟随；用户输入不改变 default，不受影响。
+watch(() => props.default, (v) => {
+  result.value = v
 })
 
 const styleComputed = computed(() => {

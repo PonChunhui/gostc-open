@@ -12,7 +12,7 @@ import {useTableBatch, runBatch} from "../../../utils/useTableBatch.js";
 const {t} = useI18n()
 const {checkedKeys, onCheck, clear} = useTableBatch()
 
-const eventTypes = ['tunnel_down', 'tunnel_up', 'node_offline', 'traffic_exhaust', 'cert_expire', 'review_hit']
+const eventTypes = ['tunnel_down', 'tunnel_up', 'node_offline', 'traffic_exhaust', 'cert_expire', 'review_hit', 'push_failed', 'cfg_apply_failed']
 const eventOptions = computed(() => eventTypes.map(e => ({key: e, value: t('alert.event_' + e)})))
 const eventText = (e) => t('alert.event_' + e)
 const targetText = (k) => ({1: t('alert.targetAll'), 2: t('alert.targetNode'), 3: t('alert.targetTunnel'), 4: t('alert.targetClient')}[k] || t('common.unknown'))

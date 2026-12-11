@@ -132,6 +132,17 @@ const registerRules = computed(() => {
     rules.phoneCode = {...requiredRule('请输入短信验证码'), key: 'phoneCode'}
   } else {
     rules.captchaValue = {...requiredRule('请输入验证码'), key: 'captchaValue'}
+    // 图形验证码注册模式：邮箱选填，仅校验格式
+    rules.email = [{
+      key: 'email',
+      trigger: ['blur', 'input'],
+      validator: (rule, value) => {
+        if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+          return new Error('邮箱格式错误')
+        }
+        return true
+      }
+    }]
   }
   return rules
 })
@@ -397,6 +408,8 @@ const registerFunc = () => {
         } else {
           payload.captchaKey = d.captchaKey
           payload.captchaValue = d.captchaValue
+          // 图形验证码注册模式：邮箱选填，随注册提交绑定
+          if (d.email) payload.email = d.email
         }
         await apiAuthRegister(payload)
         $message.create('注册成功', {
@@ -662,6 +675,14 @@ onBeforeMount(() => {
                     placeholder="手机号"
                 >
                   <template #prefix><HomeIcon name="phone" :size="16" class="input-icon"/></template>
+                </n-input>
+              </n-form-item>
+              <n-form-item v-if="activeChannel === ''" path="email" label="邮箱（选填）">
+                <n-input
+                    v-model:value="state.register.data.email"
+                    placeholder="选填，用于接收通知与找回密码"
+                >
+                  <template #prefix><HomeIcon name="mail" :size="16" class="input-icon"/></template>
                 </n-input>
               </n-form-item>
               <n-form-item path="captchaValue" label="验证码">

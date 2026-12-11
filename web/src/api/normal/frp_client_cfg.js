@@ -51,3 +51,11 @@ export const apiNormalFrpClientCfgDelete = (data) => {
         data
     })
 }
+
+export const apiNormalFrpClientCfgVerify = (data) => {
+    return request.request({
+        url: `${baseUrl}/verify`,
+        method: 'POST',
+        data
+    })
+}

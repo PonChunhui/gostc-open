@@ -5,6 +5,8 @@ import {apiNormalFrpClientCfgCreate} from "../../../api/normal/frp_client_cfg.js
 import {requiredRule} from "../../../utils/formDataRule.js";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
 import AppCard from "../../../layout/components/AppCard.vue";
+import CfgVerify from "../../../components/CfgVerify.vue";
+import CfgEditor from "../../../components/CfgEditor.vue";
 import {NSpace} from "naive-ui";
 import Online from "../../../icon/online.vue";
 
@@ -24,6 +26,7 @@ const state = ref({
   },
   loading: true,
   clients: [],
+  verifyErrorLine: 0,
 })
 
 const createRef = ref()
@@ -124,8 +127,10 @@ onBeforeMount(() => {
           ></n-select>
         </n-form-item>
         <n-form-item path="content" label="配置内容(兼容INI/TOML)">
-          <n-input type="textarea" :autosize="{minRows:10,maxRows:20}" v-model:value="state.data.content"></n-input>
+          <CfgEditor v-model:content="state.data.content" :type="state.data.type" :error-line="state.verifyErrorLine"/>
         </n-form-item>
+        <CfgVerify :type="state.data.type" :content="state.data.content || ''"
+                   @verified="res => state.verifyErrorLine = res.ok ? 0 : (res.errors?.[0]?.line || 0)"/>
       </n-form>
       <n-space>
         <n-button size="small" @click="back" :focusable="false">取消</n-button>

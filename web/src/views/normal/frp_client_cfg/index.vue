@@ -1,5 +1,7 @@
 <script setup>
 import {h, onBeforeMount, ref} from "vue";
+import {useI18n} from "vue-i18n";
+import moment from "moment";
 import {
   apiNormalFrpClientCfgDelete,
   apiNormalFrpClientCfgEnable,
@@ -12,6 +14,8 @@ import SearchCard from "../../../layout/components/SearchCard.vue";
 import SearchItem from "../../../layout/components/SearchItem.vue";
 import router from "../../../router/index.js";
 import Modal from "../../../components/Modal.vue";
+import CfgVerify from "../../../components/CfgVerify.vue";
+import CfgEditor from "../../../components/CfgEditor.vue";
 import {requiredRule} from "../../../utils/formDataRule.js";
 import {NButton, NPopconfirm, NSpace} from "naive-ui";
 import Empty from "../../../components/Empty.vue";
@@ -20,6 +24,8 @@ import Online from "../../../icon/online.vue";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
 import {appStore} from "../../../store/app.js";
 import {goToUrl} from "../../../utils/browser.js";
+
+const {t} = useI18n();
 
 const state = ref({
   table: {
@@ -48,8 +54,13 @@ const state = ref({
     },
     open: false,
     loading: false,
+    verifyErrorLine: 0,
   },
   clients: [],
+  applyError: {
+    open: false,
+    row: null,
+  },
   migrate: {
     open: false,
     data: {
@@ -86,6 +97,7 @@ const openCreate = () => {
 
 const openUpdate = (row) => {
   state.value.update.data = JSON.parse(JSON.stringify(row))
+  state.value.update.verifyErrorLine = 0
   state.value.update.open = true
 }
 
@@ -170,6 +182,18 @@ const operatorOptions = [
     func: openMigrateModal,
   },
 ]
+
+// 配置隧道增强期2：应用失败详情（永久性失败归因，修改配置保存后自动清除）
+const openApplyError = (row) => {
+  state.value.applyError.row = row
+  state.value.applyError.open = true
+}
+const closeApplyError = () => {
+  state.value.applyError.open = false
+}
+const applyErrorTime = (ts) => {
+  return ts ? moment.unix(ts).format('YYYY-MM-DD HH:mm:ss') : '-'
+}
 const operatorSelect = (key, row) => {
   for (let i = 0; i < operatorOptions.length; i++) {
     if (operatorOptions[i].key === key) {
@@ -252,6 +276,11 @@ const operatorRenderLabel = (option) => {
               <n-space justify="space-between">
                 <span style="font-weight: bold">{{ row.name }}</span>
                 <div style="display: flex;justify-content: center">
+                  <n-tag v-if="row.applyError" size="small" type="error" bordered
+                         style="cursor: pointer; margin-right: 4px"
+                         @click="openApplyError(row)">
+                    {{ t('cfgApplyError.badge') }}
+                  </n-tag>
                   <n-tooltip v-if="row?.warnMsg">
                     <template #trigger>
                       <Alert :size="20"></Alert>
@@ -349,9 +378,11 @@ const operatorRenderLabel = (option) => {
           ></n-select>
         </n-form-item>
         <n-form-item path="content" label="配置内容(兼容INI/TOML)">
-          <n-input type="textarea" :autosize="{minRows:10,maxRows:20}"
-                   v-model:value="state.update.data.content"></n-input>
+          <CfgEditor v-model:content="state.update.data.content" :type="state.update.data.type"
+                     :error-line="state.update.verifyErrorLine"/>
         </n-form-item>
+        <CfgVerify :type="state.update.data.type" :content="state.update.data.content || ''"
+                   @verified="res => state.update.verifyErrorLine = res.ok ? 0 : (res.errors?.[0]?.line || 0)"/>
       </n-form>
     </Modal>
 
@@ -379,6 +410,25 @@ const operatorRenderLabel = (option) => {
           ></n-select>
         </n-form-item>
       </n-form>
+    </Modal>
+
+    <Modal
+        :title="t('cfgApplyError.title')"
+        :show="state.applyError.open"
+        :confirm-text="t('cfgApplyError.close')"
+        @on-confirm="closeApplyError"
+        @on-cancel="closeApplyError"
+    >
+      <template v-if="state.applyError.row">
+        <n-alert type="error" :bordered="false" style="margin-bottom: 8px">
+          {{ t('cfgApplyError.hint') }}
+        </n-alert>
+        <div style="margin-bottom: 6px; opacity: 0.7; font-size: 0.9em">
+          {{ t('cfgApplyError.time') }}: {{ applyErrorTime(state.applyError.row.applyErrorAt) }}
+        </div>
+        <n-code :code="state.applyError.row.applyError" language="text" word-wrap
+                style="max-height: 300px; overflow: auto"/>
+      </template>
     </Modal>
   </div>
 </template>
