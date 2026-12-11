@@ -14,6 +14,8 @@
   - [故障转移场景与入口跟随](product/故障转移场景与入口跟随.md)
   - [隧道审查产品文档](product/隧道审查-产品文档.md)
   - [隧道审查 PRD](product/隧道审查-PRD.md)
+  - [frp 0.72 能力对齐与体验增强 PRD（v0.2 复审通过）](product/frp0.72能力补齐与体验增强-PRD.md)
+  - [frp 0.72 PRD 评审意见](product/frp0.72能力补齐与体验增强-评审意见.md)
 - 常见案例
   - [DeepSeek Harness AI-HUB 插件移动端公网直连](cases/ai-hub-mobile.md)
 - [常见问题](faq.md)
