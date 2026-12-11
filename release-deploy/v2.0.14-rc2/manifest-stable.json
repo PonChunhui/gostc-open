@@ -1,0 +1,68 @@
+{
+ "tag": "v2.0.14-rc2",
+ "version": "v2.0.14-rc2",
+ "channel": "stable",
+ "releaseNote": "v2.0.14-rc2：frp 0.72 能力对齐（visitor 协议对齐/系统CA联动）、配置隧道增强（下发前校验/应用失败归因/CodeMirror 编辑器）、注册邮箱选填、搜索输入修复、目录权限与 visitor 错误响应修复。",
+ "items": [
+  {
+   "name": "gostc-cli-windows-amd64.exe",
+   "platform": "windows",
+   "arch": "amd64",
+   "sha256": "a854a28526233ab4b89c54d4910a044add1b4a722148698a83e5fdb5c605a5b4",
+   "size": 34163200,
+   "cvEnable": true,
+   "desc": "Windows 命令行客户端（amd64）",
+   "url": "https://gostc.shop/api/v1/public/download/file?name=gostc-cli-windows-amd64.exe"
+  },
+  {
+   "name": "gostc-cli-linux-amd64",
+   "platform": "linux",
+   "arch": "amd64",
+   "sha256": "10549e05cd36e147e3baf156a2bc4efc80f67098b2910b7351a4a8c53f2d6e7f",
+   "size": 33996960,
+   "cvEnable": true,
+   "desc": "Linux 命令行客户端（amd64）",
+   "url": "https://gostc.shop/api/v1/public/download/file?name=gostc-cli-linux-amd64"
+  },
+  {
+   "name": "gostc-cli-linux-arm64",
+   "platform": "linux",
+   "arch": "arm64",
+   "sha256": "87a7f638e2126777fc59ee817be9528267dba32deee829615c65d25d25698c3f",
+   "size": 30671008,
+   "cvEnable": true,
+   "desc": "Linux 命令行客户端（arm64）",
+   "url": "https://gostc.shop/api/v1/public/download/file?name=gostc-cli-linux-arm64"
+  },
+  {
+   "name": "gostc-cli-darwin-amd64",
+   "platform": "darwin",
+   "arch": "amd64",
+   "sha256": "db090aff5cd72121fd931abf01591c00395e4f992c748affc88827c02063f6bd",
+   "size": 34319728,
+   "cvEnable": true,
+   "desc": "macOS 命令行客户端（Intel）",
+   "url": "https://gostc.shop/api/v1/public/download/file?name=gostc-cli-darwin-amd64"
+  },
+  {
+   "name": "gostc-cli-darwin-arm64",
+   "platform": "darwin",
+   "arch": "arm64",
+   "sha256": "1ff1ef2090ab323246a72197460a8aeaf901090351e1b91250ac2c86b3523d2c",
+   "size": 31215522,
+   "cvEnable": true,
+   "desc": "macOS 命令行客户端（Apple Silicon）",
+   "url": "https://gostc.shop/api/v1/public/download/file?name=gostc-cli-darwin-arm64"
+  },
+  {
+   "name": "gostc-gui-windows-amd64.exe",
+   "platform": "windows",
+   "arch": "amd64",
+   "sha256": "35ebbff01d99f10acdfd413b4cf9fbd2e6f771e0441c5e31e2bba6438a8ee8bd",
+   "size": 38412800,
+   "cvEnable": false,
+   "desc": "Windows GUI 客户端（amd64）",
+   "url": "https://gostc.shop/api/v1/public/download/file?name=gostc-gui-windows-amd64.exe"
+  }
+ ]
+}
