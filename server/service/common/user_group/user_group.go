@@ -8,6 +8,7 @@ import (
 	"server/repository"
 	"server/repository/cache"
 	"server/repository/query"
+	"time"
 )
 
 // Load 直查数据库返回用户生效配额：用户组基线 + 用户级覆盖(SystemUserQuota)合并后的副本。
@@ -168,4 +169,35 @@ func LimitsCached(userCode string) cache.UserGroupLimit {
 	}
 	cache.SetUserGroupLimit(userCode, limit)
 	return limit
+}
+
+// ApplyGrant 将发放的用户组应用到用户（纯函数，便于单测；CDK 兑换与套餐订单结算共用）：
+//  1. 已是目标组且永久(GroupExpAt==0) → 保持不变；
+//  2. 永久卡(days==0) → 升级为目标组，永久有效；
+//  3. 已是目标组且未到期 → 在原到期时间上续期；
+//  4. 其他 → 记录回落基准组（当前组永久则以它为基准；当前组本身限时则保留既有基准，防链式升级丢失原免费组），升级为目标组并设置到期时间。
+//
+// 到期回落由 task/cdk_expire.go 承担；调用方保存用户后应失效限额缓存 cache.DelUserGroupLimit。
+func ApplyGrant(user *model.SystemUser, groupCode string, days int, now time.Time) {
+	if user.GroupCode == groupCode && user.GroupExpAt == 0 {
+		return
+	}
+	if days == 0 {
+		user.GroupCode = groupCode
+		user.GroupExpAt = 0
+		user.PrevGroupCode = ""
+		return
+	}
+	if user.GroupCode == groupCode && user.GroupExpAt > now.Unix() {
+		user.GroupExpAt += int64(days) * 86400
+		return
+	}
+	if user.GroupExpAt > 0 {
+		// 当前组本身是限时组（链式升级 / 同组已过期重发）：保留既有回落基准组，避免丢失最初的免费组。
+	} else {
+		// 当前组是永久组：它成为到期回落基准。
+		user.PrevGroupCode = user.GroupCode
+	}
+	user.GroupCode = groupCode
+	user.GroupExpAt = now.Unix() + int64(days)*86400
 }

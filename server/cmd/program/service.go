@@ -29,6 +29,7 @@ func (p *program) run() {
 	bootstrap.InitPersistence()
 	bootstrap.InitNodeRules()
 	bootstrap.InitMemory()
+	bootstrap.InitPay()
 	bootstrap.InitTodo()
 	bootstrap.InitTask()
 	bootstrap.InitRouter()

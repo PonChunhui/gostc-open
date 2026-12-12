@@ -128,6 +128,39 @@ export const adminRouters = [
                 }
             },
             {
+                path: 'system/plan',
+                name: 'AdminSystemPlan',
+                component: () => import('../../views/admin/system_plan/index.vue'),
+                meta: {
+                    title: '套餐商品',
+                    layout: 'simple',
+                    hidden: 2,
+                    icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M896 256H128c-35 0-64 29-64 64v448c0 35 29 64 64 64h768c35 0 64-29 64-64V320c0-35-29-64-64-64z m0 192H64v-96h832v96z m0 320H64V576h832v192z" fill="#888888"></path></svg>',
+                }
+            },
+            {
+                path: 'pay',
+                name: 'AdminPay',
+                component: () => import('../../views/admin/pay/index.vue'),
+                meta: {
+                    title: '订单管理',
+                    layout: 'simple',
+                    hidden: 2,
+                    icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M832 64H192c-35 0-64 29-64 64v768c0 35 29 64 64 64h640c35 0 64-29 64-64V128c0-35-29-64-64-64z m-64 768H256V192h512v640z M320 320h384v64H320z m0 160h384v64H320z m0 160h256v64H320z" fill="#888888"></path></svg>',
+                }
+            },
+            {
+                path: 'bill',
+                name: 'AdminBill',
+                component: () => import('../../views/admin/bill/index.vue'),
+                meta: {
+                    title: '账单流水',
+                    layout: 'simple',
+                    hidden: 2,
+                    icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M128 832h768v64H64V128h64v704z m128-192l192-192 128 128 256-288 48 42-300 338-132-132-146 146-46-42z" fill="#888888"></path></svg>',
+                }
+            },
+            {
                 path: 'system/cdk',
                 name: 'AdminSystemCdk',
                 component: () => import('../../views/admin/system_cdk/index.vue'),

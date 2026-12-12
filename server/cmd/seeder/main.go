@@ -338,16 +338,54 @@ func seed() {
 		_ = db.SystemCert.Create(c)
 	}
 
+	// ---------- 用户组 + 套餐商品 ----------
+	// 演示双层计费：现金购买套餐商品(SystemPlan)授予用户组权益；积分购买节点套餐。
+	for _, g := range []*model.SystemUserGroup{
+		{Base: model.Base{Code: "free"}, Name: "免费版", IndexValue: 1, Remark: "注册默认组"},
+		{Base: model.Base{Code: "pro"}, Name: "专业版", IndexValue: 10, Remark: "付费会员组"},
+	} {
+		if existing, _ := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(g.Code)).First(); existing == nil {
+			_ = db.SystemUserGroup.Create(g)
+		}
+	}
+	planSpecs := []struct {
+		name  string
+		price int64
+		days  int
+	}{
+		{"专业版月卡", 30, 30},
+		{"专业版季卡", 80, 90},
+		{"专业版年卡", 288, 365},
+	}
+	var monthlyPlanCode string
+	for i, s := range planSpecs {
+		if existing, _ := db.SystemPlan.Where(db.SystemPlan.Name.Eq(s.name)).First(); existing != nil {
+			if i == 0 {
+				monthlyPlanCode = existing.Code
+			}
+			continue
+		}
+		p := &model.SystemPlan{
+			Name: s.name, GroupCode: "pro", Price: decimal.NewFromInt(s.price),
+			DurationDays: s.days, Status: model.PLAN_STATUS_ON, IndexValue: (i + 1) * 10,
+			Remark: "演示套餐商品",
+		}
+		if err := db.SystemPlan.Create(p); err == nil && i == 0 {
+			monthlyPlanCode = p.Code
+		}
+	}
+
 	// ---------- 订单 + 账单 ----------
 	orders := []*model.SystemOrder{
 		{UserCode: userCodes[0], Subject: "余额充值 100 元", Kind: model.ORDER_KIND_RECHARGE, Amount: decimal.NewFromInt(100), Provider: "sandbox", Status: model.ORDER_STATUS_PAID, TradeNo: "SBX100001", PayAt: now - 3600, ExpAt: now + 86400},
 		{UserCode: userCodes[1], Subject: "余额充值 50 元", Kind: model.ORDER_KIND_RECHARGE, Amount: decimal.NewFromInt(50), Provider: "sandbox", Status: model.ORDER_STATUS_PENDING, ExpAt: now + 1800},
-		{UserCode: userCodes[2], Subject: "升级专业版用户组", Kind: model.ORDER_KIND_GROUP, TargetCode: "pro", Amount: decimal.NewFromInt(99), Provider: "sandbox", Status: model.ORDER_STATUS_PAID, TradeNo: "SBX100003", PayAt: now - 7200, ExpAt: now + 86400},
+		{UserCode: userCodes[2], Subject: "专业版月卡", Kind: model.ORDER_KIND_GROUP, TargetCode: monthlyPlanCode, GroupCode: "pro", DurationDays: 30, Amount: decimal.NewFromInt(30), Provider: "sandbox", Status: model.ORDER_STATUS_PAID, TradeNo: "SBX100003", PayAt: now - 7200, ExpAt: now + 86400},
 	}
 	for _, o := range orders {
 		_ = db.SystemOrder.Create(o)
-		if o.Status == model.ORDER_STATUS_PAID {
-			_ = db.SystemBill.Create(&model.SystemBill{UserCode: o.UserCode, OrderCode: o.Code, Kind: "recharge", Amount: o.Amount, BalanceAfter: o.Amount, Remark: o.Subject})
+		// 仅充值订单产生余额账单；套餐购买不改动余额。
+		if o.Status == model.ORDER_STATUS_PAID && o.Kind == model.ORDER_KIND_RECHARGE {
+			_ = db.SystemBill.Create(&model.SystemBill{UserCode: o.UserCode, OrderCode: o.Code, Kind: model.BILL_KIND_RECHARGE, Amount: o.Amount, BalanceAfter: o.Amount, Remark: o.Subject})
 		}
 	}
 

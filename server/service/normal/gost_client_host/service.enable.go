@@ -42,6 +42,8 @@ func (service *service) Enable(claims jwt.Claims, req EnableReq) error {
 	}
 	if host.Enable == 1 {
 		engine.ClientHostConfig(db, host.Code)
+		// 重新启用时补推节点网关域名路由，避免停用期间网关路由缺失导致 404。
+		engine.NodeHostGateway(db, host)
 	} else {
 		engine.ClientRemoveHostConfig(db, *host, host.Node)
 	}

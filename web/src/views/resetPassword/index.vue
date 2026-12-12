@@ -193,7 +193,9 @@ onBeforeMount(() => {
     animation: auth-rise .45s ease both;
 
     :deep(.n-card__content) {
-      padding: 28px;
+      // empty 布局对后代 .n-card__content 强制 padding:0 !important，
+      // 此处需同为 !important 且选择器特异性更高，方能保留卡片内边距
+      padding: 28px !important;
     }
 
     .card-head {
@@ -258,7 +260,7 @@ onBeforeMount(() => {
     padding: 16px;
 
     .auth-card :deep(.n-card__content) {
-      padding: 20px;
+      padding: 20px !important;
     }
   }
 }

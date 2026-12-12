@@ -7,7 +7,6 @@ import (
 	cache2 "server/repository/cache"
 	"server/repository/query"
 	"server/service/common/alert"
-	"server/service/common/certpick"
 	"server/service/engine"
 )
 
@@ -63,21 +62,9 @@ func notePushFailure(p cache2.PushPending) {
 }
 
 // reconcileNodeGateway 重推节点上所有启用 host 隧道的网关路由。
-// ARpcNodeEngine.Ingress 为空操作，故逐条按当前归属重推（与 doSwitch 网关跟随同构）。
+// 收敛到 engine.NodeGatewaySync（与节点注册/创建隧道共用同一入口，按节点网关能力门控）。
 func reconcileNodeGateway(db *query.Query, code string) {
-	node, _ := db.GostNode.Where(db.GostNode.Code.Eq(code)).First()
-	if node == nil {
-		return
-	}
-	hosts, _ := db.GostClientHost.Where(db.GostClientHost.NodeCode.Eq(code), db.GostClientHost.Enable.Eq(1)).Find()
-	for _, h := range hosts {
-		domain := h.GetCustomDomain()
-		if domain == "" {
-			domain = h.DomainPrefix + "." + node.Domain
-		}
-		cert, key := certpick.ForDomain(db, h, domain)
-		engine.NodeAddDomain(db, code, domain, cert, key, h.CustomForceHttps)
-	}
+	engine.NodeGatewaySync(db, code)
 }
 
 // reconcileExpectedState C2/C6：期望态对账兜底。客户端周期上报应用态（key→tag），

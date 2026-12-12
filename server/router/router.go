@@ -8,9 +8,9 @@ import (
 	"server/pkg/logger"
 	"server/pkg/middleware"
 	"server/pkg/rpc_protocol/websocket"
-	routemw "server/router/middleware"
 	"server/router/admin"
 	"server/router/auth"
+	routemw "server/router/middleware"
 	"server/router/normal"
 	"server/router/open"
 	"server/router/public"
@@ -56,6 +56,9 @@ func init() {
 		admin.InitGostNodeRule(adminGroup)
 		admin.InitSystemUser(adminGroup)
 		admin.InitSystemUserGroup(adminGroup)
+		admin.InitSystemPlan(adminGroup)
+		admin.InitPay(adminGroup)
+		admin.InitBill(adminGroup)
 		admin.InitSystemCdk(adminGroup)
 		admin.InitSystemNotice(adminGroup)
 		admin.InitSystemAuditLog(adminGroup)
@@ -99,6 +102,7 @@ func init() {
 		normal.InitMetric(normalGroup)
 		normal.InitCert(normalGroup)
 		normal.InitPay(normalGroup)
+		normal.InitBill(normalGroup)
 		normal.InitApiToken(normalGroup)
 		normal.InitTemplate(normalGroup)
 

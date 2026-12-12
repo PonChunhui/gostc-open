@@ -10,6 +10,7 @@ import (
 	"server/repository"
 	cache2 "server/repository/cache"
 	"server/repository/query"
+	"server/service/common/bill"
 	"server/service/common/node_load"
 	"server/service/common/node_port"
 	"server/service/common/node_rule"
@@ -90,28 +91,44 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) error {
 			if user.Amount.LessThan(cfg.Amount) {
 				return errors.New("积分不足")
 			}
-			if _, err := tx.SystemUser.Where(
+			info, err := tx.SystemUser.Where(
 				tx.SystemUser.Code.Eq(user.Code),
 				tx.SystemUser.Version.Eq(user.Version),
 			).UpdateSimple(
 				tx.SystemUser.Amount.Value(user.Amount.Sub(cfg.Amount)),
 				tx.SystemUser.Version.Value(user.Version+1),
-			); err != nil {
+			)
+			if err != nil {
 				log.Error("扣减积分失败", zap.Error(err))
+				return errors.New("操作失败")
+			}
+			if info.RowsAffected == 0 {
+				return errors.New("积分扣减冲突，请重试")
+			}
+			if err := bill.Write(tx, model.BILL_KIND_CONSUME, user.Code, "", cfg.Amount.Neg(), user.Amount.Sub(cfg.Amount), "创建代理隧道 "+req.Name); err != nil {
+				log.Error("写入消费账单失败", zap.Error(err))
 				return errors.New("操作失败")
 			}
 		case model.GOST_CONFIG_CHARGING_ONLY_ONCE:
 			if user.Amount.LessThan(cfg.Amount) {
 				return errors.New("积分不足")
 			}
-			if _, err := tx.SystemUser.Where(
+			info, err := tx.SystemUser.Where(
 				tx.SystemUser.Code.Eq(user.Code),
 				tx.SystemUser.Version.Eq(user.Version),
 			).UpdateSimple(
 				tx.SystemUser.Amount.Value(user.Amount.Sub(cfg.Amount)),
 				tx.SystemUser.Version.Value(user.Version+1),
-			); err != nil {
+			)
+			if err != nil {
 				log.Error("扣减积分失败", zap.Error(err))
+				return errors.New("操作失败")
+			}
+			if info.RowsAffected == 0 {
+				return errors.New("积分扣减冲突，请重试")
+			}
+			if err := bill.Write(tx, model.BILL_KIND_CONSUME, user.Code, "", cfg.Amount.Neg(), user.Amount.Sub(cfg.Amount), "创建代理隧道 "+req.Name); err != nil {
+				log.Error("写入消费账单失败", zap.Error(err))
 				return errors.New("操作失败")
 			}
 		}

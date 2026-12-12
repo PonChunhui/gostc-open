@@ -50,6 +50,7 @@ var (
 	SystemConfig          *systemConfig
 	SystemNotice          *systemNotice
 	SystemOrder           *systemOrder
+	SystemPlan            *systemPlan
 	SystemReviewConfig    *systemReviewConfig
 	SystemReviewHit       *systemReviewHit
 	SystemTunnelTemplate  *systemTunnelTemplate
@@ -96,6 +97,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	SystemConfig = &Q.SystemConfig
 	SystemNotice = &Q.SystemNotice
 	SystemOrder = &Q.SystemOrder
+	SystemPlan = &Q.SystemPlan
 	SystemReviewConfig = &Q.SystemReviewConfig
 	SystemReviewHit = &Q.SystemReviewHit
 	SystemTunnelTemplate = &Q.SystemTunnelTemplate
@@ -143,6 +145,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		SystemConfig:          newSystemConfig(db, opts...),
 		SystemNotice:          newSystemNotice(db, opts...),
 		SystemOrder:           newSystemOrder(db, opts...),
+		SystemPlan:            newSystemPlan(db, opts...),
 		SystemReviewConfig:    newSystemReviewConfig(db, opts...),
 		SystemReviewHit:       newSystemReviewHit(db, opts...),
 		SystemTunnelTemplate:  newSystemTunnelTemplate(db, opts...),
@@ -191,6 +194,7 @@ type Query struct {
 	SystemConfig          systemConfig
 	SystemNotice          systemNotice
 	SystemOrder           systemOrder
+	SystemPlan            systemPlan
 	SystemReviewConfig    systemReviewConfig
 	SystemReviewHit       systemReviewHit
 	SystemTunnelTemplate  systemTunnelTemplate
@@ -240,6 +244,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		SystemConfig:          q.SystemConfig.clone(db),
 		SystemNotice:          q.SystemNotice.clone(db),
 		SystemOrder:           q.SystemOrder.clone(db),
+		SystemPlan:            q.SystemPlan.clone(db),
 		SystemReviewConfig:    q.SystemReviewConfig.clone(db),
 		SystemReviewHit:       q.SystemReviewHit.clone(db),
 		SystemTunnelTemplate:  q.SystemTunnelTemplate.clone(db),
@@ -296,6 +301,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		SystemConfig:          q.SystemConfig.replaceDB(db),
 		SystemNotice:          q.SystemNotice.replaceDB(db),
 		SystemOrder:           q.SystemOrder.replaceDB(db),
+		SystemPlan:            q.SystemPlan.replaceDB(db),
 		SystemReviewConfig:    q.SystemReviewConfig.replaceDB(db),
 		SystemReviewHit:       q.SystemReviewHit.replaceDB(db),
 		SystemTunnelTemplate:  q.SystemTunnelTemplate.replaceDB(db),
@@ -342,6 +348,7 @@ type queryCtx struct {
 	SystemConfig          ISystemConfigDo
 	SystemNotice          ISystemNoticeDo
 	SystemOrder           ISystemOrderDo
+	SystemPlan            ISystemPlanDo
 	SystemReviewConfig    ISystemReviewConfigDo
 	SystemReviewHit       ISystemReviewHitDo
 	SystemTunnelTemplate  ISystemTunnelTemplateDo
@@ -388,6 +395,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		SystemConfig:          q.SystemConfig.WithContext(ctx),
 		SystemNotice:          q.SystemNotice.WithContext(ctx),
 		SystemOrder:           q.SystemOrder.WithContext(ctx),
+		SystemPlan:            q.SystemPlan.WithContext(ctx),
 		SystemReviewConfig:    q.SystemReviewConfig.WithContext(ctx),
 		SystemReviewHit:       q.SystemReviewHit.WithContext(ctx),
 		SystemTunnelTemplate:  q.SystemTunnelTemplate.WithContext(ctx),

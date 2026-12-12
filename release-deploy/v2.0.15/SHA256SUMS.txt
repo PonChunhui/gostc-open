@@ -1,0 +1,4 @@
+e9a9f5b3d308da8a239c5bebeecccec9ce27f6216f06a5fb3aef71c385762b25  GOSTC_2.0.15_macos_universal.dmg
+800b091fc7b6a1d6ae05f4c494902c947f21fbef79af774b648915f5ca101967  gostc-cli-darwin-arm64
+3b73c3552d7ce337ba15f3a0ff1525d7b4e85ba13b2eb0d172e373b9a860bbe4  gostc-cli-darwin-amd64
+f5a795e959a882c346b242f81929cbcf258eab569c65d4dfe17836dfbc439fe4  server-linux-amd64

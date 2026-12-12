@@ -14,6 +14,7 @@ func init() {
 		_, _ = global.Cron.AddFunc("0 0 * * *", gostObs)
 		_, _ = global.Cron.AddFunc("0 0 * * *", tunnelClean) // 每天，清理旧隧道
 		_, _ = global.Cron.AddFunc("0 * * * *", cdkExpire)   // 每小时，限时用户组到期回落
+		_, _ = global.Cron.AddFunc("@every 1m", orderExpire) // 每分钟，关闭过期未支付订单
 
 		healthSec := global.Config.Health.IntervalSec
 		if healthSec <= 0 {
@@ -37,6 +38,6 @@ func init() {
 		_, _ = global.Cron.AddFunc("0 5 * * *", certRenew)                                  // 每天，ACME 证书自动续期
 		_, _ = global.Cron.AddFunc("@every 5m", p2pRelayFlush)                              // P2P 中继流量落库
 		_, _ = global.Cron.AddFunc("0 6 * * *", reviewHitClean)                             // 每天，清理过期审查命中记录
-		_, _ = global.Cron.AddFunc("@every 5m", diskGuard)                                 // 磁盘水位守护（防写满截断）
+		_, _ = global.Cron.AddFunc("@every 5m", diskGuard)                                  // 磁盘水位守护（防写满截断）
 	}
 }

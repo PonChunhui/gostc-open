@@ -49,6 +49,7 @@ func main() {
 		model.SystemCert{},
 		model.SystemOrder{},
 		model.SystemBill{},
+		model.SystemPlan{},
 		model.SystemApiToken{},
 		model.SystemTunnelTemplate{},
 		model.SystemClientVersion{},

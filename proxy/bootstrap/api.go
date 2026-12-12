@@ -75,6 +75,7 @@ func Domain(c *gin.Context) {
 		return
 	}
 	if req.Domain == "" {
+		c.String(400, "empty domain")
 		return
 	}
 
@@ -83,6 +84,7 @@ func Domain(c *gin.Context) {
 	if req.Cert != "" && req.Key != "" {
 		if err := verifyCertificateAndKey(req.Cert, req.Key); err != nil {
 			global.Logger.Warn("cert valid fail", zap.Error(err))
+			c.String(400, "cert valid fail: "+err.Error())
 			return
 		}
 		_ = os.WriteFile(certFile, []byte(req.Cert), 0644)
@@ -104,6 +106,8 @@ func Domain(c *gin.Context) {
 	global.Config.Domains[req.Domain] = mergeDomainConfig(ex, req, certFile, keyFile)
 	if err := saveConfig(); err != nil {
 		global.Logger.Error("save config fail", zap.Error(err))
+		c.String(500, "save config fail: "+err.Error())
+		return
 	}
 }
 

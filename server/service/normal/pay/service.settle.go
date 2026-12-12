@@ -8,27 +8,40 @@ import (
 	"go.uber.org/zap"
 	"server/model"
 	"server/repository"
+	"server/repository/cache"
 	"server/repository/query"
+	"server/service/common/bill"
+	"server/service/common/user_group"
 )
 
 // SettleOrder 结算订单（回调/查单共用）：验金额、幂等置已支付、发放积分或套餐、记账单。
-// 通过「待支付→已支付」条件更新保证重复回调与并发只结算一次。
+// 通过「待支付/已关闭→已支付」条件更新保证重复回调与并发只结算一次。
+// 资金安全优先：真实渠道迟到回调（订单已被过期任务关闭）仍入账并记审计日志；
+// 过期拒付守卫保留在沙箱 confirm 控制器（防白嫖过期单）。FAILED 拒绝、PAID 幂等。
 func SettleOrder(outTradeNo, tradeNo string, amount decimal.Decimal) error {
 	db, _, log := repository.Get("")
-	return db.Transaction(func(tx *query.Query) error {
+	var settledUserCode, settledKind string
+	err := db.Transaction(func(tx *query.Query) error {
 		order, err := tx.SystemOrder.Where(tx.SystemOrder.Code.Eq(outTradeNo)).First()
 		if err != nil {
 			return errors.New("订单不存在")
 		}
-		if order.Status == model.ORDER_STATUS_PAID {
-			return nil // 幂等：已结算
+		if order.Status == model.ORDER_STATUS_PAID || order.Status == model.ORDER_STATUS_REFUNDED {
+			return nil // 幂等：已结算/已退款
+		}
+		if order.Status != model.ORDER_STATUS_PENDING && order.Status != model.ORDER_STATUS_CLOSED {
+			return errors.New("订单状态不允许结算")
 		}
 		if !order.Amount.Equal(amount) {
 			return errors.New("回调金额与订单不一致")
 		}
+		if order.Status == model.ORDER_STATUS_CLOSED {
+			log.Warn("已关闭订单收到有效支付回调，按资金安全优先入账",
+				zap.String("order", outTradeNo), zap.String("tradeNo", tradeNo))
+		}
 		info, err := tx.SystemOrder.Where(
 			tx.SystemOrder.Code.Eq(outTradeNo),
-			tx.SystemOrder.Status.Eq(model.ORDER_STATUS_PENDING),
+			tx.SystemOrder.Status.In(model.ORDER_STATUS_PENDING, model.ORDER_STATUS_CLOSED),
 		).UpdateSimple(
 			tx.SystemOrder.Status.Value(model.ORDER_STATUS_PAID),
 			tx.SystemOrder.TradeNo.Value(tradeNo),
@@ -48,22 +61,15 @@ func SettleOrder(outTradeNo, tradeNo string, amount decimal.Decimal) error {
 		}
 		switch order.Kind {
 		case model.ORDER_KIND_GROUP:
-			if user.GroupCode != "" {
-				user.PrevGroupCode = user.GroupCode
+			// 目标组可能已被管理员删除：拒绝结算，避免授予不存在的组。
+			if group, _ := tx.SystemUserGroup.Where(tx.SystemUserGroup.Code.Eq(order.GroupCode)).First(); group == nil {
+				return errors.New("套餐目标用户组不存在")
 			}
-			user.GroupCode = order.TargetCode
-			user.GroupExpAt = 0 // 框架版套餐永久有效，真实渠道接入后按套餐周期
+			// 按下单快照授予（时长/目标组），语义与 CDK 发放一致；到期回落由 cdk_expire 任务承担。
+			user_group.ApplyGrant(user, order.GroupCode, order.DurationDays, time.Now())
 		default: // recharge 充值积分
 			user.Amount = user.Amount.Add(order.Amount)
-			bill := &model.SystemBill{
-				UserCode:     user.Code,
-				OrderCode:    order.Code,
-				Kind:         model.BILL_KIND_RECHARGE,
-				Amount:       order.Amount,
-				BalanceAfter: user.Amount,
-				Remark:       order.Subject,
-			}
-			if err := tx.SystemBill.Create(bill); err != nil {
+			if err := bill.Write(tx, model.BILL_KIND_RECHARGE, user.Code, order.Code, order.Amount, user.Amount, order.Subject); err != nil {
 				log.Error("写入账单失败", zap.Error(err))
 				return errors.New("记账失败")
 			}
@@ -72,6 +78,14 @@ func SettleOrder(outTradeNo, tradeNo string, amount decimal.Decimal) error {
 			log.Error("更新用户余额失败", zap.Error(err))
 			return errors.New("入账失败")
 		}
+		settledUserCode, settledKind = user.Code, order.Kind
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if settledKind == model.ORDER_KIND_GROUP {
+		cache.DelUserGroupLimit(settledUserCode)
+	}
+	return nil
 }

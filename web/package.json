@@ -23,6 +23,7 @@
     "nprogress": "^0.2.0",
     "pinia": "^2.1.7",
     "pinia-plugin-persistedstate": "^3.2.1",
+    "qrcode": "^1.5.4",
     "sass": "^1.74.1",
     "sass-loader": "^14.1.1",
     "vue": "^3.4.21",

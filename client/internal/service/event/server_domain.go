@@ -3,9 +3,23 @@ package event
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"github.com/lesismal/arpc"
+	"io"
 	"net/http"
+	"strings"
 )
+
+// checkGatewayResp 校验网关应答：非 2xx 视为失败并携带网关返回信息。
+// 此前转发不检查响应码，网关静默丢弃路由（证书校验失败/写盘失败）时节点仍上报 success，
+// 面板误以为推送成功而不重推，导致网关路由长期缺失、访问 404。
+func checkGatewayResp(response *http.Response) error {
+	if response.StatusCode >= 200 && response.StatusCode < 300 {
+		return nil
+	}
+	body, _ := io.ReadAll(io.LimitReader(response.Body, 512))
+	return fmt.Errorf("gateway returned %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+}
 
 func ServerDomainHandle(client *arpc.Client, proxyBaseUrl string) {
 	client.Handler.Handle("server_domain_config", func(c *arpc.Context) {
@@ -63,7 +77,11 @@ func ServerDomainRemoveHandle(client *arpc.Client, proxyBaseUrl string) {
 			_ = c.Write(err)
 			return
 		}
-		_ = response.Body.Close()
+		defer response.Body.Close()
+		if err := checkGatewayResp(response); err != nil {
+			_ = c.Write(err)
+			return
+		}
 		_ = c.Write("success")
 	})
 }
@@ -83,6 +101,6 @@ func domainRequestDo(baseUrl string, data domainRequestData) error {
 	if err != nil {
 		return err
 	}
-	_ = response.Body.Close()
-	return nil
+	defer response.Body.Close()
+	return checkGatewayResp(response)
 }

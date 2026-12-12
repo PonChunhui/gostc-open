@@ -39,10 +39,17 @@ func newSystemOrder(db *gorm.DB, opts ...gen.DOOption) systemOrder {
 	_systemOrder.Subject = field.NewString(tableName, "subject")
 	_systemOrder.Kind = field.NewString(tableName, "kind")
 	_systemOrder.TargetCode = field.NewString(tableName, "target_code")
+	_systemOrder.GroupCode = field.NewString(tableName, "group_code")
+	_systemOrder.DurationDays = field.NewInt(tableName, "duration_days")
 	_systemOrder.Amount = field.NewField(tableName, "amount")
 	_systemOrder.Provider = field.NewString(tableName, "provider")
+	_systemOrder.Channel = field.NewString(tableName, "channel")
+	_systemOrder.IsMobile = field.NewInt(tableName, "is_mobile")
 	_systemOrder.Status = field.NewInt(tableName, "status")
 	_systemOrder.TradeNo = field.NewString(tableName, "trade_no")
+	_systemOrder.GatewayOrderNo = field.NewString(tableName, "gateway_order_no")
+	_systemOrder.PayUrl = field.NewString(tableName, "pay_url")
+	_systemOrder.PayMode = field.NewString(tableName, "pay_mode")
 	_systemOrder.PayAt = field.NewInt64(tableName, "pay_at")
 	_systemOrder.ExpAt = field.NewInt64(tableName, "exp_at")
 	_systemOrder.NotifyRaw = field.NewString(tableName, "notify_raw")
@@ -55,25 +62,32 @@ func newSystemOrder(db *gorm.DB, opts ...gen.DOOption) systemOrder {
 type systemOrder struct {
 	systemOrderDo
 
-	ALL        field.Asterisk
-	Id         field.Int
-	Code       field.String // code
-	AllowEdit  field.Int    // 是否可编辑
-	AllowDel   field.Int    // 是否可删除
-	Version    field.Int64
-	CreatedAt  field.Time
-	UpdatedAt  field.Time
-	UserCode   field.String // 用户编号
-	Subject    field.String // 订单标题
-	Kind       field.String // 类型recharge/group
-	TargetCode field.String // 套餐用户组编号
-	Amount     field.Field  // 金额
-	Provider   field.String // 支付渠道
-	Status     field.Int    // 状态0待支付1已支付2关闭3失败
-	TradeNo    field.String // 网关交易号
-	PayAt      field.Int64  // 支付时间
-	ExpAt      field.Int64  // 订单过期时间
-	NotifyRaw  field.String // 回调原始报文
+	ALL            field.Asterisk
+	Id             field.Int
+	Code           field.String // code
+	AllowEdit      field.Int    // 是否可编辑
+	AllowDel       field.Int    // 是否可删除
+	Version        field.Int64
+	CreatedAt      field.Time
+	UpdatedAt      field.Time
+	UserCode       field.String // 用户编号
+	Subject        field.String // 订单标题
+	Kind           field.String // 类型recharge/group
+	TargetCode     field.String // 套餐商品编号(kind=group)
+	GroupCode      field.String // 套餐目标用户组(下单快照)
+	DurationDays   field.Int    // 套餐有效天数(下单快照),0=永久
+	Amount         field.Field  // 金额
+	Provider       field.String // 支付渠道
+	Channel        field.String // 支付方式wxpay/alipay(聚合渠道)
+	IsMobile       field.Int    // 微信内移动端下单标识
+	Status         field.Int    // 状态0待支付1已支付2关闭3失败4已退款
+	TradeNo        field.String // 网关交易号
+	GatewayOrderNo field.String // 网关平台订单号
+	PayUrl         field.String // 支付跳转链接或二维码内容
+	PayMode        field.String // 支付形态redirect/qrcode
+	PayAt          field.Int64  // 支付时间
+	ExpAt          field.Int64  // 订单过期时间
+	NotifyRaw      field.String // 回调原始报文
 
 	fieldMap map[string]field.Expr
 }
@@ -101,10 +115,17 @@ func (s *systemOrder) updateTableName(table string) *systemOrder {
 	s.Subject = field.NewString(table, "subject")
 	s.Kind = field.NewString(table, "kind")
 	s.TargetCode = field.NewString(table, "target_code")
+	s.GroupCode = field.NewString(table, "group_code")
+	s.DurationDays = field.NewInt(table, "duration_days")
 	s.Amount = field.NewField(table, "amount")
 	s.Provider = field.NewString(table, "provider")
+	s.Channel = field.NewString(table, "channel")
+	s.IsMobile = field.NewInt(table, "is_mobile")
 	s.Status = field.NewInt(table, "status")
 	s.TradeNo = field.NewString(table, "trade_no")
+	s.GatewayOrderNo = field.NewString(table, "gateway_order_no")
+	s.PayUrl = field.NewString(table, "pay_url")
+	s.PayMode = field.NewString(table, "pay_mode")
 	s.PayAt = field.NewInt64(table, "pay_at")
 	s.ExpAt = field.NewInt64(table, "exp_at")
 	s.NotifyRaw = field.NewString(table, "notify_raw")
@@ -124,7 +145,7 @@ func (s *systemOrder) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (s *systemOrder) fillFieldMap() {
-	s.fieldMap = make(map[string]field.Expr, 18)
+	s.fieldMap = make(map[string]field.Expr, 25)
 	s.fieldMap["id"] = s.Id
 	s.fieldMap["code"] = s.Code
 	s.fieldMap["allow_edit"] = s.AllowEdit
@@ -136,10 +157,17 @@ func (s *systemOrder) fillFieldMap() {
 	s.fieldMap["subject"] = s.Subject
 	s.fieldMap["kind"] = s.Kind
 	s.fieldMap["target_code"] = s.TargetCode
+	s.fieldMap["group_code"] = s.GroupCode
+	s.fieldMap["duration_days"] = s.DurationDays
 	s.fieldMap["amount"] = s.Amount
 	s.fieldMap["provider"] = s.Provider
+	s.fieldMap["channel"] = s.Channel
+	s.fieldMap["is_mobile"] = s.IsMobile
 	s.fieldMap["status"] = s.Status
 	s.fieldMap["trade_no"] = s.TradeNo
+	s.fieldMap["gateway_order_no"] = s.GatewayOrderNo
+	s.fieldMap["pay_url"] = s.PayUrl
+	s.fieldMap["pay_mode"] = s.PayMode
 	s.fieldMap["pay_at"] = s.PayAt
 	s.fieldMap["exp_at"] = s.ExpAt
 	s.fieldMap["notify_raw"] = s.NotifyRaw

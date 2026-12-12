@@ -12,4 +12,5 @@ func InitPay(group *gin.RouterGroup) {
 	g.POST("create", pay.Create)
 	g.POST("query", pay.Query)
 	g.POST("page", pay.Page)
+	g.POST("options", pay.Options)
 }

@@ -46,3 +46,8 @@ func Page(c *gin.Context) {
 	list, total := svr.Page(middleware.GetClaims(c), req)
 	bean.Response.OkData(c, bean.NewPage(list, total))
 }
+
+// Options 充值页初始化：余额/可用渠道/上架套餐商品/预设金额。
+func Options(c *gin.Context) {
+	bean.Response.OkData(c, svr.Options(middleware.GetClaims(c)))
+}

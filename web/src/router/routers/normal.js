@@ -257,6 +257,17 @@ export const normalRouters = [
         }
     },
     {
+        path: '/normal/bill',
+        name: 'NormalBill',
+        component: () => import('../../views/normal/bill/index.vue'),
+        meta: {
+            title: '账单流水',
+            layout: 'simple',
+            hidden: 2,
+            icon: '<svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M832 64H192c-35 0-64 29-64 64v768c0 35 29 64 64 64h640c35 0 64-29 64-64V128c0-35-29-64-64-64z m-64 768H256V192h512v640z M320 320h384v64H320z m0 160h384v64H320z m0 160h256v64H320z" fill="#888888"></path></svg>',
+        }
+    },
+    {
         path: '/normal/api-token',
         name: 'NormalApiToken',
         component: () => import('../../views/normal/api_token/index.vue'),

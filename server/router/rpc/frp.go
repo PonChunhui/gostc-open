@@ -297,6 +297,9 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		cache3.DelNodeLoad(gostNode.Code)
 		client.Set("code", gostNode.Code)
 		engine.NodeConfig(db, gostNode.Code)
+		// 节点注册/重连后补推网关域名路由：NodeConfig 只下发 frps 配置，不含网关路由，
+		// 网关一直在线时默认子域名路由此前永不写入，导致 :http-addr 访问全部 404。
+		engine.NodeGatewaySync(db, gostNode.Code)
 		// 节点重连（含面板重启后）立即触发一次健康探测，由探测ground truth重建隧道注册态，
 		// 避免重启后注册缓存丢失、客户端配置未变又不重新注册导致的"未注册"假象。
 		if global.HealthProbeTrigger != nil {

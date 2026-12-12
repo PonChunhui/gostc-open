@@ -13,3 +13,7 @@ export const apiNormalPayQuery = (data) => {
 export const apiNormalPayPage = (data) => {
     return request.request({url: `${baseUrl}/page`, method: 'POST', data})
 }
+
+export const apiNormalPayOptions = (data) => {
+    return request.request({url: `${baseUrl}/options`, method: 'POST', data})
+}

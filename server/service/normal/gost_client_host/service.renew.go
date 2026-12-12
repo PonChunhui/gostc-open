@@ -8,6 +8,7 @@ import (
 	"server/repository"
 	"server/repository/cache"
 	"server/repository/query"
+	"server/service/common/bill"
 	"server/service/common/tunnel_quota"
 	"time"
 )
@@ -46,14 +47,22 @@ func (service *service) Renew(claims jwt.Claims, req RenewReq) error {
 				return errors.New("积分不足")
 			}
 
-			if _, err := tx.SystemUser.Where(
+			info, err := tx.SystemUser.Where(
 				tx.SystemUser.Code.Eq(user.Code),
 				tx.SystemUser.Version.Eq(user.Version),
 			).UpdateSimple(
 				tx.SystemUser.Amount.Value(user.Amount.Sub(host.Amount)),
 				tx.SystemUser.Version.Value(user.Version+1),
-			); err != nil {
+			)
+			if err != nil {
 				log.Error("扣减积分失败", zap.Error(err))
+				return errors.New("操作失败")
+			}
+			if info.RowsAffected == 0 {
+				return errors.New("积分扣减冲突，请重试")
+			}
+			if err := bill.Write(tx, model.BILL_KIND_CONSUME, user.Code, "", host.Amount.Neg(), user.Amount.Sub(host.Amount), "续费域名解析 "+host.Name); err != nil {
+				log.Error("写入消费账单失败", zap.Error(err))
 				return errors.New("操作失败")
 			}
 		case model.GOST_CONFIG_CHARGING_ONLY_ONCE, model.GOST_CONFIG_CHARGING_FREE:

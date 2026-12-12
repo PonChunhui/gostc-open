@@ -80,11 +80,48 @@ Check 'cert.create' ($c.code -eq 0)
 $cc = $c.data.code
 if ($cc) { Check 'cert.delete' ((Post '/normal/cert/delete' $ut @{code=$cc}).code -eq 0) }
 
-# ---- 支付 沙箱订单 ----
+# ---- 支付 沙箱全链路（需配置 pay.sandbox-enable=true + 自定义 pay.sandbox-key）----
+$opts = (Post '/normal/pay/options' $ut @{})
+Check 'pay.options' ($opts.code -eq 0)
+$before = [decimal](Post '/auth/userInfo' $ut @{}).data.amount
 $o = (Post '/normal/pay/create' $ut @{amount='10';kind='recharge';provider='sandbox';subject='reg-test'})
 Check 'pay.create' ($o.code -eq 0)
 $oc = $o.data.code
-if ($oc) { Check 'pay.query' ((Post '/normal/pay/query' $ut @{code=$oc}).code -eq 0) }
+if ($oc) {
+  Check 'pay.query.pending' ((Post '/normal/pay/query' $ut @{code=$oc}).data.status -eq 0)
+  Check 'pay.sandbox.confirm' ((Post '/public/pay/sandbox/confirm' $null @{code=$oc}).code -eq 0)
+  Check 'pay.query.paid' ((Post '/normal/pay/query' $ut @{code=$oc}).data.status -eq 1)
+  Check 'pay.confirm.idempotent' ((Post '/public/pay/sandbox/confirm' $null @{code=$oc}).code -eq 0)
+  $after = [decimal](Post '/auth/userInfo' $ut @{}).data.amount
+  Check 'pay.balance.credited' (($after - $before) -eq 10)
+  Check 'pay.bill.page' ((Post '/normal/bill/page' $ut @{page=1;size=5}).code -eq 0)
+}
+# 伪造回调（错误签名）必须拒绝
+$bad = Invoke-RestMethod -Uri "$base/public/pay/notify/sandbox" -Method Post -ContentType 'application/json' -Body (@{out_trade_no='reg-fake';amount='10';sign='bad'} | ConvertTo-Json -Compress)
+Check 'pay.notify.badsign' ($bad -eq 'fail')
+# 管理员对账视图
+Check 'admin.pay.page' ((Post '/admin/pay/page' $at @{page=1;size=5}).code -eq 0)
+Check 'admin.bill.page' ((Post '/admin/bill/page' $at @{page=1;size=5}).code -eq 0)
+# 套餐商品：按目录价购买（演示数据含 seeder 注入的商品）；任意金额必须被拒
+Check 'admin.plan.page' ((Post '/admin/system/plan/page' $at @{page=1;size=5}).code -eq 0)
+$plans = (Post '/admin/system/plan/list' $at @{})
+Check 'admin.plan.list' ($plans.code -eq 0)
+$plan = $plans.data | Select-Object -First 1
+if ($plan) {
+  $po = (Post '/normal/pay/create' $ut @{amount=$plan.price;kind='group';targetCode=$plan.code;provider='sandbox'})
+  Check 'pay.group.create' ($po.code -eq 0)
+  if ($po.data.code) {
+    Check 'pay.group.confirm' ((Post '/public/pay/sandbox/confirm' $null @{code=$po.data.code}).code -eq 0)
+    Check 'pay.group.paid' ((Post '/normal/pay/query' $ut @{code=$po.data.code}).data.status -eq 1)
+  }
+  Check 'pay.group.badamount' ((Post '/normal/pay/create' $ut @{amount='0.01';kind='group';targetCode=$plan.code;provider='sandbox'}).code -ne 0)
+}
+# ---- 零启支付（配置 pay.qqpz 后可用；以下校验均在网关调用前拒绝，不产生真实订单）----
+if ($opts.data.providers -contains '0qpz') {
+  Check 'pay.0qpz.missingchannel' ((Post '/normal/pay/create' $ut @{amount='10';kind='recharge';provider='0qpz'}).code -ne 0)
+  Check 'pay.0qpz.precision' ((Post '/normal/pay/create' $ut @{amount='0.001';kind='recharge';provider='0qpz';channel='wxpay'}).code -ne 0)
+  Check 'pay.0qpz.overlimit' ((Post '/normal/pay/create' $ut @{amount='100001';kind='recharge';provider='0qpz';channel='wxpay'}).code -ne 0)
+}
 
 # ---- 隧道高级配置 + 启停（用演示数据，不依赖套餐）----
 $hp = (Post '/normal/gost/client/host/page' $ut @{page=1;size=10})
