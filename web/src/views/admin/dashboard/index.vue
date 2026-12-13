@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
 
     <!-- KPI 卡行：对齐竞品工作台 6 卡布局 -->
     <n-grid cols="1 s:2 m:3 l:6" :x-gap="12" :y-gap="12" responsive="screen">
-      <n-grid-item v-for="c in kpiCards" :key="c.label">
+      <n-grid-item v-for="c in kpiCards" :key="c.label" style="height:100%">
         <StatCard :label="c.label" :value="c.value" :sub="c.sub" :icon="c.icon" :color="c.color"
                   :trend="c.trend || ''" :trend-up="c.trendUp !== false"/>
       </n-grid-item>
@@ -366,6 +366,9 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .workbench {
+  /* 与 AppCard/SearchCard 一致的页面边距（本页为裸容器 + 卡片，需自带外边距） */
+  margin: 20px;
+  width: calc(100% - 40px);
   padding-bottom: 12px;
 }
 
@@ -384,6 +387,7 @@ onBeforeUnmount(() => {
 
 .panel {
   background: var(--card-color, #fff);
+  border: 1px solid var(--border-color, #f0f0f0);
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 6px rgba(0, 0, 0, .03);
   padding: 14px 16px 10px;

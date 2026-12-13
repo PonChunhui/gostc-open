@@ -51,8 +51,11 @@ function hexToRgba(hex, alpha) {
   align-items: flex-start;
   gap: 12px;
   height: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
   padding: 16px 18px;
   background: var(--card-color, #fff);
+  border: 1px solid var(--border-color, #f0f0f0);
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 6px rgba(0, 0, 0, .03);
 }
