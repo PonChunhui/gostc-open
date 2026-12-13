@@ -18,4 +18,5 @@ func InitDashboard(group *gin.RouterGroup) {
 	g.POST("clientForwardObsDate", dashboard.ClientForwardObsDate)
 	g.POST("clientTunnelObsDate", dashboard.ClientTunnelObsDate)
 	g.POST("count", dashboard.Count)
+	g.POST("trend", dashboard.Trend)
 }

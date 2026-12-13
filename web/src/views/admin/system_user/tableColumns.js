@@ -1,5 +1,5 @@
 import {h, ref} from "vue";
-import {NButton, NSpace, NTag, NTooltip} from "naive-ui";
+import {NButton, NDropdown, NSpace, NTag, NTooltip} from "naive-ui";
 import {flowFormat} from "../../../utils/flow.js";
 
 export function generateTableColumns(
@@ -20,6 +20,7 @@ export function generateTableColumns(
         {
             title: '账号',
             key: 'account',
+            width: 170,
             ellipsis: {tooltip: true},
             render(row) {
                 return h(NButton, {
@@ -34,11 +35,12 @@ export function generateTableColumns(
                 })
             }
         },
-        {title: '邮箱', key: 'email', ellipsis: {tooltip: true}},
-        {title: '备注', key: 'remark', ellipsis: {tooltip: true}},
+        {title: '邮箱', key: 'email', ellipsis: {tooltip: true}, width: 150},
+        {title: '备注', key: 'remark', ellipsis: {tooltip: true}, width: 100},
         {
             title: '角色',
             key: 'admin',
+            width: 90,
             ellipsis: {tooltip: true},
             render(row) {
                 return generateAdminTag(row)
@@ -52,7 +54,7 @@ export function generateTableColumns(
                 return generateStatusTag(row)
             }
         },
-        {title: '积分', key: 'amount', ellipsis: {tooltip: true}, width: 190},
+        {title: '积分', key: 'amount', ellipsis: {tooltip: true}, width: 70},
         {
             title: '会员套餐',
             key: 'groupName',
@@ -60,7 +62,7 @@ export function generateTableColumns(
             width: 160,
             render(row) {
                 const tags = [h(NTag, {size: 'small', type: row.groupCode ? 'info' : ''}, {
-                    default: () => row.groupName || '无组'
+                    default: () => row.groupName || '无套餐'
                 })]
                 if (row.hasQuota) {
                     tags.push(h(NTag, {size: 'small', type: 'warning'}, {
@@ -73,7 +75,7 @@ export function generateTableColumns(
         {
             title: '到期时间',
             key: 'groupExpAt',
-            width: 190,
+            width: 168,
             render(row) {
                 if (!row.groupExpAt) {
                     return h(NTag, {size: 'small'}, {
@@ -92,22 +94,37 @@ export function generateTableColumns(
         {
             title: '流量(IN|OUT)',
             ellipsis: {tooltip: true},
-            width: 190, render(row) {
+            width: 130, render(row) {
                 return flowFormat(row.inputBytes) + ' | ' + flowFormat(row.outputBytes);
             }
         },
-        {title: '注册时间', key: 'createdAt', ellipsis: {tooltip: true}, width: 190},
+        {title: '注册时间', key: 'createdAt', ellipsis: {tooltip: true}, width: 142},
         {
             title: '操作',
             key: 'operator',
-            width: 280,
+            width: 110,
+            fixed: 'right',
             render(row) {
-                return generateButtonGroup(
-                    generateUpdateButton(row, update),
-                    generateQuotaButton(row, quota),
-                    generateBanButton(row, ban, unban),
-                    generateDeleteButton(row, remove),
-                )
+                // 下拉式操作（对齐竞品列表的紧凑行高，避免多按钮换行）
+                const items = [{label: '修改', key: 'update'}]
+                if (row.admin !== 1) {
+                    items.push({label: '配额', key: 'quota'})
+                }
+                items.push({label: row.status === 2 ? '解封' : '封禁', key: 'ban'})
+                items.push({label: '删除', key: 'delete'})
+                return h(NDropdown, {
+                    trigger: 'click',
+                    options: items,
+                    onSelect(key) {
+                        if (key === 'update') update(row)
+                        else if (key === 'quota') quota(row)
+                        else if (key === 'ban') row.status === 2 ? unban(row) : ban(row)
+                        else if (key === 'delete') remove(row)
+                    }
+                }, {
+                    default: () => h(NButton, {size: 'small', quaternary: true, focusable: false},
+                        {default: () => '操作 ▾'})
+                })
             }
         },
     ]

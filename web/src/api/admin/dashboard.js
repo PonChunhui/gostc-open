@@ -53,3 +53,10 @@ export const apiAdminDashboardClientTunnelObsDate = (date) => {
         url: `${baseUrl}/clientTunnelObsDate?date=` + date, method: 'POST',
     })
 }
+export const apiAdminDashboardTrend = (data) => {
+    return request.request({
+        url: `${baseUrl}/trend`,
+        method: 'POST',
+        data
+    })
+}

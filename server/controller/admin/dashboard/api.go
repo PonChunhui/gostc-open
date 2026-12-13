@@ -43,3 +43,8 @@ func ClientForwardObsDate(c *gin.Context) {
 func ClientTunnelObsDate(c *gin.Context) {
 	bean.Response.OkData(c, svr.ClientTunnelObsDate(c.Query("date")))
 }
+
+// Trend 工作台趋势：近7天流量 / 近15天充值 / 收入四指标。
+func Trend(c *gin.Context) {
+	bean.Response.OkData(c, svr.Trend())
+}

@@ -31,7 +31,7 @@ const state = ref({
     },
     list: [],
     total: 0,
-    minWidth: 1770,
+    minWidth: 1398,
   },
   create: {
     open: false,

@@ -51,3 +51,34 @@ body {
 .n-radio__dot {
     --n-box-shadow-focus: inset 0 0 0 1px #2299ddFF, 0 0 0 0px rgba(34, 153, 221, 0.2);
 }
+/* ===== 视觉对齐：表格（浅灰表头 / 紧凑行高 / 竖线收敛）===== */
+.n-data-table .n-data-table-th {
+    background-color: #fafafa !important;
+    color: #8c8c8c !important;
+    font-weight: 500 !important;
+    font-size: 13px !important;
+}
+
+.n-data-table .n-data-table-td {
+    font-size: 13px;
+}
+
+.n-data-table .n-data-table-tr:hover .n-data-table-td {
+    background-color: #fafcff !important;
+}
+
+/* 表头轻微描边，弱化竖向分割线（表格更"轻"） */
+.n-data-table .n-data-table-th:not(:first-child),
+.n-data-table .n-data-table-td:not(:first-child) {
+    border-left: none !important;
+}
+
+/* ===== 视觉对齐：标签 pill 化（状态/类型标签更柔和）===== */
+.n-tag.n-tag--bordered {
+    border-radius: 4px;
+}
+
+/* ===== 视觉对齐：卡片圆角与阴影统一 ===== */
+.n-card {
+    border-radius: 10px;
+}
