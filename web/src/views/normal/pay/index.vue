@@ -68,7 +68,7 @@ const amountRule = {
 
 const state = ref({
   payResult: {open: false, code: '', payUrl: '', payMode: 'redirect', channel: '', amount: '', kind: 'recharge', qrDataUrl: ''},
-  table: {searchLoading: false, search: {page: 1, size: 10, status: null}, list: [], total: 0, minWidth: 1580},
+  table: {searchLoading: false, search: {page: 1, size: 10, status: null}, list: [], total: 0, minWidth: 1348},
 })
 
 const loadOptions = async () => {
@@ -96,12 +96,12 @@ const channelText = (c) => c === 'wxpay' ? t('pay.channelWxpay') : c === 'alipay
 
 const tableColumns = computed(() => [
   {type: 'selection', fixed: 'left', width: 50},
-  {title: t('pay.orderCode'), key: 'Code', width: 280, ellipsis: {tooltip: true}},
-  {title: t('pay.subject'), key: 'Subject', width: 160, ellipsis: {tooltip: true}},
-  {title: t('pay.kind'), key: 'Kind', width: 90, render: (row) => kindText(row.Kind)},
-  {title: t('pay.amount'), key: 'Amount', width: 100, align: 'right', render: (row) => fmtAmount(row.Amount)},
+  {title: t('pay.orderCode'), key: 'Code', width: 176, ellipsis: {tooltip: true}},
+  {title: t('pay.subject'), key: 'Subject', width: 120, ellipsis: {tooltip: true}},
+  {title: t('pay.kind'), key: 'Kind', width: 80, render: (row) => kindText(row.Kind)},
+  {title: t('pay.amount'), key: 'Amount', width: 85, align: 'right', render: (row) => fmtAmount(row.Amount)},
   {
-    title: t('pay.provider'), key: 'Provider', width: 140, ellipsis: {tooltip: true},
+    title: t('pay.provider'), key: 'Provider', width: 132, ellipsis: {tooltip: true},
     render: (row) => {
       const label = providerLabels.value[row.Provider] || row.Provider
       const ch = channelText(row.Channel)
@@ -109,7 +109,7 @@ const tableColumns = computed(() => [
     }
   },
   {
-    title: t('common.status'), key: 'Status', width: 100, render(row) {
+    title: t('common.status'), key: 'Status', width: 85, render(row) {
       const m = statusMap()[row.Status] || statusMap()[0]
       const tag = h(NTag, {size: 'small', type: m.type}, {default: () => m.text})
       if (row.Status === 0 && row.ExpAt > 0) {
@@ -121,11 +121,11 @@ const tableColumns = computed(() => [
       return tag
     }
   },
-  {title: t('pay.payAt'), key: 'PayAt', width: 150, render: (row) => fmtTs(row.PayAt) || '—'},
-  {title: t('common.createdAt'), key: 'CreatedAt', width: 150, render: (row) => fmtTime(row.CreatedAt)},
-  {title: t('pay.tradeNo'), key: 'TradeNo', width: 220, ellipsis: {tooltip: true}, render: (row) => row.TradeNo || '—'},
+  {title: t('pay.payAt'), key: 'PayAt', width: 160, render: (row) => fmtTs(row.PayAt) || '—'},
+  {title: t('common.createdAt'), key: 'CreatedAt', width: 165, render: (row) => fmtTime(row.CreatedAt)},
+  {title: t('pay.tradeNo'), key: 'TradeNo', width: 200, ellipsis: {tooltip: true}, render: (row) => row.TradeNo || '—'},
   {
-    title: t('common.operate'), key: 'operator', width: 140, fixed: 'right', render(row) {
+    title: t('common.operate'), key: 'operator', width: 90, fixed: 'right', render(row) {
       const buttons = [generateTextButton(t('pay.queryOrder'), row, queryFunc, 'info')]
       if (row.Status === 0) {
         buttons.push(generateTextButton(t('pay.gotoPay'), row, gotoPayFunc, 'success'))
@@ -306,28 +306,31 @@ onBeforeUnmount(() => { stopPolling() })
 
 <template>
   <div>
-    <AppCard :show-border="false">
-      <n-space align="center" justify="space-between">
-        <n-statistic :label="t('pay.balance')" :value="options.balance"/>
-        <n-space v-if="options.providers.length" align="center">
-          <span>{{ t('pay.provider') }}:</span>
-          <n-select v-model:value="provider" :options="providerOptions" :label-field="'value'" :value-field="'key'"
-                    style="width:140px" size="small"/>
+    <section class="panel pay-head">
+      <div class="pay-head-left">
+        <div class="balance-label">{{ t('pay.balance') }}</div>
+        <div class="balance-value">{{ options.balance }}</div>
+      </div>
+      <div class="pay-head-right">
+        <template v-if="options.providers.length">
+          <span class="setting-label">{{ t('pay.provider') }}</span>
+          <n-select v-model:value="provider" :options="providerOptions" :label-field="'value'"
+                    :value-field="'key'" style="width:150px" size="small"/>
           <template v-if="provider==='0qpz'">
-            <span>{{ t('pay.channel') }}:</span>
-            <n-select v-model:value="channel" :options="channelOptions" :label-field="'value'" :value-field="'key'"
-                      style="width:120px" size="small"/>
+            <span class="setting-label" style="margin-left:8px">{{ t('pay.channel') }}</span>
+            <n-select v-model:value="channel" :options="channelOptions" :label-field="'value'"
+                      :value-field="'key'" style="width:130px" size="small"/>
           </template>
-        </n-space>
-        <n-alert v-else type="warning" :show-icon="false">{{ t('pay.noProvider') }}</n-alert>
-      </n-space>
-    </AppCard>
+        </template>
+        <n-alert v-else type="warning" :show-icon="false" style="margin:0">{{ t('pay.noProvider') }}</n-alert>
+      </div>
+    </section>
 
     <AppCard :show-border="false">
       <n-tabs v-model:value="tab" type="segment" animated>
         <n-tab-pane name="membership" :tab="t('pay.tabMembership')">
           <n-alert type="info" :show-icon="false" style="margin-bottom:12px">{{ t('pay.membershipHint') }}</n-alert>
-          <n-grid x-gap="12" y-gap="12" cols="1 600:2 1000:3" responsive="screen">
+          <n-grid :x-gap="12" :y-gap="12" cols="1 m:2 xl:3" responsive="screen">
             <n-grid-item v-for="plan in options.plans" :key="plan.code">
               <n-card size="small" :title="plan.name" style="height:100%">
                 <n-space vertical :size="6">
@@ -367,7 +370,7 @@ onBeforeUnmount(() => { stopPolling() })
               </span>
             </template>
           </n-alert>
-          <n-grid x-gap="12" y-gap="12" cols="1 600:2 1000:3" responsive="screen">
+          <n-grid :x-gap="12" :y-gap="12" cols="1 m:2 xl:3" responsive="screen">
             <n-grid-item v-for="pack in packs.packs" :key="pack.id">
               <n-card size="small" style="height:100%">
                 <n-space justify="space-between" align="center">
@@ -407,9 +410,10 @@ onBeforeUnmount(() => { stopPolling() })
       </n-tabs>
     </AppCard>
 
+    <div class="section-title">{{ t('pay.orderList') }}</div>
     <SearchCard :show-border="false" space>
       <SearchItem type="select" :label-width="60" :label="t('common.status')" :options="statusOptions"
-                  :options-key-value="{key:'key',value:'value'}" clearable
+                  :options-key-value="{key:'key',value:'value'}" clearable placeholder="全部"
                   @onChange="value => state.table.search.status = value"/>
       <SearchItem type="custom">
         <n-space>
@@ -464,4 +468,61 @@ onBeforeUnmount(() => { stopPolling() })
 </template>
 
 <style scoped lang="scss">
+.panel {
+  margin: 20px;
+  width: calc(100% - 40px);
+  background: var(--card-color, #fff);
+  border: 1px solid var(--border-color, #f0f0f0);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 6px rgba(0, 0, 0, .03);
+}
+
+.pay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.pay-head-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.balance-label {
+  font-size: 12px;
+  color: var(--text-color-3, #999);
+  line-height: 18px;
+}
+
+.balance-value {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--text-color-1, #1f2225);
+}
+
+.pay-head-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.setting-label {
+  font-size: 13px;
+  color: var(--text-color-2, #666);
+}
+
+.section-title {
+  margin: 4px 20px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-color-1, #1f2225);
+}
+
+/* 套餐/流量包卡片：统一最小高度，内容顶端对齐 */
+:deep(.n-card) {
+  border-radius: 10px;
+}
 </style>
