@@ -65,3 +65,11 @@ export const apiNormalGostClientTunnelDelete = (data) => {
         data
     })
 }
+
+export const apiNormalGostClientTunnelExportFrpc = (data) => {
+    return request.request({
+        url: `${baseUrl}/exportFrpc`,
+        method: 'POST',
+        data
+    })
+}

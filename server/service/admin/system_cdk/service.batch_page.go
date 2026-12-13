@@ -1,22 +1,26 @@
 package service
 
 import (
+	"time"
+
 	"gorm.io/gen"
 	"server/model"
 	"server/pkg/bean"
 	"server/repository"
-	"time"
 )
 
 type BatchPageReq struct {
 	bean.PageParam
 	Name string `json:"name"`
+	Kind string `json:"kind"` // group/traffic/amount，空=全部
 }
 
 type BatchItem struct {
 	Code      string `json:"code"`
 	Name      string `json:"name"`
 	Remark    string `json:"remark"`
+	Kind      string `json:"kind"`
+	PackGB    int    `json:"packGB"`
 	GroupCode string `json:"groupCode"`
 	GroupName string `json:"groupName"`
 	GroupDays int    `json:"groupDays"`
@@ -31,6 +35,9 @@ func (service *service) BatchPage(req BatchPageReq) (list []BatchItem, total int
 	var where []gen.Condition
 	if req.Name != "" {
 		where = append(where, db.SystemCdkBatch.Name.Like("%"+req.Name+"%"))
+	}
+	if req.Kind != "" {
+		where = append(where, db.SystemCdkBatch.Kind.Eq(req.Kind))
 	}
 	batches, total, _ := db.SystemCdkBatch.Where(where...).Order(db.SystemCdkBatch.Id.Desc()).FindByPage(req.GetOffset(), req.GetLimit())
 	for _, batch := range batches {
@@ -49,6 +56,8 @@ func (service *service) BatchPage(req BatchPageReq) (list []BatchItem, total int
 			Code:      batch.Code,
 			Name:      batch.Name,
 			Remark:    batch.Remark,
+			Kind:      batch.KindOr(),
+			PackGB:    batch.PackGB,
 			GroupCode: batch.GroupCode,
 			GroupName: groupName,
 			GroupDays: batch.GroupDays,

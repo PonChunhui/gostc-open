@@ -338,11 +338,11 @@ func seed() {
 		_ = db.SystemCert.Create(c)
 	}
 
-	// ---------- 用户组 + 套餐商品 ----------
-	// 演示双层计费：现金购买套餐商品(SystemPlan)授予用户组权益；积分购买节点套餐。
+	// ---------- 会员套餐 + 时长档位 ----------
+	// 订阅制：现金购买档位(SystemPlan)授予会员套餐(用户组)权益；配额内隧道含在会员里。
 	for _, g := range []*model.SystemUserGroup{
-		{Base: model.Base{Code: "free"}, Name: "免费版", IndexValue: 1, Remark: "注册默认组"},
-		{Base: model.Base{Code: "pro"}, Name: "专业版", IndexValue: 10, Remark: "付费会员组"},
+		{Base: model.Base{Code: "free"}, Name: "免费版", IndexValue: 1, Remark: "注册默认套餐", TunnelLimit: 1, MonthTraffic: 5, Limiter: 2},
+		{Base: model.Base{Code: "pro"}, Name: "专业版", IndexValue: 10, Remark: "付费会员套餐", TunnelLimit: 5, MonthTraffic: 100, Limiter: 10, RLimiter: 50},
 	} {
 		if existing, _ := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(g.Code)).First(); existing == nil {
 			_ = db.SystemUserGroup.Create(g)

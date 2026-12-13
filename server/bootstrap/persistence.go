@@ -2,11 +2,14 @@ package bootstrap
 
 import (
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 	"server/global"
 	"server/model"
 	"server/pkg/orm"
 	"server/pkg/orm/mysql"
 	"server/pkg/orm/sqlite"
+	"server/repository/query"
+	"server/service/common/traffic"
 )
 
 func InitPersistence() {
@@ -51,6 +54,9 @@ func InitPersistence() {
 	if err = autoMigrate(global.DB,
 		&model.SystemUser{},
 		&model.SystemUserGroup{},
+		&model.SystemUserMembership{},
+		&model.SystemTrafficPack{},
+		&model.SystemTrafficTier{},
 		&model.SystemUserQuota{},
 		&model.SystemUserEmail{},
 		&model.SystemUserPhone{},
@@ -76,7 +82,6 @@ func InitPersistence() {
 		&model.GostNodePort{},
 		&model.GostNodeConfig{},
 		&model.GostLoadBalancerGroup{},
-		&model.FrpClientCfg{},
 		&model.GostTunnelHealth{},
 		&model.SystemAlertRule{},
 		&model.SystemAlertLog{},
@@ -95,6 +100,16 @@ func InitPersistence() {
 		Release()
 	}
 	global.Logger.Info("init table struct finish")
+	cleanupRemovedFrpClientCfg(global.DB.GetDB())
+	backfillCdkKind(global.DB.GetDB())
+	traffic.SeedDefaults(query.Use(global.DB.GetDB()))
+}
+
+// backfillCdkKind 存量卡密批次类型回填（订阅制新增 Kind 列）：
+// 有发放组=会员套餐，其余=积分；幂等（仅处理空 Kind）。流量包为新增类型，存量不存在。
+func backfillCdkKind(db *gorm.DB) {
+	db.Exec("UPDATE system_cdk_batch SET kind = 'group' WHERE kind = '' AND group_code <> ''")
+	db.Exec("UPDATE system_cdk_batch SET kind = 'amount' WHERE kind = '' AND (group_code = '' OR group_code IS NULL)")
 }
 
 func autoMigrate(db orm.Interface, models ...any) error {
@@ -105,4 +120,32 @@ func autoMigrate(db orm.Interface, models ...any) error {
 		db.GetDB().Model(m).Where("version IS NULL").Update("version", 1)
 	}
 	return nil
+}
+
+// cleanupRemovedFrpClientCfg 已移除的「配置隧道」(frp_client_cfg) 功能一次性清理：
+// 先删其遗留 GostAuth 授权行（创建时以 TunnelType=HOST 写入、删除隧道时未清理），再 drop 旧表。
+// 表名经 NamingStrategy 解析，兼容 mysql 表前缀；sqlite/mysql 通用。幂等：表不存在即跳过。
+func cleanupRemovedFrpClientCfg(db *gorm.DB) {
+	cfgTable := db.NamingStrategy.TableName("FrpClientCfg")
+	if db.Migrator().HasTable(cfgTable) {
+		authTable := db.NamingStrategy.TableName("GostAuth")
+		if err := db.Exec("DELETE FROM " + authTable + " WHERE tunnel_code IN (SELECT code FROM " + cfgTable + ")").Error; err != nil {
+			global.Logger.Error("cleanup config tunnel orphan auth fail", zap.Error(err))
+			return
+		}
+		if err := db.Migrator().DropTable(cfgTable); err != nil {
+			global.Logger.Error("drop legacy config tunnel table fail", zap.String("table", cfgTable), zap.Error(err))
+			return
+		}
+		global.Logger.Info("removed legacy config tunnel table", zap.String("table", cfgTable))
+	}
+	// 残留的功能开关与告警规则（幂等清理，未知 key/事件不再被解析或触发）。
+	if err := db.Exec("DELETE FROM "+db.NamingStrategy.TableName("SystemConfig")+" WHERE kind = ? AND key = ?",
+		model.SYSTEM_CONFIG_KIND_GOST, "funcCfg").Error; err != nil {
+		global.Logger.Error("cleanup funcCfg system config fail", zap.Error(err))
+	}
+	if err := db.Exec("DELETE FROM "+db.NamingStrategy.TableName("SystemAlertRule")+" WHERE event_type = ?",
+		"cfg_apply_failed").Error; err != nil {
+		global.Logger.Error("cleanup cfg_apply_failed alert rules fail", zap.Error(err))
+	}
 }

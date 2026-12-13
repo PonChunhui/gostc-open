@@ -92,7 +92,7 @@ func (svc *Client) Stop() {
 		// B2：与事件应用路径共用 key 锁，避免 Stop 与推送并发触发二次 Stop panic
 		mu := keylock.Get(k)
 		mu.Lock()
-		// 结构化隧道由 frpcmgr 自管；custom_cfg 等仍在 wrapper 注册表。两者均幂等。
+		// 结构化隧道由 frpcmgr 自管；节点 frps 等仍在 wrapper 注册表。两者均幂等。
 		frpcmgr.Remove(k)
 		service.Del(k)
 		mu.Unlock()
@@ -216,7 +216,6 @@ func (svc *Client) run() (err error) {
 	event.TunnelHandle(client, callback, checkUpdate)
 	event.ProxyHandle(client, callback, checkUpdate)
 	event.P2PHandle(client, callback, checkUpdate)
-	event.CustomCfgHandle(client, callback, checkUpdate)
 	event.StopHandle(client, func() {
 		svc.Stop()
 	})

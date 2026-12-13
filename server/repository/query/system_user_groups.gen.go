@@ -42,6 +42,10 @@ func newSystemUserGroup(db *gorm.DB, opts ...gen.DOOption) systemUserGroup {
 	_systemUserGroup.ConfigCodes = field.NewString(tableName, "config_codes")
 	_systemUserGroup.TunnelLimit = field.NewInt(tableName, "tunnel_limit")
 	_systemUserGroup.MonthTraffic = field.NewInt(tableName, "month_traffic")
+	_systemUserGroup.Limiter = field.NewInt(tableName, "limiter")
+	_systemUserGroup.RLimiter = field.NewInt(tableName, "r_limiter")
+	_systemUserGroup.ConnRate = field.NewInt(tableName, "conn_rate")
+	_systemUserGroup.CLimiter = field.NewInt(tableName, "c_limiter")
 
 	_systemUserGroup.fillFieldMap()
 
@@ -60,12 +64,16 @@ type systemUserGroup struct {
 	CreatedAt    field.Time
 	UpdatedAt    field.Time
 	IndexValue   field.Int    // 排序，升序
-	Name         field.String // 用户组名称
+	Name         field.String // 会员套餐名称
 	Remark       field.String // 备注
 	NodeCodes    field.String // 允许节点编号,逗号分隔,空=全部
-	ConfigCodes  field.String // 允许套餐编号,逗号分隔,空=全部
+	ConfigCodes  field.String // 已废弃-原套餐白名单
 	TunnelLimit  field.Int    // 隧道数量上限,0=无限制
 	MonthTraffic field.Int    // 每月流量上限GB,0=无限制
+	Limiter      field.Int    // 隧道速率Mbps,0=不限
+	RLimiter     field.Int    // 并发数,0=不限
+	ConnRate     field.Int    // 新建连接速率个/秒,0=不限
+	CLimiter     field.Int    // 连接数,0=不限
 
 	fieldMap map[string]field.Expr
 }
@@ -96,6 +104,10 @@ func (s *systemUserGroup) updateTableName(table string) *systemUserGroup {
 	s.ConfigCodes = field.NewString(table, "config_codes")
 	s.TunnelLimit = field.NewInt(table, "tunnel_limit")
 	s.MonthTraffic = field.NewInt(table, "month_traffic")
+	s.Limiter = field.NewInt(table, "limiter")
+	s.RLimiter = field.NewInt(table, "r_limiter")
+	s.ConnRate = field.NewInt(table, "conn_rate")
+	s.CLimiter = field.NewInt(table, "c_limiter")
 
 	s.fillFieldMap()
 
@@ -112,7 +124,7 @@ func (s *systemUserGroup) GetFieldByName(fieldName string) (field.OrderExpr, boo
 }
 
 func (s *systemUserGroup) fillFieldMap() {
-	s.fieldMap = make(map[string]field.Expr, 14)
+	s.fieldMap = make(map[string]field.Expr, 18)
 	s.fieldMap["id"] = s.Id
 	s.fieldMap["code"] = s.Code
 	s.fieldMap["allow_edit"] = s.AllowEdit
@@ -127,6 +139,10 @@ func (s *systemUserGroup) fillFieldMap() {
 	s.fieldMap["config_codes"] = s.ConfigCodes
 	s.fieldMap["tunnel_limit"] = s.TunnelLimit
 	s.fieldMap["month_traffic"] = s.MonthTraffic
+	s.fieldMap["limiter"] = s.Limiter
+	s.fieldMap["r_limiter"] = s.RLimiter
+	s.fieldMap["conn_rate"] = s.ConnRate
+	s.fieldMap["c_limiter"] = s.CLimiter
 }
 
 func (s systemUserGroup) clone(db *gorm.DB) systemUserGroup {

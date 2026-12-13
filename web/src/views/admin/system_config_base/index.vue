@@ -142,12 +142,12 @@ onBeforeMount(() => {
             开启后登录页显示「短信登录」页签，已绑定手机号的用户可免密登录，需先在短信配置中启用短信服务
           </template>
         </n-form-item>
-        <n-form-item label="注册默认用户组">
+        <n-form-item label="注册默认会员套餐">
           <n-select
               v-model:value="state.data.registerGroupCode"
               :options="groupOptions"
               filterable
-              placeholder="选择新用户注册后默认加入的用户组"
+              placeholder="选择新用户注册后默认加入的会员套餐"
           ></n-select>
         </n-form-item>
         <n-form-item label="签到">

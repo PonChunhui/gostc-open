@@ -16,6 +16,10 @@ type UpdateReq struct {
 	ConfigCodes  string `json:"configCodes" label:"允许套餐"`
 	TunnelLimit  int    `json:"tunnelLimit" label:"隧道数量上限"`
 	MonthTraffic int    `json:"monthTraffic" label:"每月流量上限GB"`
+	Limiter      int    `json:"limiter" label:"速率Mbps"`
+	RLimiter     int    `json:"rLimiter" label:"并发数"`
+	ConnRate     int    `json:"connRate" label:"连接速率"`
+	CLimiter     int    `json:"cLimiter" label:"连接数"`
 }
 
 func (service *service) Update(req UpdateReq) error {
@@ -35,6 +39,10 @@ func (service *service) Update(req UpdateReq) error {
 	group.ConfigCodes = req.ConfigCodes
 	group.TunnelLimit = req.TunnelLimit
 	group.MonthTraffic = req.MonthTraffic
+	group.Limiter = req.Limiter
+	group.RLimiter = req.RLimiter
+	group.ConnRate = req.ConnRate
+	group.CLimiter = req.CLimiter
 	if err := db.SystemUserGroup.Save(group); err != nil {
 		log.Error("修改用户组失败", zap.Error(err))
 		return errors.New("操作失败")
@@ -42,6 +50,10 @@ func (service *service) Update(req UpdateReq) error {
 	// IndexValue 带 default:1000，Save 省略零值；用 req 值显式落库。
 	if _, err := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(group.Code)).UpdateSimple(
 		db.SystemUserGroup.IndexValue.Value(req.IndexValue),
+		db.SystemUserGroup.Limiter.Value(req.Limiter),
+		db.SystemUserGroup.RLimiter.Value(req.RLimiter),
+		db.SystemUserGroup.ConnRate.Value(req.ConnRate),
+		db.SystemUserGroup.CLimiter.Value(req.CLimiter),
 	); err != nil {
 		return errors.New("操作失败")
 	}

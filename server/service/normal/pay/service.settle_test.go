@@ -24,7 +24,7 @@ func setupPayDB(t *testing.T) *query.Query {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemOrder{}, &model.SystemBill{}, &model.SystemPlan{}); err != nil {
+	if err := db.AutoMigrate(&model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemUserMembership{}, &model.SystemOrder{}, &model.SystemBill{}, &model.SystemPlan{}, &model.SystemTrafficPack{}); err != nil {
 		t.Fatal(err)
 	}
 	q := query.Use(db)
@@ -242,5 +242,43 @@ func TestSettleGroupMissingTarget(t *testing.T) {
 	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
 	if user.GroupCode != "free" {
 		t.Fatalf("不应变更用户组: %+v", user)
+	}
+}
+
+// TestSettleTrafficPack 现金买流量包结算：按快照发包，不动余额，幂等。
+func TestSettleTrafficPack(t *testing.T) {
+	db := setupPayDB(t)
+	mkPayUser(t, db, "u1", 100, "")
+	order := mkOrder(t, db, "o1", "u1", model.ORDER_KIND_TRAFFIC, 20, model.ORDER_STATUS_PENDING, time.Now().Add(time.Hour).Unix())
+	if _, err := db.SystemOrder.Where(db.SystemOrder.Code.Eq("o1")).UpdateSimple(
+		db.SystemOrder.TargetCode.Value("pack-50gb"),
+		db.SystemOrder.PackGB.Value(50),
+		db.SystemOrder.DurationDays.Value(30),
+	); err != nil {
+		t.Fatal(err)
+	}
+	_ = order
+	before := time.Now().Unix()
+	if err := SettleOrder("o1", "trade-t", decimal.NewFromInt(20)); err != nil {
+		t.Fatal(err)
+	}
+	packs, _ := db.SystemTrafficPack.Where(db.SystemTrafficPack.UserCode.Eq("u1")).Find()
+	if len(packs) != 1 || packs[0].GB != 50 || packs[0].PackID != "pack-50gb" || packs[0].Source != model.TRAFFIC_PACK_SOURCE_CASH {
+		t.Fatalf("流量包不符: %+v", packs)
+	}
+	if packs[0].ExpAt < before+29*86400 || packs[0].ExpAt > time.Now().Unix()+30*86400 {
+		t.Fatalf("有效期应约30天: %d", packs[0].ExpAt)
+	}
+	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
+	if !user.Amount.Equal(decimal.NewFromInt(100)) {
+		t.Fatalf("现金买包不应动积分: %s", user.Amount.String())
+	}
+	// 幂等
+	if err := SettleOrder("o1", "trade-t", decimal.NewFromInt(20)); err != nil {
+		t.Fatal(err)
+	}
+	packs, _ = db.SystemTrafficPack.Where(db.SystemTrafficPack.UserCode.Eq("u1")).Find()
+	if len(packs) != 1 {
+		t.Fatalf("重复结算不应重复发包: %d", len(packs))
 	}
 }

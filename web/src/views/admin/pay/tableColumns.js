@@ -20,7 +20,7 @@ export function generateTableColumns(refund = (row) => {}, detail = (row) => {})
         {title: '标题', key: 'subject', ellipsis: {tooltip: true}, width: 160},
         {
             title: '类型', width: 90, render(row) {
-                return row.kind === 'group' ? '购买套餐' : '充值积分'
+                return row.kind === 'group' ? '会员套餐' : row.kind === 'traffic' ? '流量包' : '充值积分'
             }
         },
         {title: '金额', key: 'amount', width: 100, align: 'right', render: (row) => fmtAmount(row.amount)},

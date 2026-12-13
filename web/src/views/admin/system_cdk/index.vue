@@ -19,11 +19,20 @@ import {requiredNumberRule, requiredRule} from "../../../utils/formDataRule.js";
 const emptyData = () => ({
   name: '',
   remark: '',
+  kind: 'amount',
   groupCode: null,
-  groupDays: 0,
-  amount: 0,
+  groupDays: 30,
+  packGB: 50,
+  amount: 100,
   count: 10,
 })
+
+const kindOptions = [
+  {label: '会员套餐', value: 'group'},
+  {label: '流量包', value: 'traffic'},
+  {label: '积分', value: 'amount'},
+]
+const kindText = (k) => (kindOptions.find(o => o.value === k) || {}).label || k
 
 const state = ref({
   table: {
@@ -111,8 +120,16 @@ const createFunc = () => {
   createRef.value.validate(async valid => {
     if (!valid) {
       const data = state.value.create.data
-      if (!data.groupCode && !(parseFloat(data.amount) > 0)) {
-        $message.create('请至少配置发放用户组或发放积分', {type: 'error'})
+      if (data.kind === 'group' && !data.groupCode) {
+        $message.create('请选择发放的会员套餐', {type: 'error'})
+        return
+      }
+      if (data.kind === 'traffic' && !(data.packGB > 0)) {
+        $message.create('流量包GB需大于0', {type: 'error'})
+        return
+      }
+      if (data.kind === 'amount' && !(parseFloat(data.amount) > 0)) {
+        $message.create('发放积分需大于0', {type: 'error'})
         return
       }
       try {
@@ -268,20 +285,26 @@ onBeforeMount(() => {
         <n-form-item path="name" label="批次名称">
           <n-input v-model:value.trim="state.create.data.name" placeholder="如：Pro月卡-2026年1月"></n-input>
         </n-form-item>
-        <n-form-item path="groupCode" label="发放用户组(留空=不发)">
+        <n-form-item path="kind" label="卡密类型">
+          <n-select v-model:value="state.create.data.kind" :options="kindOptions"></n-select>
+        </n-form-item>
+        <n-form-item v-if="state.create.data.kind==='group'" path="groupCode" label="发放会员套餐">
           <n-select
               v-model:value="state.create.data.groupCode"
               filterable
               clearable
               :options="groupOptions"
-              placeholder="不选择则不发放用户组"
+              placeholder="选择兑换后授予的会员套餐"
           ></n-select>
         </n-form-item>
-        <n-form-item v-if="state.create.data.groupCode" path="groupDays" label="用户组有效天数(0=永久)">
+        <n-form-item v-if="state.create.data.kind==='group'" path="groupDays" label="会员有效天数(0=永久)">
           <n-input-number v-model:value="state.create.data.groupDays" :min="0" style="width: 100%"></n-input-number>
         </n-form-item>
-        <n-form-item path="amount" label="发放积分(0=不发)">
-          <n-input-number v-model:value="state.create.data.amount" :min="0" style="width: 100%"></n-input-number>
+        <n-form-item v-if="state.create.data.kind==='traffic'" path="packGB" label="流量包GB(有效期取站点配置)">
+          <n-input-number v-model:value="state.create.data.packGB" :min="1" style="width: 100%"></n-input-number>
+        </n-form-item>
+        <n-form-item v-if="state.create.data.kind==='amount'" path="amount" label="发放积分">
+          <n-input-number v-model:value="state.create.data.amount" :min="1" style="width: 100%"></n-input-number>
         </n-form-item>
         <n-form-item path="count" label="生成数量(1-1000)">
           <n-input-number v-model:value="state.create.data.count" :min="1" :max="1000" style="width: 100%"></n-input-number>

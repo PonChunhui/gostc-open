@@ -2,25 +2,45 @@ package service
 
 import (
 	"errors"
+	"time"
+
+	"github.com/shopspring/decimal"
 	"server/model"
 	"server/pkg/jwt"
 	"server/pkg/utils"
 	"server/repository"
-	"time"
+	"server/service/common/user_group"
 )
 
 type UserInfoResp struct {
-	Account       string `json:"account"`
-	Amount        string `json:"amount"`
-	CheckinAmount string `json:"checkinAmount"`
-	Admin         int    `json:"admin"`
-	Otp           int    `json:"otp"`
-	CreatedAt     string `json:"createdAt"`
-	Email         string `json:"email"`
-	Phone         string `json:"phone"`
-	GroupCode     string `json:"groupCode"`
-	GroupName     string `json:"groupName"`
-	GroupExpAt    string `json:"groupExpAt"`
+	Account       string         `json:"account"`
+	Amount        string         `json:"amount"`
+	CheckinAmount string         `json:"checkinAmount"`
+	Admin         int            `json:"admin"`
+	Otp           int            `json:"otp"`
+	CreatedAt     string         `json:"createdAt"`
+	Email         string         `json:"email"`
+	Phone         string         `json:"phone"`
+	GroupCode     string         `json:"groupCode"`
+	GroupName     string         `json:"groupName"`
+	GroupExpAt    string         `json:"groupExpAt"`
+	Membership    MembershipInfo `json:"membership"`
+}
+
+// MembershipInfo 当前生效会员权益摘要（含快照），供创建隧道弹窗/仪表盘展示。
+type MembershipInfo struct {
+	PlanName     string `json:"planName"`
+	ExpAt        string `json:"expAt"` // 空=永久或无会员
+	Free         bool   `json:"free"`  // 无会员/管理员=免费不限
+	TunnelLimit  int    `json:"tunnelLimit"`
+	TunnelUsed   int64  `json:"tunnelUsed"`
+	MonthTraffic int    `json:"monthTraffic"`
+	MonthUsedGB  string `json:"monthUsedGB"`
+	PackGB       int    `json:"packGB"` // 未到期流量包叠加GB
+	Limiter      int    `json:"limiter"`
+	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
+	CLimiter     int    `json:"cLimiter"`
 }
 
 func (service *service) UserInfo(claims jwt.Claims) (result UserInfoResp, err error) {
@@ -53,6 +73,21 @@ func (service *service) UserInfo(claims jwt.Claims) (result UserInfoResp, err er
 		phone = bindPhone.Phone
 	}
 
+	// 生效会员权益（快照>覆盖>组基线）；nil=免费不限
+	membership := MembershipInfo{Free: true, PlanName: groupName, ExpAt: groupExpAt}
+	if limits := user_group.Load(db, user.Code); limits != nil {
+		membership.Free = false
+		membership.TunnelLimit = limits.TunnelLimit
+		membership.TunnelUsed = user_group.TunnelCount(db, user.Code)
+		membership.MonthTraffic = limits.MonthTraffic
+		membership.Limiter = limits.Limiter
+		membership.RLimiter = limits.RLimiter
+		membership.ConnRate = limits.ConnRate
+		membership.CLimiter = limits.CLimiter
+	}
+	membership.MonthUsedGB = decimal.NewFromInt(user_group.MonthUsedBytes(user.Code)).DivRound(decimal.NewFromInt(1024*1024*1024), 2).String()
+	membership.PackGB = user_group.ActivePackGB(db, user.Code)
+
 	return UserInfoResp{
 		Account:       user.Account,
 		Amount:        user.Amount.String(),
@@ -65,5 +100,6 @@ func (service *service) UserInfo(claims jwt.Claims) (result UserInfoResp, err er
 		GroupCode:     user.GroupCode,
 		GroupName:     groupName,
 		GroupExpAt:    groupExpAt,
+		Membership:    membership,
 	}, nil
 }

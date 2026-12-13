@@ -61,22 +61,39 @@ func SettleOrder(outTradeNo, tradeNo string, amount decimal.Decimal) error {
 		}
 		switch order.Kind {
 		case model.ORDER_KIND_GROUP:
-			// 目标组可能已被管理员删除：拒绝结算，避免授予不存在的组。
-			if group, _ := tx.SystemUserGroup.Where(tx.SystemUserGroup.Code.Eq(order.GroupCode)).First(); group == nil {
-				return errors.New("套餐目标用户组不存在")
+			// 按下单快照授予（时长/目标组）+ 写权益快照 + 订阅隧道到期对齐；
+			// 目标组不存在时 GrantMembership 拒绝结算。到期回落由 cdk_expire 承担。
+			if err := user_group.GrantMembership(tx, user, order.GroupCode, order.DurationDays, order.TargetCode, order.Code, model.MEMBERSHIP_SOURCE_CASH); err != nil {
+				return err
 			}
-			// 按下单快照授予（时长/目标组），语义与 CDK 发放一致；到期回落由 cdk_expire 任务承担。
-			user_group.ApplyGrant(user, order.GroupCode, order.DurationDays, time.Now())
+		case model.ORDER_KIND_TRAFFIC:
+			// 流量包：按下单快照发放，到期未用完作废；不动积分余额。
+			validDays := order.DurationDays
+			if validDays <= 0 {
+				validDays = 30
+			}
+			pack := &model.SystemTrafficPack{
+				UserCode:  user.Code,
+				PackID:    order.TargetCode,
+				GB:        order.PackGB,
+				ExpAt:     time.Now().Add(time.Duration(validDays) * 24 * time.Hour).Unix(),
+				OrderCode: order.Code,
+				Source:    model.TRAFFIC_PACK_SOURCE_CASH,
+			}
+			if err := tx.SystemTrafficPack.Create(pack); err != nil {
+				log.Error("发放流量包失败", zap.Error(err))
+				return errors.New("流量包发放失败")
+			}
 		default: // recharge 充值积分
 			user.Amount = user.Amount.Add(order.Amount)
 			if err := bill.Write(tx, model.BILL_KIND_RECHARGE, user.Code, order.Code, order.Amount, user.Amount, order.Subject); err != nil {
 				log.Error("写入账单失败", zap.Error(err))
 				return errors.New("记账失败")
 			}
-		}
-		if err := tx.SystemUser.Save(user); err != nil {
-			log.Error("更新用户余额失败", zap.Error(err))
-			return errors.New("入账失败")
+			if err := tx.SystemUser.Save(user); err != nil {
+				log.Error("更新用户余额失败", zap.Error(err))
+				return errors.New("入账失败")
+			}
 		}
 		settledUserCode, settledKind = user.Code, order.Kind
 		return nil
@@ -84,7 +101,7 @@ func SettleOrder(outTradeNo, tradeNo string, amount decimal.Decimal) error {
 	if err != nil {
 		return err
 	}
-	if settledKind == model.ORDER_KIND_GROUP {
+	if settledKind == model.ORDER_KIND_GROUP || settledKind == model.ORDER_KIND_TRAFFIC {
 		cache.DelUserGroupLimit(settledUserCode)
 	}
 	return nil

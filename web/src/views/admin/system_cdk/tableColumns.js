@@ -12,6 +12,13 @@ export function generateBatchTableColumns(
     return [
         {title: '批次名称', key: 'name', ellipsis: {tooltip: true}, width: 160},
         {
+            title: '类型', width: 90, render(row) {
+                const map = {group: ['info', '会员套餐'], traffic: ['success', '流量包'], amount: ['warning', '积分']}
+                const m = map[row.kind] || ['default', row.kind || '积分']
+                return h(NTag, {size: 'small', type: m[0]}, {default: () => m[1]})
+            }
+        },
+        {
             title: '发放内容',
             ellipsis: {tooltip: true},
             width: 220,
@@ -20,6 +27,9 @@ export function generateBatchTableColumns(
                 if (row.groupCode) {
                     const days = row.groupDays > 0 ? `${row.groupDays}天` : '永久'
                     parts.push(`${row.groupName || row.groupCode}（${days}）`)
+                }
+                if (row.packGB > 0) {
+                    parts.push(`${row.packGB} GB 流量包`)
                 }
                 if (parseFloat(row.amount) > 0) {
                     parts.push(`${row.amount} 积分`)

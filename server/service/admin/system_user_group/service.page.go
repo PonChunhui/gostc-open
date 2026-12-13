@@ -21,6 +21,10 @@ type Item struct {
 	ConfigCodes  string `json:"configCodes"`
 	TunnelLimit  int    `json:"tunnelLimit"`
 	MonthTraffic int    `json:"monthTraffic"`
+	Limiter      int    `json:"limiter"`
+	RLimiter     int    `json:"rLimiter"`
+	ConnRate     int    `json:"connRate"`
+	CLimiter     int    `json:"cLimiter"`
 	UserCount    int64  `json:"userCount"`
 	CreatedAt    string `json:"createdAt"`
 }
@@ -43,6 +47,10 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			ConfigCodes:  group.ConfigCodes,
 			TunnelLimit:  group.TunnelLimit,
 			MonthTraffic: group.MonthTraffic,
+			Limiter:      group.Limiter,
+			RLimiter:     group.RLimiter,
+			ConnRate:     group.ConnRate,
+			CLimiter:     group.CLimiter,
 			UserCount:    userCount,
 			CreatedAt:    group.CreatedAt.Format(time.DateTime),
 		})

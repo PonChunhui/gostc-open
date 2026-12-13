@@ -45,8 +45,6 @@ type IClient interface {
 	RemoveP2P(tx *query.Query, p2p model.GostClientP2P) error                               // 删除P2P隧道
 	ProxyConfig(tx *query.Query, proxyCode string) error                                    // 代理隧道配置
 	RemoveProxy(tx *query.Query, proxy model.GostClientProxy) error                         // 删除代理隧道
-	CustomCfgConfig(tx *query.Query, cfgCode string) error                                  // 自定义配置隧道
-	RemoveCustomCfg(tx *query.Query, cfgCode string) error                                  // 删除自定义配置
 	RemoveByKey(key string) error                                                           // 通用按 key 删除（C6 期望态对账清理多余隧道）
 }
 
@@ -136,14 +134,6 @@ type DefaultClientImpl struct {
 
 func (d DefaultClientImpl) IsRunning() bool {
 	return false
-}
-
-func (d DefaultClientImpl) CustomCfgConfig(tx *query.Query, cfgCode string) error {
-	return nil
-}
-
-func (d DefaultClientImpl) RemoveCustomCfg(tx *query.Query, cfgCode string) error {
-	return nil
 }
 
 func (d DefaultClientImpl) Stop(msg string) {

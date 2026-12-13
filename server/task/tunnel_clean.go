@@ -26,6 +26,7 @@ func tunnelClean() {
 			db.GostNodeDomain.NodeCode.Eq(host.NodeCode),
 		).Delete()
 		_, _ = db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(host.Code)).Delete()
+		_, _ = db.GostTunnelHealth.Where(db.GostTunnelHealth.TunnelCode.Eq(host.Code)).Delete()
 		_, _ = db.GostClientHost.Where(db.GostClientHost.Code.Eq(host.Code)).Delete()
 
 		engine.ClientRemoveHostConfig(db, *host, host.Node)
@@ -40,6 +41,7 @@ func tunnelClean() {
 	for _, forward := range forwards {
 		_, _ = db.GostNodePort.Where(db.GostNodePort.Port.Eq(forward.Port), db.GostNodePort.NodeCode.Eq(forward.NodeCode)).Delete()
 		_, _ = db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(forward.Code)).Delete()
+		_, _ = db.GostTunnelHealth.Where(db.GostTunnelHealth.TunnelCode.Eq(forward.Code)).Delete()
 		_, _ = db.GostClientForward.Where(db.GostClientForward.Code.Eq(forward.Code)).Delete()
 		node_port.ReleasePort(forward.NodeCode, forward.Port)
 		engine.ClientRemoveForwardConfig(*forward)
@@ -53,6 +55,7 @@ func tunnelClean() {
 	).Find()
 	for _, tunnel := range tunnels {
 		_, _ = db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(tunnel.Code)).Delete()
+		_, _ = db.GostTunnelHealth.Where(db.GostTunnelHealth.TunnelCode.Eq(tunnel.Code)).Delete()
 		_, _ = db.GostClientTunnel.Where(db.GostClientTunnel.Code.Eq(tunnel.Code)).Delete()
 		engine.ClientRemoveTunnelConfig(db, *tunnel, tunnel.Node)
 		cache.DelTunnelInfo(tunnel.Code)
@@ -64,6 +67,7 @@ func tunnelClean() {
 	).Find()
 	for _, p2p := range p2ps {
 		_, _ = db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(p2p.Code)).Delete()
+		_, _ = db.GostTunnelHealth.Where(db.GostTunnelHealth.TunnelCode.Eq(p2p.Code)).Delete()
 		_, _ = db.GostClientP2P.Where(db.GostClientP2P.Code.Eq(p2p.Code)).Delete()
 		engine.ClientRemoveP2PConfig(*p2p)
 		cache.DelTunnelInfo(p2p.Code)
@@ -75,6 +79,7 @@ func tunnelClean() {
 	).Find()
 	for _, proxy := range proxys {
 		_, _ = db.GostAuth.Where(db.GostAuth.TunnelCode.Eq(proxy.Code)).Delete()
+		_, _ = db.GostTunnelHealth.Where(db.GostTunnelHealth.TunnelCode.Eq(proxy.Code)).Delete()
 		_, _ = db.GostClientProxy.Where(db.GostClientProxy.Code.Eq(proxy.Code)).Delete()
 		engine.ClientRemoveProxyConfig(*proxy)
 		cache.DelTunnelInfo(proxy.Code)

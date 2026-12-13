@@ -161,9 +161,6 @@ var MigrateCmd = cobra.Command{
 			if err := Migrate(dbMap[sourceDbType].GetDB(), tx, model.SystemCdk{}); err != nil {
 				return err
 			}
-			if err := Migrate(dbMap[sourceDbType].GetDB(), tx, model.FrpClientCfg{}); err != nil {
-				return err
-			}
 			return nil
 		}); err != nil {
 			fmt.Println("migrate fail,error:", err)
@@ -192,7 +189,6 @@ func Migrate[Model model.GostAuth |
 	model.SystemUser |
 	model.SystemUserEmail |
 	model.SystemUserPhone |
-	model.FrpClientCfg |
 	model.SystemCdkBatch |
 	model.SystemCdk |
 	model.SystemUserCheckin](source *gorm.DB, target *gorm.DB, model Model) error {

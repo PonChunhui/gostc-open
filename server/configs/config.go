@@ -18,8 +18,8 @@ type Config struct {
 	Metric     Metric        `yaml:"metric"`
 	ACME       ACME          `yaml:"acme"`
 	DBResolver DBResolver    `yaml:"db-resolver"`
-	FrpCfg     FrpCfg        `yaml:"frp-cfg"`
 	Pay        Pay           `yaml:"pay"`
+	Traffic    Traffic       `yaml:"traffic"`
 	Reconcile  Reconcile     `yaml:"reconcile"`
 	Review     Review        `yaml:"review"`
 	// P2PStunServer 下发给P2P两端frpc的NatHoleSTUNServer地址。

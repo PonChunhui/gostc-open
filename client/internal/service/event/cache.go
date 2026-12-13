@@ -42,7 +42,7 @@ type cacheEntry struct {
 }
 
 // cacheKindsOrder 回放顺序：配置先于依赖它的衍生配置。
-var cacheKindsOrder = []string{"host", "forward", "tunnel", "proxy", "p2p", "custom_cfg", "server"}
+var cacheKindsOrder = []string{"host", "forward", "tunnel", "proxy", "p2p", "server"}
 
 func cacheDir() string {
 	return filepath.Join("data", "frpc-cache")
@@ -180,12 +180,6 @@ func ReplayEntry(kind string, raw json.RawMessage, httpUrl string) (updateTag st
 			return "", err
 		}
 		return req.UpdateTag, ApplyP2P(req)
-	case "custom_cfg":
-		var req CustomCfgConfig
-		if err := json.Unmarshal(raw, &req); err != nil {
-			return "", err
-		}
-		return req.UpdateTag, ApplyCustomCfg(req)
 	case "server":
 		var req ServerConfig
 		if err := json.Unmarshal(raw, &req); err != nil {

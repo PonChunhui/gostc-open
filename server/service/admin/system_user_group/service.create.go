@@ -15,6 +15,10 @@ type CreateReq struct {
 	ConfigCodes  string `json:"configCodes" label:"允许套餐"`
 	TunnelLimit  int    `json:"tunnelLimit" label:"隧道数量上限"`
 	MonthTraffic int    `json:"monthTraffic" label:"每月流量上限GB"`
+	Limiter      int    `json:"limiter" label:"速率Mbps"`
+	RLimiter     int    `json:"rLimiter" label:"并发数"`
+	ConnRate     int    `json:"connRate" label:"连接速率"`
+	CLimiter     int    `json:"cLimiter" label:"连接数"`
 }
 
 func (service *service) Create(req CreateReq) error {
@@ -31,6 +35,10 @@ func (service *service) Create(req CreateReq) error {
 		ConfigCodes:  req.ConfigCodes,
 		TunnelLimit:  req.TunnelLimit,
 		MonthTraffic: req.MonthTraffic,
+		Limiter:      req.Limiter,
+		RLimiter:     req.RLimiter,
+		ConnRate:     req.ConnRate,
+		CLimiter:     req.CLimiter,
 	}
 	if err := db.SystemUserGroup.Create(group); err != nil {
 		log.Error("新增用户组失败", zap.Error(err))

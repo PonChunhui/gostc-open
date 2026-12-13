@@ -29,6 +29,7 @@ func (service *service) Delete(claims jwt.Claims, req DeleteReq) error {
 			_, _ = tx.GostNodePort.Where(tx.GostNodePort.Port.Eq(forward.Port), tx.GostNodePort.NodeCode.Eq(forward.NodeCode)).Delete()
 		}
 		_, _ = tx.GostAuth.Where(tx.GostAuth.TunnelCode.Eq(forward.Code)).Delete()
+		_, _ = tx.GostTunnelHealth.Where(tx.GostTunnelHealth.TunnelCode.Eq(forward.Code)).Delete()
 		if _, err := tx.GostClientForward.Where(tx.GostClientForward.Code.Eq(forward.Code)).Delete(); err != nil {
 			log.Error("删除用户端口转发失败", zap.Error(err))
 			return errors.New("操作失败")

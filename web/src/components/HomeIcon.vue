@@ -72,6 +72,65 @@ const icons = {
     {tag: 'polyline', attrs: {points: '4 17 10 11 4 5'}},
     {tag: 'line', attrs: {x1: 12, y1: 19, x2: 20, y2: 19}},
   ],
+  monitor: [
+    {tag: 'rect', attrs: {x: 2, y: 3, width: 20, height: 14, rx: 2, ry: 2}},
+    {tag: 'line', attrs: {x1: 8, y1: 21, x2: 16, y2: 21}},
+    {tag: 'line', attrs: {x1: 12, y1: 17, x2: 12, y2: 21}},
+  ],
+  'hard-drive': [
+    {tag: 'line', attrs: {x1: 22, y1: 12, x2: 2, y2: 12}},
+    {tag: 'path', attrs: {d: 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'}},
+    {tag: 'line', attrs: {x1: 6, y1: 16, x2: 6.01, y2: 16}},
+    {tag: 'line', attrs: {x1: 10, y1: 16, x2: 10.01, y2: 16}},
+  ],
+  zap: [
+    {tag: 'polygon', attrs: {points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2'}},
+  ],
+  shuffle: [
+    {tag: 'polyline', attrs: {points: '16 3 21 3 21 8'}},
+    {tag: 'line', attrs: {x1: 4, y1: 20, x2: 21, y2: 3}},
+    {tag: 'polyline', attrs: {points: '21 16 21 21 16 21'}},
+    {tag: 'line', attrs: {x1: 15, y1: 15, x2: 21, y2: 21}},
+    {tag: 'line', attrs: {x1: 4, y1: 4, x2: 9, y2: 9}},
+  ],
+  check: [
+    {tag: 'polyline', attrs: {points: '20 6 9 17 4 12'}},
+  ],
+  activity: [
+    {tag: 'polyline', attrs: {points: '22 12 18 12 15 21 9 3 6 12 2 12'}},
+  ],
+  'credit-card': [
+    {tag: 'rect', attrs: {x: 1, y: 4, width: 22, height: 16, rx: 2, ry: 2}},
+    {tag: 'line', attrs: {x1: 1, y1: 10, x2: 23, y2: 10}},
+  ],
+  layers: [
+    {tag: 'polygon', attrs: {points: '12 2 2 7 12 12 22 7 12 2'}},
+    {tag: 'polyline', attrs: {points: '2 17 12 22 22 17'}},
+    {tag: 'polyline', attrs: {points: '2 12 12 17 22 12'}},
+  ],
+  'help-circle': [
+    {tag: 'circle', attrs: {cx: 12, cy: 12, r: 10}},
+    {tag: 'path', attrs: {d: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'}},
+    {tag: 'line', attrs: {x1: 12, y1: 17, x2: 12.01, y2: 17}},
+  ],
+  'arrow-right': [
+    {tag: 'line', attrs: {x1: 5, y1: 12, x2: 19, y2: 12}},
+    {tag: 'polyline', attrs: {points: '12 5 19 12 12 19'}},
+  ],
+  package: [
+    {tag: 'line', attrs: {x1: 16.5, y1: 9.4, x2: 7.5, y2: 4.21}},
+    {tag: 'path', attrs: {d: 'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'}},
+    {tag: 'polyline', attrs: {points: '3.27 6.96 12 12.01 20.73 6.96'}},
+    {tag: 'line', attrs: {x1: 12, y1: 22.08, x2: 12, y2: 12}},
+  ],
+  'refresh-ccw': [
+    {tag: 'polyline', attrs: {points: '1 4 1 10 7 10'}},
+    {tag: 'polyline', attrs: {points: '23 20 23 14 17 14'}},
+    {tag: 'path', attrs: {d: 'M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15'}},
+  ],
+  github: [
+    {tag: 'path', attrs: {d: 'M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22'}},
+  ],
 }
 
 const els = computed(() => icons[props.name] || [])

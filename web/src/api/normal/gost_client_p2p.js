@@ -73,3 +73,11 @@ export const apiNormalGostClientP2PNatCheck = (data) => {
         data
     })
 }
+
+export const apiNormalGostClientP2PExportFrpc = (data) => {
+    return request.request({
+        url: `${baseUrl}/exportFrpc`,
+        method: 'POST',
+        data
+    })
+}

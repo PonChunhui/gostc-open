@@ -21,6 +21,7 @@ func init() {
 			healthSec = 30
 		}
 		_, _ = global.Cron.AddFunc(fmt.Sprintf("@every %ds", healthSec), healthProbe) // 隧道健康探测
+		_, _ = global.Cron.AddFunc("@every 5m", cleanupOrphanHealthTask)              // 兜底清理孤儿健康记录（隧道已删但健康行残留，名称显示「-」）
 
 		// 推送对账，周期重推离线期间丢失的配置推送。
 		_, _ = global.Cron.AddFunc(fmt.Sprintf("@every %ds", global.Config.Reconcile.PushReconcileSecOr()), reconcilePushes)
@@ -39,5 +40,8 @@ func init() {
 		_, _ = global.Cron.AddFunc("@every 5m", p2pRelayFlush)                              // P2P 中继流量落库
 		_, _ = global.Cron.AddFunc("0 6 * * *", reviewHitClean)                             // 每天，清理过期审查命中记录
 		_, _ = global.Cron.AddFunc("@every 5m", diskGuard)                                  // 磁盘水位守护（防写满截断）
+
+		// 启动即清理一次历史孤儿健康记录（与探测开关无关），随后由 5m 周期兜底。
+		cleanupOrphanHealthTask()
 	}
 }

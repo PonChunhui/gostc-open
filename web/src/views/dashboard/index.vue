@@ -239,9 +239,12 @@ const cdkFunc = () => {
         if (parseFloat(grant.amount) > 0) {
           parts.push(`积分 +${grant.amount}`)
         }
+        if (grant.packGB > 0) {
+          parts.push(`流量包 +${grant.packGB}GB`)
+        }
         if (grant.groupName) {
           const exp = grant.groupExpAt ? `至 ${grant.groupExpAt}` : '永久'
-          parts.push(`用户组「${grant.groupName}」（${exp}）`)
+          parts.push(`会员套餐「${grant.groupName}」（${exp}）`)
         }
         $message.create(parts.length ? `兑换成功：${parts.join('，')}` : '兑换成功', {
           type: 'success',
@@ -446,7 +449,7 @@ const userInfoResize = (arg) => {
               <n-descriptions :column="infoColsComputed" label-placement="left" label-class="userinfo-label">
                 <n-descriptions-item label="账号">{{ state.userInfo.account }}</n-descriptions-item>
                 <n-descriptions-item label="积分">{{ state.userInfo.amount }}</n-descriptions-item>
-                <n-descriptions-item label="用户组">
+                <n-descriptions-item label="会员套餐">
                   <template v-if="state.userInfo.groupName">
                     {{ state.userInfo.groupName }}
                     <n-tag size="small" :bordered="false" type="info" style="margin-left: 6px">
@@ -521,12 +524,18 @@ const userInfoResize = (arg) => {
                   type="info"
                   :bordered="false"
                   style="margin-top: 12px"
-                  title="用户组配额"
+                  title="我的权益"
               >
                 <n-space vertical :size="4">
-                  <span>用户组：{{ state.gost.groupName }}</span>
+                  <span>会员套餐：{{ state.gost.groupName || '免费（不限）' }}</span>
+                  <span v-if="state.userInfo.groupExpAt">到期时间：{{ state.userInfo.groupExpAt }}（续费会员自动恢复隧道）</span>
                   <span>隧道数量：{{ state.gost.tunnelUsed }} / {{ state.gost.tunnelLimit > 0 ? state.gost.tunnelLimit + ' 条' : '不限' }}</span>
                   <span>每月流量(近30天)：{{ flowFormat(state.gost.monthTrafficUsed) }} / {{ state.gost.monthTrafficLimit > 0 ? state.gost.monthTrafficLimit + ' GB' : '不限' }}</span>
+                  <span v-if="state.userInfo.membership && state.userInfo.membership.packGB > 0">流量包：+{{ state.userInfo.membership.packGB }} GB（到期作废）</span>
+                  <n-space :size="4">
+                    <n-button size="tiny" type="primary" quaternary :focusable="false" @click="$router.push('/normal/pay')">购买会员/续费</n-button>
+                    <n-button size="tiny" type="primary" quaternary :focusable="false" @click="$router.push('/normal/pay?tab=traffic')">加购流量包</n-button>
+                  </n-space>
                 </n-space>
               </n-alert>
             </AppCard>
@@ -776,7 +785,7 @@ const userInfoResize = (arg) => {
           <n-input v-model:value.trim="state.cdk.data.secret" placeholder="请输入在发卡平台购买的卡密"></n-input>
         </n-form-item>
       </n-form>
-      <n-alert type="info">兑换成功后，积分与用户组权益立即生效；限时用户组到期后自动恢复原用户组。</n-alert>
+      <n-alert type="info">兑换成功后，积分/会员套餐/流量包立即生效；限时会员到期后自动回落默认套餐。</n-alert>
     </Modal>
   </div>
 </template>

@@ -89,3 +89,11 @@ export const apiNormalGostClientHostAdvanced = (data) => {
         data
     })
 }
+
+export const apiNormalGostClientHostExportFrpc = (data) => {
+    return request.request({
+        url: `${baseUrl}/exportFrpc`,
+        method: 'POST',
+        data
+    })
+}

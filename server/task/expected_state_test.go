@@ -12,7 +12,7 @@ import (
 // 并套用 warn_msg 过滤——停用/封禁的隧道不纳入期望态，避免对账误报漂移。
 func TestClientExpectedState(t *testing.T) {
 	q := openPhase1DB(t, &model.GostNode{}, &model.GostClientHost{}, &model.GostClientForward{},
-		&model.GostClientTunnel{}, &model.GostClientProxy{}, &model.GostClientP2P{}, &model.FrpClientCfg{})
+		&model.GostClientTunnel{}, &model.GostClientProxy{}, &model.GostClientP2P{})
 
 	_ = q.GostNode.Create(&model.GostNode{Base: model.Base{Code: "N1"}, Key: "nk", Name: "n", Domain: "x.shop"})
 	// 启用 host → 纳入期望态
@@ -25,8 +25,6 @@ func TestClientExpectedState(t *testing.T) {
 	// 封禁 forward → 排除
 	_ = q.GostClientForward.Create(&model.GostClientForward{Base: model.Base{Code: "f1"}, ClientCode: "c1", NodeCode: "N1",
 		Enable: 1, Status: model.STATUS_BANNED})
-	// 启用自定义配置 → 纳入期望态（tag 仅含自身 updatedAt）
-	_ = q.FrpClientCfg.Create(&model.FrpClientCfg{Base: model.Base{Code: "cfg1"}, ClientCode: "c1", Enable: 1})
 
 	expected := engine.ClientExpectedState(q, "c1")
 
@@ -39,9 +37,6 @@ func TestClientExpectedState(t *testing.T) {
 	if _, ok := expected["f1"]; ok {
 		t.Fatal("封禁 forward 不应纳入期望态")
 	}
-	if _, ok := expected["cfg1"]; !ok {
-		t.Fatal("启用自定义配置应纳入期望态")
-	}
 
 	// tag 与推送路径公式一致（C3：UnixNano 单调分量）：host.UpdatedAt#node.UpdatedAt
 	h, _ := q.GostClientHost.Preload(q.GostClientHost.Node).Where(q.GostClientHost.Code.Eq("h1")).First()
@@ -51,9 +46,5 @@ func TestClientExpectedState(t *testing.T) {
 	}
 	if expected["h1"].Kind != "host" {
 		t.Fatalf("host Kind 不符: %q", expected["h1"].Kind)
-	}
-	cfg, _ := q.FrpClientCfg.Where(q.FrpClientCfg.Code.Eq("cfg1")).First()
-	if expected["cfg1"].Tag != strconv.FormatInt(cfg.UpdatedAt.UnixNano(), 10) {
-		t.Fatalf("cfg 期望 tag 不符: got %q", expected["cfg1"].Tag)
 	}
 }

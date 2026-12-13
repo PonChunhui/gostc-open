@@ -47,7 +47,21 @@ func Page(c *gin.Context) {
 	bean.Response.OkData(c, bean.NewPage(list, total))
 }
 
-// Options 充值页初始化：余额/可用渠道/上架套餐商品/预设金额。
+// Options 充值页初始化：余额/可用渠道/会员套餐(含档位)/预设金额。
 func Options(c *gin.Context) {
 	bean.Response.OkData(c, svr.Options(middleware.GetClaims(c)))
+}
+
+// BuyPlanPoints 积分购买会员档位。
+func BuyPlanPoints(c *gin.Context) {
+	var req service.BuyPlanPointsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	if err := svr.BuyPlanPoints(middleware.GetClaims(c), req); err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.Ok(c)
 }

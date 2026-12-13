@@ -10,7 +10,8 @@ const (
 	ORDER_STATUS_REFUNDED = 4 // 已退款
 
 	ORDER_KIND_RECHARGE = "recharge" // 充值积分
-	ORDER_KIND_GROUP    = "group"    // 购买用户组套餐
+	ORDER_KIND_GROUP    = "group"    // 购买会员套餐档位
+	ORDER_KIND_TRAFFIC  = "traffic"  // 购买流量包
 )
 
 // SystemOrder 支付订单。OutTradeNo 即 Code（商户订单号），TradeNo 为网关交易号。
@@ -25,7 +26,8 @@ type SystemOrder struct {
 	Kind           string          `gorm:"column:kind;default:'recharge';comment:类型recharge/group"`
 	TargetCode     string          `gorm:"column:target_code;comment:套餐商品编号(kind=group)"`
 	GroupCode      string          `gorm:"column:group_code;default:'';not null;comment:套餐目标用户组(下单快照)"`
-	DurationDays   int             `gorm:"column:duration_days;default:0;comment:套餐有效天数(下单快照),0=永久"`
+	DurationDays   int             `gorm:"column:duration_days;default:0;comment:时长天数(下单快照):会员有效期/流量包有效期,0=永久"`
+	PackGB         int             `gorm:"column:pack_gb;default:0;comment:流量包GB(下单快照,kind=traffic)"`
 	Amount         decimal.Decimal `gorm:"column:amount;default:0;comment:金额"`
 	Provider       string          `gorm:"column:provider;index;comment:支付渠道"`
 	Channel        string          `gorm:"column:channel;default:'';not null;comment:支付方式wxpay/alipay(聚合渠道)"`

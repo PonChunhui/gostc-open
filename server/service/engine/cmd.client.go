@@ -159,28 +159,6 @@ func ClientPortCheck(tx *query.Query, code string, port string) error {
 	return engine.GetClient().PortCheck(tx, "", port)
 }
 
-func ClientCfgConfig(tx *query.Query, code string) error {
-	cfg, err := tx.FrpClientCfg.Where(tx.FrpClientCfg.Code.Eq(code)).First()
-	if err != nil || cfg == nil {
-		return nil
-	}
-	engine, ok := EngineRegistry.Get(cfg.ClientCode)
-	if !ok || !engine.GetClient().IsRunning() {
-		cache.EnqueuePush("client", cfg.ClientCode) // 一期 FR4：离线丢失入对账队列
-		return nil
-	}
-	return engine.GetClient().CustomCfgConfig(tx, code)
-}
-
-func ClientCfgRemove(clientCode, code string) {
-	engine, ok := EngineRegistry.Get(clientCode)
-	if !ok || !engine.GetClient().IsRunning() {
-		cache.EnqueuePush("client", clientCode) // C6：离线删除入队（多余 key 清理待 C2 期望态对账）
-		return
-	}
-	_ = engine.GetClient().RemoveCustomCfg(nil, code)
-}
-
 // 将客户端的所有隧道下发到客户端上
 func ClientAllConfigUpdateByClientCode(tx *query.Query, clientCode string) {
 	if !cache.GetClientOnline(clientCode) {
@@ -221,13 +199,6 @@ func ClientAllConfigUpdateByClientCode(tx *query.Query, clientCode string) {
 	).Pluck(tx.GostClientP2P.Code, &p2pCodes)
 	for _, code := range p2pCodes {
 		ClientP2PConfig(tx, code)
-	}
-	var cfgsCode []string
-	_ = tx.FrpClientCfg.Where(
-		tx.FrpClientCfg.ClientCode.Eq(clientCode),
-	).Pluck(tx.FrpClientCfg.Code, &cfgsCode)
-	for _, code := range cfgsCode {
-		ClientCfgConfig(tx, code)
 	}
 }
 

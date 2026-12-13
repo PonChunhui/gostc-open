@@ -111,7 +111,7 @@ export const adminRouters = [
                 name: 'AdminSystemUserGroup',
                 component: () => import('../../views/admin/system_user_group/index.vue'),
                 meta: {
-                    title: '用户组',
+                    title: '会员套餐',
                     layout: 'simple',
                     hidden: 2,
                     icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M512 512c-94.4 0-170.667-76.267-170.667-170.667S417.6 170.667 512 170.667s170.667 76.266 170.667 170.666S606.4 512 512 512z m0-256c-47.067 0-85.333 38.267-85.333 85.333S464.933 426.667 512 426.667s85.333-38.267 85.333-85.334S559.067 256 512 256z m298.667 597.333H213.333a42.667 42.667 0 0 1-42.666-42.666c0-141.384 114.616-256 256-256h170.666c141.384 0 256 114.616 256 256a42.667 42.667 0 0 1-42.666 42.666z m-550.4-85.333h503.466c-19.2-80.533-91.2-128-166.4-128H426.667c-75.2 0-147.2 47.467-166.4 128z" fill="#888888"></path></svg>',
@@ -125,17 +125,6 @@ export const adminRouters = [
                     title: '用户详情',
                     layout: 'simple',
                     hidden: 1,
-                }
-            },
-            {
-                path: 'system/plan',
-                name: 'AdminSystemPlan',
-                component: () => import('../../views/admin/system_plan/index.vue'),
-                meta: {
-                    title: '套餐商品',
-                    layout: 'simple',
-                    hidden: 2,
-                    icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M896 256H128c-35 0-64 29-64 64v448c0 35 29 64 64 64h768c35 0 64-29 64-64V320c0-35-29-64-64-64z m0 192H64v-96h832v96z m0 320H64V576h832v192z" fill="#888888"></path></svg>',
                 }
             },
             {
@@ -161,6 +150,17 @@ export const adminRouters = [
                 }
             },
             {
+                path: 'traffic-tier',
+                name: 'AdminTrafficTier',
+                component: () => import('../../views/admin/traffic_tier/index.vue'),
+                meta: {
+                    title: '流量包档位',
+                    layout: 'simple',
+                    hidden: 2,
+                    icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="200" height="200"><path d="M512 64C320 64 160 224 160 416c0 224 352 544 352 544s352-320 352-544c0-192-160-352-352-352z m0 480c-70 0-128-58-128-128s58-128 128-128 128 58 128 128-58 128-128 128z" fill="#888888"></path></svg>',
+                }
+            },
+            {
                 path: 'system/cdk',
                 name: 'AdminSystemCdk',
                 component: () => import('../../views/admin/system_cdk/index.vue'),
@@ -177,17 +177,6 @@ export const adminRouters = [
                 component: () => import('../../views/admin/gost_node/index.vue'),
                 meta: {
                     title: '节点管理',
-                    layout: 'simple',
-                    hidden: 2,
-                    icon: '<svg t="1720285097002" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="34872" width="200" height="200"><path d="M512 0c282.784 0 512 229.216 512 512s-229.216 512-512 512S0 794.784 0 512 229.216 0 512 0z m0 42.656C252.8 42.656 42.656 252.8 42.656 512S252.8 981.344 512 981.344 981.344 771.2 981.344 512 771.2 42.656 512 42.656z" fill="#888888" p-id="34873"></path><path d="M512 512m-256 0a256 256 0 1 0 512 0 256 256 0 1 0-512 0Z" fill="#888888" p-id="34874"></path></svg>',
-                }
-            },
-            {
-                path: 'gost/node/config',
-                name: 'AdminGostNodeConfig',
-                component: () => import('../../views/admin/gost_node_config/index.vue'),
-                meta: {
-                    title: '节点套餐',
                     layout: 'simple',
                     hidden: 2,
                     icon: '<svg t="1720285097002" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="34872" width="200" height="200"><path d="M512 0c282.784 0 512 229.216 512 512s-229.216 512-512 512S0 794.784 0 512 229.216 0 512 0z m0 42.656C252.8 42.656 42.656 252.8 42.656 512S252.8 981.344 512 981.344 981.344 771.2 981.344 512 771.2 42.656 512 42.656z" fill="#888888" p-id="34873"></path><path d="M512 512m-256 0a256 256 0 1 0 512 0 256 256 0 1 0-512 0Z" fill="#888888" p-id="34874"></path></svg>',

@@ -31,6 +31,7 @@ func (service *service) Delete(claims jwt.Claims, req DeleteReq) error {
 			tx.GostNodeDomain.Prefix.Eq(host.DomainPrefix),
 			tx.GostNodeDomain.NodeCode.Eq(host.NodeCode),
 		).Delete()
+		_, _ = tx.GostTunnelHealth.Where(tx.GostTunnelHealth.TunnelCode.Eq(host.Code)).Delete()
 		if _, err := tx.GostClientHost.Where(tx.GostClientHost.Code.Eq(host.Code)).Delete(); err != nil {
 			log.Error("删除用户域名解析失败", zap.Error(err))
 			return errors.New("操作失败")

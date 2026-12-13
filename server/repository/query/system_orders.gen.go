@@ -41,6 +41,7 @@ func newSystemOrder(db *gorm.DB, opts ...gen.DOOption) systemOrder {
 	_systemOrder.TargetCode = field.NewString(tableName, "target_code")
 	_systemOrder.GroupCode = field.NewString(tableName, "group_code")
 	_systemOrder.DurationDays = field.NewInt(tableName, "duration_days")
+	_systemOrder.PackGB = field.NewInt(tableName, "pack_gb")
 	_systemOrder.Amount = field.NewField(tableName, "amount")
 	_systemOrder.Provider = field.NewString(tableName, "provider")
 	_systemOrder.Channel = field.NewString(tableName, "channel")
@@ -75,7 +76,8 @@ type systemOrder struct {
 	Kind           field.String // 类型recharge/group
 	TargetCode     field.String // 套餐商品编号(kind=group)
 	GroupCode      field.String // 套餐目标用户组(下单快照)
-	DurationDays   field.Int    // 套餐有效天数(下单快照),0=永久
+	DurationDays   field.Int    // 时长天数(下单快照):会员有效期/流量包有效期,0=永久
+	PackGB         field.Int    // 流量包GB(下单快照,kind=traffic)
 	Amount         field.Field  // 金额
 	Provider       field.String // 支付渠道
 	Channel        field.String // 支付方式wxpay/alipay(聚合渠道)
@@ -117,6 +119,7 @@ func (s *systemOrder) updateTableName(table string) *systemOrder {
 	s.TargetCode = field.NewString(table, "target_code")
 	s.GroupCode = field.NewString(table, "group_code")
 	s.DurationDays = field.NewInt(table, "duration_days")
+	s.PackGB = field.NewInt(table, "pack_gb")
 	s.Amount = field.NewField(table, "amount")
 	s.Provider = field.NewString(table, "provider")
 	s.Channel = field.NewString(table, "channel")
@@ -145,7 +148,7 @@ func (s *systemOrder) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (s *systemOrder) fillFieldMap() {
-	s.fieldMap = make(map[string]field.Expr, 25)
+	s.fieldMap = make(map[string]field.Expr, 26)
 	s.fieldMap["id"] = s.Id
 	s.fieldMap["code"] = s.Code
 	s.fieldMap["allow_edit"] = s.AllowEdit
@@ -159,6 +162,7 @@ func (s *systemOrder) fillFieldMap() {
 	s.fieldMap["target_code"] = s.TargetCode
 	s.fieldMap["group_code"] = s.GroupCode
 	s.fieldMap["duration_days"] = s.DurationDays
+	s.fieldMap["pack_gb"] = s.PackGB
 	s.fieldMap["amount"] = s.Amount
 	s.fieldMap["provider"] = s.Provider
 	s.fieldMap["channel"] = s.Channel

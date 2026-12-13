@@ -22,7 +22,7 @@ func tunnelTag(updatedAt, nodeUpdatedAt time.Time) string {
 	return strconv.FormatInt(updatedAt.UnixNano(), 10) + "#" + strconv.FormatInt(nodeUpdatedAt.UnixNano(), 10)
 }
 
-// singleTag 单记录类（cfg / node）tag。
+// singleTag 单记录类（node）tag。
 func singleTag(updatedAt time.Time) string {
 	return strconv.FormatInt(updatedAt.UnixNano(), 10)
 }

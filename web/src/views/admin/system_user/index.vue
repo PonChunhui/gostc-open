@@ -418,7 +418,7 @@ onBeforeMount(() => {
         <n-form-item path="amount" label="积分">
           <n-input v-model:value.trim="state.create.data.amount"></n-input>
         </n-form-item>
-        <n-form-item path="groupCode" label="用户组">
+        <n-form-item path="groupCode" label="会员套餐">
           <n-select
               v-model:value="state.create.data.groupCode"
               :options="groupOptions"
@@ -464,13 +464,13 @@ onBeforeMount(() => {
         <n-form-item path="amount" label="积分">
           <n-input v-model:value.trim="state.update.data.amount"></n-input>
         </n-form-item>
-        <n-form-item path="groupCode" label="用户组">
+        <n-form-item path="groupCode" label="会员套餐">
           <n-select
               v-model:value="state.update.data.groupCode"
               :options="groupOptions"
           ></n-select>
         </n-form-item>
-        <n-form-item path="groupExpAt" label="用户组到期时间">
+        <n-form-item path="groupExpAt" label="会员到期时间">
           <n-space vertical style="width: 100%">
             <n-date-picker
                 v-model:value="state.update.data.groupExpAt"
@@ -487,9 +487,9 @@ onBeforeMount(() => {
             <n-select
                 v-model:value="state.update.data.fallbackGroupCode"
                 :options="groupOptions"
-                placeholder="留空=到期回落平台默认免费组"
+                placeholder="留空=到期回落平台默认免费套餐"
             ></n-select>
-            <span style="font-size: 12px; color: #999">到期后自动切换到该组；留空则回落平台默认免费组（基础配置·注册默认用户组）</span>
+            <span style="font-size: 12px; color: #999">到期后自动切换到该套餐；留空则回落平台默认免费套餐（基础配置·注册默认会员套餐）</span>
           </n-space>
         </n-form-item>
         <n-form-item path="remark" label="备注">
@@ -556,13 +556,13 @@ onBeforeMount(() => {
         <n-form-item label="隧道数量上限">
           <n-space vertical style="width: 100%">
             <n-input-number v-model:value="state.quota.data.tunnelLimit" :min="-1" :precision="0" style="width: 100%"></n-input-number>
-            <span style="font-size: 12px; color: #999">-1=继承用户组，0=不限制，&gt;0=显式上限</span>
+            <span style="font-size: 12px; color: #999">-1=继承会员套餐，0=不限制，&gt;0=显式上限</span>
           </n-space>
         </n-form-item>
         <n-form-item label="每月流量上限(GB)">
           <n-space vertical style="width: 100%">
             <n-input-number v-model:value="state.quota.data.monthTraffic" :min="-1" :precision="0" style="width: 100%"></n-input-number>
-            <span style="font-size: 12px; color: #999">-1=继承用户组，0=不限制，&gt;0=显式上限</span>
+            <span style="font-size: 12px; color: #999">-1=继承会员套餐，0=不限制，&gt;0=显式上限</span>
           </n-space>
         </n-form-item>
         <n-form-item label="节点白名单">

@@ -5,7 +5,6 @@ import {NTag} from "naive-ui";
 import {apiNormalTemplateCreate, apiNormalTemplateDelete, apiNormalTemplatePage, apiNormalTemplateApply} from "../../../api/normal/template.js";
 import {apiNormalGostNodeList} from "../../../api/normal/gost_node.js";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
-import {apiNormalGostNodeConfigList} from "../../../api/normal/gost_node_config.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import SearchCard from "../../../layout/components/SearchCard.vue";
 import SearchItem from "../../../layout/components/SearchItem.vue";
@@ -29,8 +28,8 @@ const kindText = (k) => (kindOptions.value.find(o => o.key === k) || {}).value |
 const state = ref({
   table: {searchLoading: false, search: {page: 1, size: 10, kind: null}, list: [], total: 0, minWidth: 800},
   create: {open: false, loading: false, data: {name: '', kind: 'host', content: '{\n  \n}'}, dataRules: {name: requiredRule(t('common.name'))}},
-  apply: {open: false, loading: false, data: {code: '', name: '', nodeCode: null, clientCode: null, configCode: null}},
-  nodes: [], clients: [], configs: [],
+  apply: {open: false, loading: false, data: {code: '', name: '', nodeCode: null, clientCode: null}},
+  nodes: [], clients: [],
 })
 
 const tableColumns = computed(() => [
@@ -83,28 +82,20 @@ const batchDelete = () => {
 
 const loadNodes = async () => { const res = await apiNormalGostNodeList({}); state.value.nodes = res.data || [] }
 const loadClients = async () => { const res = await apiNormalGostClientList({}); state.value.clients = res.data || [] }
-const loadConfigs = async (nodeCode) => {
-  if (!nodeCode) { state.value.configs = []; return }
-  const res = await apiNormalGostNodeConfigList({nodeCode})
-  state.value.configs = res.data || []
-}
 const openApply = (row) => {
-  state.value.apply.data = {code: row.Code, name: row.Name, nodeCode: null, clientCode: null, configCode: null}
-  state.value.configs = []
+  state.value.apply.data = {code: row.Code, name: row.Name, nodeCode: null, clientCode: null}
   state.value.apply.open = true
 }
 const closeApply = () => { state.value.apply.open = false }
 const onApplyNodeChange = (val) => {
   state.value.apply.data.nodeCode = val
-  state.value.apply.data.configCode = null
-  loadConfigs(val)
 }
 const applyFunc = async () => {
   const d = state.value.apply.data
-  if (!d.nodeCode || !d.clientCode || !d.configCode) { $message.error(t('common.noData')); return }
+  if (!d.nodeCode || !d.clientCode) { $message.error(t('common.noData')); return }
   try {
     state.value.apply.loading = true
-    await apiNormalTemplateApply({code: d.code, name: d.name, nodeCode: d.nodeCode, clientCode: d.clientCode, configCode: d.configCode})
+    await apiNormalTemplateApply({code: d.code, name: d.name, nodeCode: d.nodeCode, clientCode: d.clientCode})
     $message.success(t('common.apply'))
     closeApply()
   } finally { state.value.apply.loading = false }
@@ -184,10 +175,6 @@ onBeforeMount(() => { pageFunc(); loadNodes(); loadClients() })
         </n-form-item>
         <n-form-item :label="t('template.clientCode')">
           <n-select v-model:value="state.apply.data.clientCode" :options="state.clients"
-                    :label-field="'name'" :value-field="'code'" filterable/>
-        </n-form-item>
-        <n-form-item :label="t('template.configCode')">
-          <n-select v-model:value="state.apply.data.configCode" :options="state.configs"
                     :label-field="'name'" :value-field="'code'" filterable/>
         </n-form-item>
       </n-form>

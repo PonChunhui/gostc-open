@@ -17,3 +17,7 @@ export const apiNormalPayPage = (data) => {
 export const apiNormalPayOptions = (data) => {
     return request.request({url: `${baseUrl}/options`, method: 'POST', data})
 }
+
+export const apiNormalPayBuyPlanPoints = (data) => {
+    return request.request({url: `${baseUrl}/buy-plan-points`, method: 'POST', data})
+}

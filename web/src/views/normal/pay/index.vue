@@ -1,9 +1,11 @@
 <script setup>
 import {computed, h, onBeforeMount, onBeforeUnmount, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
+import {useRoute} from "vue-router";
 import {NTag, NTooltip} from "naive-ui";
 import QRCode from "qrcode";
-import {apiNormalPayCreate, apiNormalPayQuery, apiNormalPayPage, apiNormalPayOptions} from "../../../api/normal/pay.js";
+import {apiNormalPayCreate, apiNormalPayQuery, apiNormalPayPage, apiNormalPayOptions, apiNormalPayBuyPlanPoints} from "../../../api/normal/pay.js";
+import {apiNormalTrafficList, apiNormalTrafficBuyPoints} from "../../../api/normal/traffic.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import SearchCard from "../../../layout/components/SearchCard.vue";
 import SearchItem from "../../../layout/components/SearchItem.vue";
@@ -14,6 +16,7 @@ import {useTableBatch, runBatch} from "../../../utils/useTableBatch.js";
 import {goToUrl} from "../../../utils/browser.js";
 
 const {t} = useI18n()
+const route = useRoute()
 const {checkedKeys, onCheck, clear} = useTableBatch()
 
 const providerLabels = computed(() => ({
@@ -24,15 +27,15 @@ const providerLabels = computed(() => ({
   stripe: 'Stripe',
 }))
 const options = ref({balance: '0', providers: [], plans: [], presets: []})
+const packs = ref({packs: [], active: [], activeGB: 0, validDays: 30})
+const tab = ref(route.query.tab === 'traffic' ? 'traffic' : 'membership')
+const provider = ref(null)
+const channel = ref('wxpay')
+const tierSel = ref({})
+const rechargeAmount = ref('')
+const buying = ref(false)
+
 const providerOptions = computed(() => options.value.providers.map(p => ({key: p, value: providerLabels.value[p] || p})))
-const planOptions = computed(() => options.value.plans.map(p => ({
-  key: p.code,
-  value: `${p.name}（¥${p.price} / ${p.durationDays > 0 ? t('pay.planDays', {n: p.durationDays}) : t('pay.planPermanent')}）`,
-})))
-const kindOptions = computed(() => [
-  {key: 'recharge', value: t('pay.kindRecharge')},
-  {key: 'group', value: t('pay.kindGroup')},
-])
 const channelOptions = computed(() => [
   {key: 'wxpay', value: t('pay.channelWxpay')},
   {key: 'alipay', value: t('pay.channelAlipay')},
@@ -51,9 +54,8 @@ const statusMap = () => ({
   3: {type: 'error', text: t('pay.statusFailed')},
   4: {type: 'info', text: t('pay.statusRefunded')},
 })
-const kindText = (k) => k === 'group' ? t('pay.kindGroup') : t('pay.kindRecharge')
+const kindText = (k) => k === 'group' ? t('pay.kindGroup') : k === 'traffic' ? t('pay.kindTraffic') : t('pay.kindRecharge')
 
-// 金额规则：必填 + 最多两位小数（真实渠道协议要求）
 const amountRule = {
   required: true,
   trigger: ['blur', 'input'],
@@ -65,11 +67,6 @@ const amountRule = {
 }
 
 const state = ref({
-  create: {
-    open: false, loading: false,
-    data: {amount: '', kind: 'recharge', targetCode: null, provider: null, channel: 'wxpay', subject: ''},
-    dataRules: {amount: amountRule, provider: requiredRule(t('pay.provider'))},
-  },
   payResult: {open: false, code: '', payUrl: '', payMode: 'redirect', channel: '', amount: '', kind: 'recharge', qrDataUrl: ''},
   table: {searchLoading: false, search: {page: 1, size: 10, status: null}, list: [], total: 0, minWidth: 1580},
 })
@@ -77,12 +74,16 @@ const state = ref({
 const loadOptions = async () => {
   const res = await apiNormalPayOptions({})
   options.value = res.data || {balance: '0', providers: [], plans: [], presets: []}
-  if (!state.value.create.data.provider && options.value.providers.length) {
-    state.value.create.data.provider = options.value.providers[0]
+  if (!provider.value && options.value.providers.length) {
+    provider.value = options.value.providers[0]
   }
 }
+const loadPacks = async () => {
+  const res = await apiNormalTrafficList({})
+  packs.value = res.data || {packs: [], active: [], activeGB: 0, validDays: 30}
+}
 
-// 展示格式化：时间统一 yyyy-MM-dd HH:mm:ss；金额 ¥+两位小数；unix 秒转本地时间
+// ---- 表格 ----
 const fmtTime = (v) => String(v || '').replace('T', ' ').slice(0, 19)
 const fmtAmount = (v) => '¥' + Number(v || 0).toFixed(2)
 const fmtTs = (ts) => {
@@ -111,7 +112,6 @@ const tableColumns = computed(() => [
     title: t('common.status'), key: 'Status', width: 100, render(row) {
       const m = statusMap()[row.Status] || statusMap()[0]
       const tag = h(NTag, {size: 'small', type: m.type}, {default: () => m.text})
-      // 待支付订单悬浮提示支付截止时间，避免用户不知道 30 分钟有效期
       if (row.Status === 0 && row.ExpAt > 0) {
         return h(NTooltip, {trigger: 'hover'}, {
           trigger: () => tag,
@@ -146,52 +146,77 @@ const pageFunc = async () => {
   } finally { state.value.table.searchLoading = false }
 }
 
-const openCreate = () => {
-  state.value.create.data = {
-    amount: '', kind: 'recharge', targetCode: null,
-    provider: options.value.providers[0] || null, channel: 'wxpay', subject: '',
-  }
-  state.value.create.open = true
-}
-const closeCreate = () => { state.value.create.open = false }
-const onKindChange = (kind) => {
-  state.value.create.data.kind = kind
-  state.value.create.data.targetCode = null
-  state.value.create.data.amount = ''
-}
-const onPlanChange = (code) => {
-  state.value.create.data.targetCode = code
-  const plan = options.value.plans.find(p => p.code === code)
-  state.value.create.data.amount = plan ? plan.price : ''
-}
-const usePreset = (n) => { state.value.create.data.amount = String(n) }
-
-// 微信内移动端：wxpay 走收银台跳转（is_mobile），其余场景扫码
+// ---- 购买 ----
+const refreshAll = () => { loadOptions(); loadPacks(); searchTable() }
+const selectedTier = (plan) => (plan.tiers || []).find(x => x.code === tierSel.value[plan.code])
 const isWechatMobile = () => /MicroMessenger/i.test(navigator.userAgent) && /Mobile|Android|iPhone/i.test(navigator.userAgent)
 
-const createRef = ref()
-const createFunc = () => {
-  createRef.value.validate(async valid => {
-    if (!valid) {
-      try {
-        state.value.create.loading = true
-        const payload = {...state.value.create.data}
-        if (payload.provider === '0qpz' && isWechatMobile()) payload.isMobile = 1
-        const res = await apiNormalPayCreate(payload)
-        closeCreate()
-        state.value.payResult = {
-          open: true, code: res.data.code, payUrl: res.data.payUrl,
-          payMode: res.data.payMode || 'redirect', channel: res.data.channel || payload.channel,
-          amount: res.data.amount, kind: payload.kind, qrDataUrl: '',
-        }
-        searchTable()
-        startPolling()
-      } finally { state.value.create.loading = false }
+const cashOrder = async (kind, targetCode, amount, subject) => {
+  if (!provider.value) { $message.create(t('pay.noProvider'), {type: 'warning'}); return }
+  try {
+    buying.value = true
+    const payload = {amount: String(amount), kind, targetCode, provider: provider.value, subject}
+    if (provider.value === '0qpz') {
+      payload.channel = channel.value
+      if (isWechatMobile()) payload.isMobile = 1
     }
-  })
+    const res = await apiNormalPayCreate(payload)
+    state.value.payResult = {
+      open: true, code: res.data.code, payUrl: res.data.payUrl,
+      payMode: res.data.payMode || 'redirect', channel: res.data.channel || channel.value,
+      amount: res.data.amount, kind, qrDataUrl: '',
+    }
+    searchTable()
+    startPolling()
+  } finally { buying.value = false }
 }
 
-// 二维码渲染：payMode=qrcode 时把支付串转成二维码图片
+const buyMembershipCash = (plan) => {
+  const tier = selectedTier(plan)
+  if (!tier) { $message.create(t('pay.selectTierFirst'), {type: 'warning'}); return }
+  cashOrder('group', tier.code, tier.price, tier.name)
+}
+const buyMembershipPoints = async (plan) => {
+  const tier = selectedTier(plan)
+  if (!tier) { $message.create(t('pay.selectTierFirst'), {type: 'warning'}); return }
+  try {
+    buying.value = true
+    await apiNormalPayBuyPlanPoints({code: tier.code})
+    $message.create(t('pay.pointsBuySuccess'), {type: 'success'})
+    refreshAll()
+  } finally { buying.value = false }
+}
+const buyPackCash = (pack) => cashOrder('traffic', pack.id, pack.price, `流量包 ${pack.gb}GB`)
+const buyPackPoints = async (pack) => {
+  try {
+    buying.value = true
+    await apiNormalTrafficBuyPoints({id: pack.id})
+    $message.create(t('pay.pointsBuySuccess'), {type: 'success'})
+    refreshAll()
+  } finally { buying.value = false }
+}
+const rechargeFunc = async () => {
+  if (!amountRule.validator(null, rechargeAmount.value)) return
+  if (!provider.value) { $message.create(t('pay.noProvider'), {type: 'warning'}); return }
+  try {
+    buying.value = true
+    const payload = {amount: rechargeAmount.value, kind: 'recharge', provider: provider.value}
+    if (provider.value === '0qpz') {
+      payload.channel = channel.value
+      if (isWechatMobile()) payload.isMobile = 1
+    }
+    const res = await apiNormalPayCreate(payload)
+    state.value.payResult = {
+      open: true, code: res.data.code, payUrl: res.data.payUrl,
+      payMode: res.data.payMode || 'redirect', channel: res.data.channel || channel.value,
+      amount: res.data.amount, kind: 'recharge', qrDataUrl: '',
+    }
+    searchTable()
+    startPolling()
+  } finally { buying.value = false }
+}
+
+// ---- 支付结果 ----
 watch(() => [state.value.payResult.open, state.value.payResult.payUrl, state.value.payResult.payMode], async ([open, url, mode]) => {
   if (open && mode === 'qrcode' && url) {
     try {
@@ -201,8 +226,6 @@ watch(() => [state.value.payResult.open, state.value.payResult.payUrl, state.val
     }
   }
 })
-
-// 支付结果轮询：扫码/跳转完成支付后，这里自动感知到账。
 let pollTimer = null
 const checkPaid = async () => {
   if (!state.value.payResult.code) return false
@@ -210,9 +233,9 @@ const checkPaid = async () => {
   if (res.data && res.data.Status === 1) {
     stopPolling()
     state.value.payResult.open = false
-    $message.create(state.value.payResult.kind === 'group' ? t('pay.groupPaidSuccess') : t('pay.paidSuccess'), {type: 'success'})
-    searchTable()
-    loadOptions()
+    const msg = res.data.Kind === 'group' ? t('pay.groupPaidSuccess') : res.data.Kind === 'traffic' ? t('pay.packPaidSuccess') : t('pay.paidSuccess')
+    $message.create(msg, {type: 'success'})
+    refreshAll()
     return true
   }
   return false
@@ -232,7 +255,6 @@ const payResultConfirm = async () => {
     goToUrl(state.value.payResult.payUrl)
   }
 }
-// 订单行「去支付」：查单取最新支付链接；扫码订单重开二维码弹窗，跳转订单开新标签。
 const gotoPayFunc = async (row) => {
   const res = await apiNormalPayQuery({code: row.Code})
   searchTable()
@@ -255,14 +277,14 @@ const queryFunc = async (row) => {
   const wasPending = row.Status === 0
   searchTable()
   if (!order) return
-  // 查单结果显式反馈：状态无变化时也要让用户看到查询结论
   if (order.Status === 1) {
     if (wasPending) {
-      $message.create(order.Kind === 'group' ? t('pay.groupPaidSuccess') : t('pay.paidSuccess'), {type: 'success'})
+      const msg = order.Kind === 'group' ? t('pay.groupPaidSuccess') : order.Kind === 'traffic' ? t('pay.packPaidSuccess') : t('pay.paidSuccess')
+      $message.create(msg, {type: 'success'})
     } else {
       $message.create(t('pay.queryResultPaid'), {type: 'success'})
     }
-    loadOptions()
+    loadOptions(); loadPacks()
   } else if (order.Status === 0) {
     $message.create(t('pay.queryResultPending'), {type: 'info'})
   } else if (order.Status === 2) {
@@ -278,12 +300,113 @@ const batchQuery = () => {
       {title: t('common.batchQuery'), content: t('common.batchQueryConfirm', {n: checkedKeys.value.length}), type: 'info'})
 }
 
-onBeforeMount(() => { pageFunc(); loadOptions() })
+onBeforeMount(() => { pageFunc(); loadOptions(); loadPacks() })
 onBeforeUnmount(() => { stopPolling() })
 </script>
 
 <template>
   <div>
+    <AppCard :show-border="false">
+      <n-space align="center" justify="space-between">
+        <n-statistic :label="t('pay.balance')" :value="options.balance"/>
+        <n-space v-if="options.providers.length" align="center">
+          <span>{{ t('pay.provider') }}:</span>
+          <n-select v-model:value="provider" :options="providerOptions" :label-field="'value'" :value-field="'key'"
+                    style="width:140px" size="small"/>
+          <template v-if="provider==='0qpz'">
+            <span>{{ t('pay.channel') }}:</span>
+            <n-select v-model:value="channel" :options="channelOptions" :label-field="'value'" :value-field="'key'"
+                      style="width:120px" size="small"/>
+          </template>
+        </n-space>
+        <n-alert v-else type="warning" :show-icon="false">{{ t('pay.noProvider') }}</n-alert>
+      </n-space>
+    </AppCard>
+
+    <AppCard :show-border="false">
+      <n-tabs v-model:value="tab" type="segment" animated>
+        <n-tab-pane name="membership" :tab="t('pay.tabMembership')">
+          <n-alert type="info" :show-icon="false" style="margin-bottom:12px">{{ t('pay.membershipHint') }}</n-alert>
+          <n-grid x-gap="12" y-gap="12" cols="1 600:2 1000:3" responsive="screen">
+            <n-grid-item v-for="plan in options.plans" :key="plan.code">
+              <n-card size="small" :title="plan.name" style="height:100%">
+                <n-space vertical :size="6">
+                  <n-space :size="4">
+                    <n-tag size="small" type="info" :bordered="false">{{ plan.nodeScope }}</n-tag>
+                    <n-tag size="small" type="info" :bordered="false">{{ t('pay.tunnelLimit') }} {{ plan.tunnelLimit > 0 ? plan.tunnelLimit : '∞' }}</n-tag>
+                    <n-tag size="small" type="info" :bordered="false">{{ t('pay.monthTraffic') }} {{ plan.monthTraffic > 0 ? plan.monthTraffic + 'GB' : '∞' }}</n-tag>
+                    <n-tag size="small" type="info" :bordered="false">{{ t('pay.speed') }} {{ plan.limiter > 0 ? plan.limiter + 'Mbps' : '∞' }}</n-tag>
+                  </n-space>
+                  <span v-if="plan.remark" style="font-size:12px;color:#999">{{ plan.remark }}</span>
+                  <n-select v-model:value="tierSel[plan.code]" size="small"
+                            :options="(plan.tiers||[]).map(x => ({key: x.code, value: `${x.name}（¥${x.price} / ${x.durationDays > 0 ? t('pay.planDays', {n: x.durationDays}) : t('pay.planPermanent')}）`}))"
+                            :label-field="'value'" :value-field="'key'" :placeholder="t('pay.selectTier')"/>
+                  <n-space v-if="selectedTier(plan)" justify="space-between" align="center">
+                    <span style="font-size:18px;font-weight:bold;color:#d03050">¥{{ selectedTier(plan).price }}</span>
+                    <n-space :size="6">
+                      <n-button size="small" type="primary" :loading="buying" :disabled="!options.providers.length"
+                                @click="buyMembershipCash(plan)">{{ t('pay.buyCash') }}</n-button>
+                      <n-button size="small" type="success" :loading="buying"
+                                @click="buyMembershipPoints(plan)">{{ t('pay.buyPoints') }}</n-button>
+                    </n-space>
+                  </n-space>
+                </n-space>
+              </n-card>
+            </n-grid-item>
+          </n-grid>
+          <n-empty v-if="!options.plans.length" :description="t('pay.noPlans')" style="margin:24px 0"/>
+        </n-tab-pane>
+
+        <n-tab-pane name="traffic" :tab="t('pay.tabTraffic')">
+          <n-alert type="info" :show-icon="false" style="margin-bottom:12px">
+            {{ t('pay.trafficHint', {n: packs.validDays}) }}
+            <template v-if="packs.activeGB > 0">
+              {{ t('pay.activePacks') }}: +{{ packs.activeGB }} GB
+              <span v-for="(a, i) in packs.active" :key="i" style="margin-left:8px;font-size:12px;color:#999">
+                {{ a.gb }}GB ({{ a.expAt }} {{ t('pay.expireSuffix') }})
+              </span>
+            </template>
+          </n-alert>
+          <n-grid x-gap="12" y-gap="12" cols="1 600:2 1000:3" responsive="screen">
+            <n-grid-item v-for="pack in packs.packs" :key="pack.id">
+              <n-card size="small" style="height:100%">
+                <n-space justify="space-between" align="center">
+                  <n-space vertical :size="4">
+                    <span style="font-size:20px;font-weight:bold">{{ pack.gb }} GB</span>
+                    <span style="font-size:12px;color:#999">{{ t('pay.packValid', {n: packs.validDays}) }}</span>
+                  </n-space>
+                  <n-space vertical align="end" :size="6">
+                    <span style="font-size:18px;font-weight:bold;color:#d03050">¥{{ pack.price }}</span>
+                    <n-space :size="6">
+                      <n-button size="small" type="primary" :loading="buying" :disabled="!options.providers.length"
+                                @click="buyPackCash(pack)">{{ t('pay.buyCash') }}</n-button>
+                      <n-button size="small" type="success" :loading="buying"
+                                @click="buyPackPoints(pack)">{{ t('pay.buyPoints') }}</n-button>
+                    </n-space>
+                  </n-space>
+                </n-space>
+              </n-card>
+            </n-grid-item>
+          </n-grid>
+        </n-tab-pane>
+
+        <n-tab-pane name="recharge" :tab="t('pay.tabRecharge')">
+          <n-alert type="info" :show-icon="false" style="margin-bottom:12px">{{ t('pay.rechargeHint') }}</n-alert>
+          <n-space vertical style="max-width:420px">
+            <n-space>
+              <n-button v-for="n in options.presets" :key="n" size="small" :focusable="false"
+                        :type="rechargeAmount===String(n) ? 'primary' : 'default'"
+                        @click="rechargeAmount = String(n)">{{ n }}</n-button>
+            </n-space>
+            <n-input v-model:value.trim="rechargeAmount" :placeholder="t('pay.amount')"/>
+            <n-button type="primary" :loading="buying" :disabled="!options.providers.length" @click="rechargeFunc">
+              {{ t('pay.tabRecharge') }}
+            </n-button>
+          </n-space>
+        </n-tab-pane>
+      </n-tabs>
+    </AppCard>
+
     <SearchCard :show-border="false" space>
       <SearchItem type="select" :label-width="60" :label="t('common.status')" :options="statusOptions"
                   :options-key-value="{key:'key',value:'value'}" clearable
@@ -292,17 +415,9 @@ onBeforeUnmount(() => { stopPolling() })
         <n-space>
           <n-button type="info" :focusable="false" @click="searchTable">{{ t('common.search') }}</n-button>
           <n-button type="info" :focusable="false" @click="refreshTable">{{ t('common.refresh') }}</n-button>
-          <n-button type="success" :focusable="false" :disabled="!options.providers.length" @click="openCreate">{{ t('pay.createOrder') }}</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
-
-    <AppCard :show-border="false">
-      <n-space align="center" justify="space-between">
-        <n-statistic :label="t('pay.balance')" :value="options.balance"/>
-        <n-alert v-if="!options.providers.length" type="warning" :show-icon="false">{{ t('pay.noProvider') }}</n-alert>
-      </n-space>
-    </AppCard>
 
     <AppCard :show-border="false" v-if="checkedKeys.length">
       <n-space align="center">
@@ -327,45 +442,6 @@ onBeforeUnmount(() => { stopPolling() })
                     :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
                     :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"/>
     </AppCard>
-
-    <Modal :show="state.create.open" :title="t('pay.createOrder')" width="440px" :confirm-text="t('pay.createOrder')"
-           :cancel-text="t('common.cancel')" :confirm-loading="state.create.loading"
-           @on-confirm="createFunc" @on-cancel="closeCreate" mask-close>
-      <n-alert type="info" :show-icon="false" style="margin-bottom:12px">{{ t('pay.sandboxHint') }}</n-alert>
-      <n-form ref="createRef" :rules="state.create.dataRules" :model="state.create.data">
-        <n-form-item path="kind" :label="t('pay.kind')">
-          <n-select :value="state.create.data.kind" :options="kindOptions"
-                    :label-field="'value'" :value-field="'key'"
-                    @update:value="onKindChange"/>
-        </n-form-item>
-        <n-form-item v-if="state.create.data.kind==='group'" path="targetCode" :label="t('pay.plan')">
-          <n-select :value="state.create.data.targetCode" :options="planOptions"
-                    :label-field="'value'" :value-field="'key'" :placeholder="t('pay.selectPlan')"
-                    @update:value="onPlanChange"/>
-        </n-form-item>
-        <n-form-item path="amount" :label="t('pay.amount')">
-          <n-input v-model:value.trim="state.create.data.amount" :disabled="state.create.data.kind==='group'"/>
-        </n-form-item>
-        <n-form-item v-if="state.create.data.kind==='recharge' && options.presets.length" :label="t('pay.presets')" :show-feedback="false">
-          <n-space>
-            <n-button v-for="n in options.presets" :key="n" size="small" :focusable="false"
-                      :type="state.create.data.amount===String(n) ? 'primary' : 'default'"
-                      @click="usePreset(n)">{{ n }}</n-button>
-          </n-space>
-        </n-form-item>
-        <n-form-item path="provider" :label="t('pay.provider')">
-          <n-select v-model:value="state.create.data.provider" :options="providerOptions"
-                    :label-field="'value'" :value-field="'key'"/>
-        </n-form-item>
-        <n-form-item v-if="state.create.data.provider==='0qpz'" path="channel" :label="t('pay.channel')">
-          <n-select v-model:value="state.create.data.channel" :options="channelOptions"
-                    :label-field="'value'" :value-field="'key'"/>
-        </n-form-item>
-        <n-form-item path="subject" :label="t('pay.subject')">
-          <n-input v-model:value.trim="state.create.data.subject"/>
-        </n-form-item>
-      </n-form>
-    </Modal>
 
     <Modal :show="state.payResult.open" :title="t('pay.payUrl')" width="480px"
            :confirm-text="state.payResult.payMode==='qrcode' ? t('pay.iPaid') : t('pay.gotoPay')"

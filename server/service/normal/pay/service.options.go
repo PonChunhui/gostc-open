@@ -1,13 +1,16 @@
 package service
 
 import (
+	"strconv"
+	"strings"
+
 	"server/model"
 	"server/pkg/jwt"
 	"server/repository"
 	paycommon "server/service/common/pay"
 )
 
-// OptionsResp 充值页初始化数据：余额、可用渠道、上架套餐商品、预设金额。
+// OptionsResp 充值页初始化数据：余额、可用渠道、会员套餐（含权益与时长档位）、预设金额。
 type OptionsResp struct {
 	Balance   string     `json:"balance"`
 	Providers []string   `json:"providers"`
@@ -15,14 +18,27 @@ type OptionsResp struct {
 	Presets   []int      `json:"presets"`
 }
 
+// PlanItem 会员套餐（用户组）+ 内嵌时长价格档位。仅包含有上架档位的套餐（可售卖）。
 type PlanItem struct {
+	Code         string     `json:"code"` // 会员套餐(用户组)编号
+	Name         string     `json:"name"`
+	Remark       string     `json:"remark"`
+	NodeScope    string     `json:"nodeScope"` // 全部节点 / N 个节点
+	TunnelLimit  int        `json:"tunnelLimit"`
+	MonthTraffic int        `json:"monthTraffic"`
+	Limiter      int        `json:"limiter"`
+	RLimiter     int        `json:"rLimiter"`
+	ConnRate     int        `json:"connRate"`
+	CLimiter     int        `json:"cLimiter"`
+	Tiers        []TierItem `json:"tiers"`
+}
+
+// TierItem 售卖档位（SystemPlan）：现金价 × 时长。
+type TierItem struct {
 	Code         string `json:"code"`
 	Name         string `json:"name"`
-	GroupCode    string `json:"groupCode"`
-	GroupName    string `json:"groupName"`
 	Price        string `json:"price"`
 	DurationDays int    `json:"durationDays"` // 0=永久
-	Remark       string `json:"remark"`
 }
 
 func (s *service) Options(claims jwt.Claims) OptionsResp {
@@ -38,19 +54,40 @@ func (s *service) Options(claims jwt.Claims) OptionsResp {
 	if user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq(claims.Code)).First(); user != nil {
 		resp.Balance = user.Amount.String()
 	}
-	plans, _ := db.SystemPlan.Where(db.SystemPlan.Status.Eq(model.PLAN_STATUS_ON)).
-		Order(db.SystemPlan.IndexValue.Asc(), db.SystemPlan.Id.Desc()).Find()
-	for _, p := range plans {
-		item := PlanItem{
-			Code:         p.Code,
-			Name:         p.Name,
-			GroupCode:    p.GroupCode,
-			Price:        p.Price.String(),
-			DurationDays: p.DurationDays,
-			Remark:       p.Remark,
+	groups, _ := db.SystemUserGroup.Order(db.SystemUserGroup.IndexValue.Asc(), db.SystemUserGroup.Id.Desc()).Find()
+	for _, g := range groups {
+		tiers, _ := db.SystemPlan.Where(
+			db.SystemPlan.GroupCode.Eq(g.Code),
+			db.SystemPlan.Status.Eq(model.PLAN_STATUS_ON),
+		).Order(db.SystemPlan.IndexValue.Asc(), db.SystemPlan.Id.Desc()).Find()
+		if len(tiers) == 0 {
+			continue // 无上架档位=非售卖套餐（免费组/管理组）
 		}
-		if group, _ := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(p.GroupCode)).First(); group != nil {
-			item.GroupName = group.Name
+		nodeScope := "全部节点"
+		if g.NodeCodes != "" {
+			n := len(strings.Split(g.NodeCodes, ","))
+			nodeScope = strconv.Itoa(n) + " 个节点"
+		}
+		item := PlanItem{
+			Code:         g.Code,
+			Name:         g.Name,
+			Remark:       g.Remark,
+			NodeScope:    nodeScope,
+			TunnelLimit:  g.TunnelLimit,
+			MonthTraffic: g.MonthTraffic,
+			Limiter:      g.Limiter,
+			RLimiter:     g.RLimiter,
+			ConnRate:     g.ConnRate,
+			CLimiter:     g.CLimiter,
+			Tiers:        []TierItem{},
+		}
+		for _, t := range tiers {
+			item.Tiers = append(item.Tiers, TierItem{
+				Code:         t.Code,
+				Name:         t.Name,
+				Price:        t.Price.String(),
+				DurationDays: t.DurationDays,
+			})
 		}
 		resp.Plans = append(resp.Plans, item)
 	}

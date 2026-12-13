@@ -2,7 +2,6 @@ package service
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +18,7 @@ import (
 	"server/repository/query"
 )
 
-// setupTunnelDB 临时 SQLite + 迁移隧道创建/续费所需模型（消费账单测试用）。
+// setupTunnelDB 临时 SQLite + 迁移订阅制创建/续费所需模型。
 func setupTunnelDB(t *testing.T) *query.Query {
 	t.Helper()
 	dir := t.TempDir()
@@ -28,7 +27,7 @@ func setupTunnelDB(t *testing.T) *query.Query {
 		t.Fatal(err)
 	}
 	if err := db.AutoMigrate(
-		&model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemUserQuota{}, &model.SystemBill{},
+		&model.SystemUser{}, &model.SystemUserGroup{}, &model.SystemUserQuota{}, &model.SystemUserMembership{}, &model.SystemBill{},
 		&model.GostNode{}, &model.GostNodeConfig{}, &model.GostNodeBind{}, &model.GostClient{},
 		&model.GostClientTunnel{}, &model.GostAuth{}, &model.GostObs{},
 	); err != nil {
@@ -47,20 +46,24 @@ func setupTunnelDB(t *testing.T) *query.Query {
 	return q
 }
 
-func seedTunnelBase(t *testing.T, db *query.Query, chargingType int) {
+func seedTunnelBase(t *testing.T, db *query.Query, withGroup bool) {
 	t.Helper()
-	if err := db.SystemUser.Create(&model.SystemUser{
+	user := &model.SystemUser{
 		Base: model.Base{Code: "u1"}, Account: "u1", Admin: 2, Amount: decimal.NewFromInt(100),
-	}); err != nil {
+	}
+	if withGroup {
+		user.GroupCode = "g1"
+		user.GroupExpAt = time.Now().Add(30 * 24 * time.Hour).Unix()
+		if err := db.SystemUserGroup.Create(&model.SystemUserGroup{
+			Base: model.Base{Code: "g1"}, Name: "专业版", TunnelLimit: 5, MonthTraffic: 100, Limiter: 8, RLimiter: 20,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.SystemUser.Create(user); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.GostNode.Create(&model.GostNode{Base: model.Base{Code: "n1"}, Name: "节点1"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.GostNodeConfig.Create(&model.GostNodeConfig{
-		Base: model.Base{Code: "cfg1"}, Name: "套餐1", NodeCode: "n1",
-		ChargingType: chargingType, Cycle: 30, Amount: decimal.NewFromInt(10),
-	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.GostClient.Create(&model.GostClient{Base: model.Base{Code: "c1"}, Name: "客户端1", UserCode: "u1", Key: "k1"}); err != nil {
@@ -68,67 +71,88 @@ func seedTunnelBase(t *testing.T, db *query.Query, chargingType int) {
 	}
 }
 
-func consumeBills(t *testing.T, db *query.Query) []*model.SystemBill {
-	t.Helper()
-	bills, _ := db.SystemBill.Where(db.SystemBill.UserCode.Eq("u1"), db.SystemBill.Kind.Eq(model.BILL_KIND_CONSUME)).Find()
-	return bills
-}
-
-// TestCreateTunnelWritesConsumeBill 创建隧道扣积分须写 consume 账单（周期计费）。
-func TestCreateTunnelWritesConsumeBill(t *testing.T) {
+// TestCreateTunnelSubscription 订阅制：会员配额内创建隧道不扣积分，限速/到期来自会员。
+func TestCreateTunnelSubscription(t *testing.T) {
 	db := setupTunnelDB(t)
-	seedTunnelBase(t, db, model.GOST_CONFIG_CHARGING_CUCLE_DAY)
+	seedTunnelBase(t, db, true)
 	svc := &service{}
 	err := svc.Create(jwt.Claims{Code: "u1"}, CreateReq{
 		Name: "t1", TargetIp: "192.168.1.10", TargetPort: "8080",
-		NodeCode: "n1", ClientCode: "c1", ConfigCode: "cfg1",
+		NodeCode: "n1", ClientCode: "c1",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
-	if !user.Amount.Equal(decimal.NewFromInt(90)) {
-		t.Fatalf("余额应为90, 实得 %s", user.Amount.String())
+	if !user.Amount.Equal(decimal.NewFromInt(100)) {
+		t.Fatalf("订阅制创建不应扣积分, 余额 %s", user.Amount.String())
 	}
-	bills := consumeBills(t, db)
-	if len(bills) != 1 {
-		t.Fatalf("应写1条消费账单, 实得 %d", len(bills))
+	tunnel, _ := db.GostClientTunnel.Where(db.GostClientTunnel.Name.Eq("t1")).First()
+	if tunnel == nil {
+		t.Fatal("隧道应创建成功")
 	}
-	b := bills[0]
-	if !b.Amount.Equal(decimal.NewFromInt(-10)) || !b.BalanceAfter.Equal(decimal.NewFromInt(90)) {
-		t.Fatalf("账单金额不符: amount=%s after=%s", b.Amount.String(), b.BalanceAfter.String())
+	if !tunnel.Amount.IsZero() || tunnel.Cycle != 0 || tunnel.ChargingType != model.GOST_CONFIG_CHARGING_CUCLE_DAY {
+		t.Fatalf("应为零价订阅隧道: %+v", tunnel.GostClientConfig)
 	}
-	if !strings.Contains(b.Remark, "创建私有隧道") || !strings.Contains(b.Remark, "t1") {
-		t.Fatalf("备注不符: %s", b.Remark)
+	if tunnel.ExpAt != user.GroupExpAt {
+		t.Fatalf("到期应对齐会员: %d != %d", tunnel.ExpAt, user.GroupExpAt)
+	}
+	if tunnel.Limiter != 8 || tunnel.RLimiter != 20 {
+		t.Fatalf("限速应来自会员: %+v", tunnel.GostClientConfig)
+	}
+	bills, _ := db.SystemBill.Where(db.SystemBill.UserCode.Eq("u1"), db.SystemBill.Kind.Eq(model.BILL_KIND_CONSUME)).Find()
+	if len(bills) != 0 {
+		t.Fatalf("订阅制创建不应写消费账单, 实得 %d", len(bills))
 	}
 }
 
-// TestCreateTunnelOnceNoDoubleDeduct 一次性计费只扣一次（回归：曾先本地减再写库减导致双扣）。
-func TestCreateTunnelOnceNoDoubleDeduct(t *testing.T) {
+// TestCreateTunnelNoGroupFree 无会员=免费不限（沿用现状语义）。
+func TestCreateTunnelNoGroupFree(t *testing.T) {
 	db := setupTunnelDB(t)
-	seedTunnelBase(t, db, model.GOST_CONFIG_CHARGING_ONLY_ONCE)
+	seedTunnelBase(t, db, false)
 	svc := &service{}
 	err := svc.Create(jwt.Claims{Code: "u1"}, CreateReq{
 		Name: "t2", TargetIp: "192.168.1.10", TargetPort: "8080",
-		NodeCode: "n1", ClientCode: "c1", ConfigCode: "cfg1",
+		NodeCode: "n1", ClientCode: "c1",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
-	if !user.Amount.Equal(decimal.NewFromInt(90)) {
-		t.Fatalf("一次性计费应只扣10(100→90), 实得 %s", user.Amount.String())
+	tunnel, _ := db.GostClientTunnel.Where(db.GostClientTunnel.Name.Eq("t2")).First()
+	if tunnel.ChargingType != model.GOST_CONFIG_CHARGING_FREE {
+		t.Fatalf("无会员应免费: %+v", tunnel.GostClientConfig)
 	}
-	bills := consumeBills(t, db)
-	if len(bills) != 1 || !bills[0].BalanceAfter.Equal(decimal.NewFromInt(90)) {
-		t.Fatalf("消费账单不符: %+v", bills)
+	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
+	if !user.Amount.Equal(decimal.NewFromInt(100)) {
+		t.Fatalf("不应扣积分: %s", user.Amount.String())
 	}
 }
 
-// TestRenewTunnelWritesConsumeBill 续费隧道扣积分须写 consume 账单。
-func TestRenewTunnelWritesConsumeBill(t *testing.T) {
+// TestRenewSubscriptionTunnelRejected 零价订阅隧道禁止单独续费。
+func TestRenewSubscriptionTunnelRejected(t *testing.T) {
 	db := setupTunnelDB(t)
-	seedTunnelBase(t, db, model.GOST_CONFIG_CHARGING_CUCLE_DAY)
+	seedTunnelBase(t, db, true)
+	if err := db.GostClientTunnel.Create(&model.GostClientTunnel{
+		Base: model.Base{Code: "t1"}, Name: "t1", UserCode: "u1", ClientCode: "c1", NodeCode: "n1",
+		Status: model.STATUS_NORMAL,
+		GostClientConfig: model.GostClientConfig{
+			ChargingType: model.GOST_CONFIG_CHARGING_CUCLE_DAY, Cycle: 0,
+			Amount: decimal.Zero, ExpAt: time.Now().Add(24 * time.Hour).Unix(),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc := &service{}
+	err := svc.Renew(jwt.Claims{Code: "u1"}, RenewReq{Code: "t1"})
+	if err == nil {
+		t.Fatal("订阅隧道应拒绝单独续费")
+	}
+}
+
+// TestRenewLegacyTunnelStillCharges 存量计费隧道祖父条款：续费仍按快照扣积分+账单。
+func TestRenewLegacyTunnelStillCharges(t *testing.T) {
+	db := setupTunnelDB(t)
+	seedTunnelBase(t, db, false)
 	if err := db.GostClientTunnel.Create(&model.GostClientTunnel{
 		Base: model.Base{Code: "t1"}, Name: "t1", UserCode: "u1", ClientCode: "c1", NodeCode: "n1",
 		Status: model.STATUS_NORMAL,
@@ -145,17 +169,10 @@ func TestRenewTunnelWritesConsumeBill(t *testing.T) {
 	}
 	user, _ := db.SystemUser.Where(db.SystemUser.Code.Eq("u1")).First()
 	if !user.Amount.Equal(decimal.NewFromInt(90)) {
-		t.Fatalf("余额应为90, 实得 %s", user.Amount.String())
+		t.Fatalf("存量续费应扣10, 余额 %s", user.Amount.String())
 	}
-	bills := consumeBills(t, db)
-	if len(bills) != 1 {
-		t.Fatalf("应写1条消费账单, 实得 %d", len(bills))
-	}
-	b := bills[0]
-	if !b.Amount.Equal(decimal.NewFromInt(-10)) || !b.BalanceAfter.Equal(decimal.NewFromInt(90)) {
-		t.Fatalf("账单金额不符: amount=%s after=%s", b.Amount.String(), b.BalanceAfter.String())
-	}
-	if !strings.Contains(b.Remark, "续费私有隧道") {
-		t.Fatalf("备注不符: %s", b.Remark)
+	bills, _ := db.SystemBill.Where(db.SystemBill.UserCode.Eq("u1"), db.SystemBill.Kind.Eq(model.BILL_KIND_CONSUME)).Find()
+	if len(bills) != 1 || !bills[0].Amount.Equal(decimal.NewFromInt(-10)) {
+		t.Fatalf("存量续费应写消费账单: %+v", bills)
 	}
 }

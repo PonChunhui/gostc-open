@@ -37,6 +37,10 @@ func (service *service) Renew(claims jwt.Claims, req RenewReq) error {
 			return errors.New("该隧道已被封禁，无法续费")
 		}
 
+		// 订阅隧道（零价/零周期）随会员到期，不支持单独续费
+		if proxy.Amount.IsZero() && proxy.Cycle == 0 && proxy.ChargingType == model.GOST_CONFIG_CHARGING_CUCLE_DAY {
+			return errors.New("订阅隧道随会员到期，请续费会员套餐")
+		}
 		var expAt = time.Unix(proxy.ExpAt, 0)
 		if expAt.Unix() < time.Now().Unix() {
 			expAt = time.Now()

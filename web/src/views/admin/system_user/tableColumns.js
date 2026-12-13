@@ -54,7 +54,7 @@ export function generateTableColumns(
         },
         {title: '积分', key: 'amount', ellipsis: {tooltip: true}, width: 190},
         {
-            title: '用户组',
+            title: '会员套餐',
             key: 'groupName',
             ellipsis: {tooltip: true},
             width: 160,

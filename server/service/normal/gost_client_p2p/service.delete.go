@@ -22,6 +22,7 @@ func (service *service) Delete(claims jwt.Claims, req DeleteReq) error {
 			return nil
 		}
 		_, _ = tx.GostAuth.Where(tx.GostAuth.TunnelCode.Eq(p2p.Code)).Delete()
+		_, _ = tx.GostTunnelHealth.Where(tx.GostTunnelHealth.TunnelCode.Eq(p2p.Code)).Delete()
 		if _, err := tx.GostClientP2P.Where(tx.GostClientP2P.Code.Eq(p2p.Code)).Delete(); err != nil {
 			log.Error("删除用户P2P隧道失败", zap.Error(err))
 			return errors.New("操作失败")

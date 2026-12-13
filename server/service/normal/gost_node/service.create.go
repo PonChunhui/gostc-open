@@ -91,15 +91,6 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) error {
 			log.Error("新增节点失败", zap.Error(err))
 			return errors.New("操作失败")
 		}
-		if err := tx.GostNodeConfig.Create(&model.GostNodeConfig{
-			IndexValue:   1000,
-			Name:         "自建节点套餐",
-			ChargingType: model.GOST_CONFIG_CHARGING_FREE,
-			NodeCode:     node.Code,
-		}); err != nil {
-			log.Error("新增节点失败", zap.Error(err))
-			return errors.New("操作失败")
-		}
 		node_port.Arrange(tx, node.Code)
 		cache2.RefreshNodeObsLimit(node.Code, node.LimitResetIndex)
 		cache2.SetNodeInfo(cache2.NodeInfo{

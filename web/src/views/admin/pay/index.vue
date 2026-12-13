@@ -39,7 +39,8 @@ const providerOptions = [
 ]
 const kindOptions = [
   {label: '充值积分', value: 'recharge'},
-  {label: '购买套餐', value: 'group'},
+  {label: '会员套餐', value: 'group'},
+  {label: '流量包', value: 'traffic'},
 ]
 
 const refreshTable = () => {

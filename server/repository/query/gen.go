@@ -17,7 +17,6 @@ import (
 
 var (
 	Q                     = new(Query)
-	FrpClientCfg          *frpClientCfg
 	GostAuth              *gostAuth
 	GostClient            *gostClient
 	GostClientAdmission   *gostClientAdmission
@@ -53,18 +52,20 @@ var (
 	SystemPlan            *systemPlan
 	SystemReviewConfig    *systemReviewConfig
 	SystemReviewHit       *systemReviewHit
+	SystemTrafficPack     *systemTrafficPack
+	SystemTrafficTier     *systemTrafficTier
 	SystemTunnelTemplate  *systemTunnelTemplate
 	SystemUser            *systemUser
 	SystemUserCheckin     *systemUserCheckin
 	SystemUserEmail       *systemUserEmail
 	SystemUserGroup       *systemUserGroup
+	SystemUserMembership  *systemUserMembership
 	SystemUserPhone       *systemUserPhone
 	SystemUserQuota       *systemUserQuota
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	*Q = *Use(db, opts...)
-	FrpClientCfg = &Q.FrpClientCfg
 	GostAuth = &Q.GostAuth
 	GostClient = &Q.GostClient
 	GostClientAdmission = &Q.GostClientAdmission
@@ -100,11 +101,14 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	SystemPlan = &Q.SystemPlan
 	SystemReviewConfig = &Q.SystemReviewConfig
 	SystemReviewHit = &Q.SystemReviewHit
+	SystemTrafficPack = &Q.SystemTrafficPack
+	SystemTrafficTier = &Q.SystemTrafficTier
 	SystemTunnelTemplate = &Q.SystemTunnelTemplate
 	SystemUser = &Q.SystemUser
 	SystemUserCheckin = &Q.SystemUserCheckin
 	SystemUserEmail = &Q.SystemUserEmail
 	SystemUserGroup = &Q.SystemUserGroup
+	SystemUserMembership = &Q.SystemUserMembership
 	SystemUserPhone = &Q.SystemUserPhone
 	SystemUserQuota = &Q.SystemUserQuota
 }
@@ -112,7 +116,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
 		db:                    db,
-		FrpClientCfg:          newFrpClientCfg(db, opts...),
 		GostAuth:              newGostAuth(db, opts...),
 		GostClient:            newGostClient(db, opts...),
 		GostClientAdmission:   newGostClientAdmission(db, opts...),
@@ -148,11 +151,14 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		SystemPlan:            newSystemPlan(db, opts...),
 		SystemReviewConfig:    newSystemReviewConfig(db, opts...),
 		SystemReviewHit:       newSystemReviewHit(db, opts...),
+		SystemTrafficPack:     newSystemTrafficPack(db, opts...),
+		SystemTrafficTier:     newSystemTrafficTier(db, opts...),
 		SystemTunnelTemplate:  newSystemTunnelTemplate(db, opts...),
 		SystemUser:            newSystemUser(db, opts...),
 		SystemUserCheckin:     newSystemUserCheckin(db, opts...),
 		SystemUserEmail:       newSystemUserEmail(db, opts...),
 		SystemUserGroup:       newSystemUserGroup(db, opts...),
+		SystemUserMembership:  newSystemUserMembership(db, opts...),
 		SystemUserPhone:       newSystemUserPhone(db, opts...),
 		SystemUserQuota:       newSystemUserQuota(db, opts...),
 	}
@@ -161,7 +167,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 type Query struct {
 	db *gorm.DB
 
-	FrpClientCfg          frpClientCfg
 	GostAuth              gostAuth
 	GostClient            gostClient
 	GostClientAdmission   gostClientAdmission
@@ -197,11 +202,14 @@ type Query struct {
 	SystemPlan            systemPlan
 	SystemReviewConfig    systemReviewConfig
 	SystemReviewHit       systemReviewHit
+	SystemTrafficPack     systemTrafficPack
+	SystemTrafficTier     systemTrafficTier
 	SystemTunnelTemplate  systemTunnelTemplate
 	SystemUser            systemUser
 	SystemUserCheckin     systemUserCheckin
 	SystemUserEmail       systemUserEmail
 	SystemUserGroup       systemUserGroup
+	SystemUserMembership  systemUserMembership
 	SystemUserPhone       systemUserPhone
 	SystemUserQuota       systemUserQuota
 }
@@ -211,7 +219,6 @@ func (q *Query) Available() bool { return q.db != nil }
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
 		db:                    db,
-		FrpClientCfg:          q.FrpClientCfg.clone(db),
 		GostAuth:              q.GostAuth.clone(db),
 		GostClient:            q.GostClient.clone(db),
 		GostClientAdmission:   q.GostClientAdmission.clone(db),
@@ -247,11 +254,14 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		SystemPlan:            q.SystemPlan.clone(db),
 		SystemReviewConfig:    q.SystemReviewConfig.clone(db),
 		SystemReviewHit:       q.SystemReviewHit.clone(db),
+		SystemTrafficPack:     q.SystemTrafficPack.clone(db),
+		SystemTrafficTier:     q.SystemTrafficTier.clone(db),
 		SystemTunnelTemplate:  q.SystemTunnelTemplate.clone(db),
 		SystemUser:            q.SystemUser.clone(db),
 		SystemUserCheckin:     q.SystemUserCheckin.clone(db),
 		SystemUserEmail:       q.SystemUserEmail.clone(db),
 		SystemUserGroup:       q.SystemUserGroup.clone(db),
+		SystemUserMembership:  q.SystemUserMembership.clone(db),
 		SystemUserPhone:       q.SystemUserPhone.clone(db),
 		SystemUserQuota:       q.SystemUserQuota.clone(db),
 	}
@@ -268,7 +278,6 @@ func (q *Query) WriteDB() *Query {
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
 		db:                    db,
-		FrpClientCfg:          q.FrpClientCfg.replaceDB(db),
 		GostAuth:              q.GostAuth.replaceDB(db),
 		GostClient:            q.GostClient.replaceDB(db),
 		GostClientAdmission:   q.GostClientAdmission.replaceDB(db),
@@ -304,18 +313,20 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		SystemPlan:            q.SystemPlan.replaceDB(db),
 		SystemReviewConfig:    q.SystemReviewConfig.replaceDB(db),
 		SystemReviewHit:       q.SystemReviewHit.replaceDB(db),
+		SystemTrafficPack:     q.SystemTrafficPack.replaceDB(db),
+		SystemTrafficTier:     q.SystemTrafficTier.replaceDB(db),
 		SystemTunnelTemplate:  q.SystemTunnelTemplate.replaceDB(db),
 		SystemUser:            q.SystemUser.replaceDB(db),
 		SystemUserCheckin:     q.SystemUserCheckin.replaceDB(db),
 		SystemUserEmail:       q.SystemUserEmail.replaceDB(db),
 		SystemUserGroup:       q.SystemUserGroup.replaceDB(db),
+		SystemUserMembership:  q.SystemUserMembership.replaceDB(db),
 		SystemUserPhone:       q.SystemUserPhone.replaceDB(db),
 		SystemUserQuota:       q.SystemUserQuota.replaceDB(db),
 	}
 }
 
 type queryCtx struct {
-	FrpClientCfg          IFrpClientCfgDo
 	GostAuth              IGostAuthDo
 	GostClient            IGostClientDo
 	GostClientAdmission   IGostClientAdmissionDo
@@ -351,18 +362,20 @@ type queryCtx struct {
 	SystemPlan            ISystemPlanDo
 	SystemReviewConfig    ISystemReviewConfigDo
 	SystemReviewHit       ISystemReviewHitDo
+	SystemTrafficPack     ISystemTrafficPackDo
+	SystemTrafficTier     ISystemTrafficTierDo
 	SystemTunnelTemplate  ISystemTunnelTemplateDo
 	SystemUser            ISystemUserDo
 	SystemUserCheckin     ISystemUserCheckinDo
 	SystemUserEmail       ISystemUserEmailDo
 	SystemUserGroup       ISystemUserGroupDo
+	SystemUserMembership  ISystemUserMembershipDo
 	SystemUserPhone       ISystemUserPhoneDo
 	SystemUserQuota       ISystemUserQuotaDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		FrpClientCfg:          q.FrpClientCfg.WithContext(ctx),
 		GostAuth:              q.GostAuth.WithContext(ctx),
 		GostClient:            q.GostClient.WithContext(ctx),
 		GostClientAdmission:   q.GostClientAdmission.WithContext(ctx),
@@ -398,11 +411,14 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		SystemPlan:            q.SystemPlan.WithContext(ctx),
 		SystemReviewConfig:    q.SystemReviewConfig.WithContext(ctx),
 		SystemReviewHit:       q.SystemReviewHit.WithContext(ctx),
+		SystemTrafficPack:     q.SystemTrafficPack.WithContext(ctx),
+		SystemTrafficTier:     q.SystemTrafficTier.WithContext(ctx),
 		SystemTunnelTemplate:  q.SystemTunnelTemplate.WithContext(ctx),
 		SystemUser:            q.SystemUser.WithContext(ctx),
 		SystemUserCheckin:     q.SystemUserCheckin.WithContext(ctx),
 		SystemUserEmail:       q.SystemUserEmail.WithContext(ctx),
 		SystemUserGroup:       q.SystemUserGroup.WithContext(ctx),
+		SystemUserMembership:  q.SystemUserMembership.WithContext(ctx),
 		SystemUserPhone:       q.SystemUserPhone.WithContext(ctx),
 		SystemUserQuota:       q.SystemUserQuota.WithContext(ctx),
 	}

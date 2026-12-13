@@ -75,16 +75,16 @@ func TestReplayEntryUnknownKind(t *testing.T) {
 	}
 }
 
-// TestCacheMultiKindCoexist 同一 key 多类型共存不互相覆盖（server 与 custom_cfg）。
+// TestCacheMultiKindCoexist 同一 key 多类型共存不互相覆盖（server 与 host）。
 func TestCacheMultiKindCoexist(t *testing.T) {
 	t.Chdir(t.TempDir())
 	CacheSave("dev", "server", map[string]any{"key": "dev", "updateTag": "cfg"})
-	CacheSave("dev", "custom_cfg", map[string]any{"key": "dev", "updateTag": "custom"})
+	CacheSave("dev", "host", map[string]any{"key": "dev", "updateTag": "custom"})
 	entry, ok := CacheLoadAll()["dev"]
 	if !ok {
 		t.Fatal("entry missing")
 	}
-	if entry.Entries["server"] == nil || entry.Entries["custom_cfg"] == nil {
+	if entry.Entries["server"] == nil || entry.Entries["host"] == nil {
 		t.Fatalf("both kinds must coexist, got %+v", entry.Entries)
 	}
 }

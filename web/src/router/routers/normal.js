@@ -132,28 +132,6 @@ export const normalRouters = [
         }
     },
     {
-        path: '/normal/frp/client/cfg',
-        name: 'NormalFrpClientCfg',
-        component: () => import('../../views/normal/frp_client_cfg/index.vue'),
-        meta: {
-            title: '配置隧道',
-            layout: 'simple',
-            hidden: 2,
-            funcKey: "funcCfg",
-            icon: '<svg t="1749451018462" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6875" width="200" height="200"><path d="M845.184 610.752c11.904 0 22.912 6.4 28.864 16.64l83.328 144.384a33.28 33.28 0 0 1 0 33.28l-83.328 144.384a33.28 33.28 0 0 1-28.864 16.64h-166.656a33.28 33.28 0 0 1-28.864-16.64L566.336 805.12a33.28 33.28 0 0 1 0-33.344l83.328-144.32a33.28 33.28 0 0 1 28.8-16.64h166.72z m115.648-513.408v358.08a44.8 44.8 0 0 1-89.216 6.08l-0.384-6.08-0.064-300.544H152.256v715.776h279.168a44.8 44.8 0 0 1 44.416 38.784l0.384 6.08a44.8 44.8 0 0 1-38.72 44.352l-6.08 0.448H94.72a32 32 0 0 1-32-32V97.28a32 32 0 0 1 32-32h834.176a32 32 0 0 1 32 32z m-148.224 603.008H711.04l-50.88 88.064 50.816 88.064h101.696l50.816-88.064-50.88-88.064z m-50.816 40.064a44.8 44.8 0 1 1 0 89.6 44.8 44.8 0 0 1 0-89.6zM617.92 320.256v89.6H409.472v211.968h-89.6V352.256a32 32 0 0 1 32-32h266.048z" p-id="6876" fill="#888888"></path></svg>',
-        }
-    },
-    {
-        path: '/normal/frp/client/cfg/create',
-        name: 'NormalFrpClientCfgCreate',
-        component: () => import('../../views/normal/frp_client_cfg/create.vue'),
-        meta: {
-            title: '新增配置隧道',
-            layout: 'simple',
-            hidden: 1,
-        }
-    },
-    {
         path: '/normal/gost/client/proxy',
         name: 'NormalGostClientProxy',
         component: () => import('../../views/normal/gost_client_proxy/index.vue'),
@@ -173,17 +151,6 @@ export const normalRouters = [
             title: '新增代理隧道',
             layout: 'simple',
             hidden: 1,
-        }
-    },
-    {
-        path: '/normal/gost/node/config',
-        name: 'NormalGostNodeConfig',
-        component: () => import('../../views/normal/gost_node_config/index.vue'),
-        meta: {
-            title: '节点套餐',
-            layout: 'simple',
-            hidden: 2,
-            icon: '<svg t="1720285097002" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="34872" width="200" height="200"><path d="M512 0c282.784 0 512 229.216 512 512s-229.216 512-512 512S0 794.784 0 512 229.216 0 512 0z m0 42.656C252.8 42.656 42.656 252.8 42.656 512S252.8 981.344 512 981.344 981.344 771.2 981.344 512 771.2 42.656 512 42.656z" fill="#888888" p-id="34873"></path><path d="M512 512m-256 0a256 256 0 1 0 512 0 256 256 0 1 0-512 0Z" fill="#888888" p-id="34874"></path></svg>',
         }
     },
     {

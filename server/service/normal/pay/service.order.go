@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -10,6 +11,7 @@ import (
 	"server/pkg/jwt"
 	"server/repository"
 	paycommon "server/service/common/pay"
+	catalog "server/service/common/traffic"
 )
 
 type CreateReq struct {
@@ -60,7 +62,7 @@ func (s *service) Create(claims jwt.Claims, req CreateReq) (CreateResp, error) {
 	if kind == "" {
 		kind = model.ORDER_KIND_RECHARGE
 	}
-	if kind != model.ORDER_KIND_RECHARGE && kind != model.ORDER_KIND_GROUP {
+	if kind != model.ORDER_KIND_RECHARGE && kind != model.ORDER_KIND_GROUP && kind != model.ORDER_KIND_TRAFFIC {
 		return CreateResp{}, errors.New("订单类型无效")
 	}
 
@@ -99,6 +101,20 @@ func (s *service) Create(claims jwt.Claims, req CreateReq) (CreateResp, error) {
 		order.DurationDays = plan.DurationDays
 		if subject == "" {
 			subject = plan.Name
+		}
+	} else if kind == model.ORDER_KIND_TRAFFIC {
+		// 流量包：档位目录（DB 优先/配置兜底），验目录价，快照 GB 与有效期。
+		pack := catalog.Resolve(db, req.TargetCode)
+		if pack == nil {
+			return CreateResp{}, errors.New("流量包档位不存在或已下架")
+		}
+		if !amount.Equal(pack.Price) {
+			return CreateResp{}, errors.New("金额与流量包定价不一致")
+		}
+		order.PackGB = pack.GB
+		order.DurationDays = catalog.ValidDays()
+		if subject == "" {
+			subject = "流量包 " + strconv.Itoa(pack.GB) + "GB"
 		}
 	} else if subject == "" {
 		subject = "账户充值"

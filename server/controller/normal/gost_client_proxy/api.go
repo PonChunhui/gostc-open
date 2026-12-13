@@ -83,3 +83,17 @@ func Page(c *gin.Context) {
 	list, total := svr.Page(middleware.GetClaims(c), req)
 	bean.Response.OkData(c, bean.NewPage(list, total))
 }
+
+func ExportFrpc(c *gin.Context) {
+	var req service.ExportFrpcReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		bean.Response.Param(c, err)
+		return
+	}
+	resp, err := svr.ExportFrpc(middleware.GetClaims(c), req)
+	if err != nil {
+		bean.Response.Fail(c, err.Error())
+		return
+	}
+	bean.Response.OkData(c, resp)
+}

@@ -79,8 +79,7 @@ func TestGenerateServerCommonCfg(t *testing.T) {
 	node.Code = "node-code"
 	auth := model.GostAuth{User: "u1", Password: "p1"}
 
-	e := &ARpcClientEngine{}
-	cfg := e.generateServerCommonCfg(3, node, auth, "tunnel-key")
+	cfg := GenerateServerCommonCfg(3, node, auth, "tunnel-key")
 	if cfg.ClientID != "tunnel-key" {
 		t.Fatalf("ClientID = %q, want tunnel-key", cfg.ClientID)
 	}

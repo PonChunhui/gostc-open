@@ -60,21 +60,21 @@ const openLogger = (row) => {
 const d = computed(() => state.value.detail || {})
 const quota = computed(() => d.value.quota || {})
 
-// 配额文案与列表页配额弹窗一致：-1=继承用户组，0=不限制，>0=显式上限。
+// 配额文案与列表页配额弹窗一致：-1=继承会员套餐，0=不限制，>0=显式上限。
 const limitText = (v) => {
-  if (v === -1) return '继承用户组'
+  if (v === -1) return '继承会员套餐'
   if (v === 0) return '不限'
   return String(v)
 }
 const trafficText = (v) => {
-  if (v === -1) return '继承用户组'
+  if (v === -1) return '继承会员套餐'
   if (v === 0) return '不限'
   return v + ' GB'
 }
-// 白名单文案：空=继承用户组，*=全部，逗号分隔=覆盖。
+// 白名单文案：空=继承会员套餐，*=全部，逗号分隔=覆盖。
 const codesText = (s) => {
   if (s === '*') return '全部'
-  return s || '继承用户组'
+  return s || '继承会员套餐'
 }
 
 const clientColumns = [
@@ -157,14 +157,14 @@ onBeforeMount(() => {
           </n-descriptions-item>
         </n-descriptions>
 
-        <n-divider title-placement="left">用户组与配额</n-divider>
+        <n-divider title-placement="left">会员与配额</n-divider>
         <n-descriptions :column="2" label-placement="left" bordered>
-          <n-descriptions-item label="用户组">
+          <n-descriptions-item label="会员套餐">
             <n-tag size="small" :type="d.groupCode ? 'info' : ''">{{ d.groupName || '无组' }}</n-tag>
           </n-descriptions-item>
           <n-descriptions-item label="到期时间">{{ d.groupExpAt || '永久' }}</n-descriptions-item>
           <n-descriptions-item label="到期回落组">{{ d.prevGroupName || '平台默认免费组' }}</n-descriptions-item>
-          <n-descriptions-item label="当前生效用户组">{{ quota.effectiveName || '-' }}</n-descriptions-item>
+          <n-descriptions-item label="当前生效会员">{{ quota.effectiveName || '-' }}</n-descriptions-item>
           <n-descriptions-item label="组基线隧道数">{{ limitText(quota.groupTunnelLimit) }}</n-descriptions-item>
           <n-descriptions-item label="组基线月流量">{{ trafficText(quota.groupMonthTraffic) }}</n-descriptions-item>
           <n-descriptions-item label="用户覆盖隧道数">{{ limitText(quota.tunnelLimit) }}</n-descriptions-item>

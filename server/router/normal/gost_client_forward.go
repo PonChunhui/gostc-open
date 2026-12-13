@@ -20,4 +20,5 @@ func InitGostClientForward(group *gin.RouterGroup) {
 	g.POST("delete", gost_client_forward.Delete)
 	g.POST("page", gost_client_forward.Page)
 	g.POST("sshCommand", gost_client_forward.SshCommand)
+	g.POST("exportFrpc", gost_client_forward.ExportFrpc)
 }

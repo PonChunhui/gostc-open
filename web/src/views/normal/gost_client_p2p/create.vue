@@ -5,7 +5,8 @@ import {apiNormalGostClientP2PCreate} from "../../../api/normal/gost_client_p2p.
 import {regexpRule, requiredRule} from "../../../utils/formDataRule.js";
 import {regexpLocalIp, regexpPort} from "../../../utils/regexp.js";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
-import {cLimiterText, configText, limitTotalText, limiterText, rLimiterText, connRateText} from "../gost_client_host/index.js";
+import {limiterText, rLimiterText, connRateText} from "../gost_client_host/index.js";
+import {apiAuthUserInfo} from "../../../api/auth/index.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import {NSpace} from "naive-ui";
 import {apiNormalGostNodeList} from "../../../api/normal/gost_node.js";
@@ -18,7 +19,6 @@ const state = ref({
     bind: 0,
   },
   data: {
-    configCode: '',
     nodeCode: '',
     clientCode: '',
     name: '',
@@ -29,16 +29,15 @@ const state = ref({
   },
   dataRules: {
     name: requiredRule('请输入名称'),
-    configCode: requiredRule('请选择节点套餐'),
-    nodeCode: requiredRule('请选择节点套餐'),
-    clientCode: requiredRule('请选择节点套餐'),
+    nodeCode: requiredRule('请选择节点'),
+    clientCode: requiredRule('请选择客户端'),
     targetIp: regexpRule(regexpLocalIp, '内网IP格式错误'),
     targetPort: regexpRule(regexpPort, '内网端口格式错误'),
   },
   nodes: [],
   node: {},
   loading: true,
-  config: {},
+  membership: null,
   clients: [],
 })
 
@@ -112,28 +111,22 @@ watch(() => ({
   for (let i = 0; i < state.value.nodes.length; i++) {
     if (state.value.nodes[i].code === state.value.data.nodeCode) {
       state.value.node = state.value.nodes[i]
-      state.value.data.configCode = state.value.node.configs[0].code
-      state.value.config = state.value.node.configs[0]
       break
     }
   }
 })
-watch(() => ({
-  code: state.value.data.configCode
-}), () => {
-  for (let i = 0; i < state.value.node.configs.length; i++) {
-    if (state.value.node.configs[i].code === state.value.data.configCode) {
-      state.value.config = state.value.node.configs[i]
-      break
-    }
-  }
-})
+
+const loadMembership = async () => {
+  const res = await apiAuthUserInfo()
+  state.value.membership = res.data ? res.data.membership : null
+}
 
 const back = () => {
   router.back()
 }
 
 onBeforeMount(() => {
+  loadMembership()
   nodeListFunc()
   clientListFunc()
 })
@@ -215,39 +208,30 @@ onBeforeMount(() => {
           </n-space>
         </n-space>
 
-        <n-h4 style="font-weight: bold">选择套餐：</n-h4>
-        <n-radio-group v-model:value="state.data.configCode">
+        <n-h4 style="font-weight: bold">会员权益：</n-h4>
+        <n-space vertical v-if="state.membership">
           <n-space>
-            <n-radio
-                v-for="config in state.node.configs"
-                :key="config.code"
-                :value="config.code">
-              {{ config.name }}
-            </n-radio>
+            <span>套餐：</span>
+            <span>{{ state.membership.free ? '免费（不限）' : (state.membership.planName || '未开通') }}</span>
+            <n-tag v-if="!state.membership.free && state.membership.expAt" size="small" type="info" :bordered="false">到期 {{ state.membership.expAt }}</n-tag>
           </n-space>
-        </n-radio-group>
-        <n-h4 style="font-weight: bold">套餐信息：</n-h4>
-        <n-space vertical>
           <n-space>
-            <span>说明：</span>
-            <span>{{ configText(state.config) }}</span>
+            <span>隧道数：</span>
+            <span>{{ state.membership.tunnelUsed }} / {{ state.membership.tunnelLimit > 0 ? state.membership.tunnelLimit + ' 条' : '不限' }}</span>
+          </n-space>
+          <n-space>
+            <span>月流量：</span>
+            <span>{{ state.membership.monthUsedGB }} GB / {{ state.membership.monthTraffic > 0 ? state.membership.monthTraffic + ' GB' : '不限' }}</span>
           </n-space>
           <n-space>
             <span>速率：</span>
-            <span>{{ limiterText(state.config.limiter) }}</span>
-          </n-space>
-          <n-space>
+            <span>{{ limiterText(state.membership.limiter) }}</span>
             <span>并发：</span>
-            <span>{{ rLimiterText(state.config.rLimiter) }}</span>
-          </n-space>
-          <n-space>
+            <span>{{ rLimiterText(state.membership.rLimiter) }}</span>
             <span>连接速率：</span>
-            <span>{{ connRateText(state.config.connRate) }}</span>
+            <span>{{ connRateText(state.membership.connRate) }}</span>
           </n-space>
-          <n-space>
-            <span>流量包：</span>
-            <span>{{ limitTotalText(state.config.limitTotal) }}</span>
-          </n-space>
+          <n-alert type="success" :show-icon="false">订阅制：配额内隧道含在会员里，创建/持有不另扣积分；隧道随会员到期，续费会员自动恢复。</n-alert>
         </n-space>
 
         <n-h4 style="font-weight: bold">选择客户端：</n-h4>

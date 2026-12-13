@@ -6,7 +6,8 @@ import {
   apiNormalGostClientTunnelMigrate,
   apiNormalGostClientTunnelPage,
   apiNormalGostClientTunnelRenew,
-  apiNormalGostClientTunnelUpdate
+  apiNormalGostClientTunnelUpdate,
+  apiNormalGostClientTunnelExportFrpc
 } from "../../../api/normal/gost_client_tunnel.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import SearchCard from "../../../layout/components/SearchCard.vue";
@@ -29,6 +30,9 @@ import {apiNormalGostObsTunnelMonth} from "../../../api/normal/gost_obs.js";
 import Obs from "../../../components/Obs.vue";
 import {localStore} from "../../../store/local.js";
 import {apiNormalGostClientList} from "../../../api/normal/gost_client.js";
+import {useI18n} from "vue-i18n";
+
+const {t} = useI18n()
 
 const state = ref({
   table: {
@@ -78,6 +82,14 @@ const state = ref({
       clientCode: '',
     },
     loading: false,
+  },
+  exportFrpc: {
+    open: false,
+    loading: false,
+    code: '',
+    content: '',
+    filename: '',
+    nodeAddress: '',
   },
 })
 
@@ -248,6 +260,52 @@ const migrateFunc = async () => {
   }
 }
 
+const openExportFrpc = async (row) => {
+  state.value.exportFrpc = {open: true, loading: true, code: row.code, content: '', filename: '', nodeAddress: ''}
+  try {
+    const res = await apiNormalGostClientTunnelExportFrpc({code: row.code})
+    state.value.exportFrpc.content = res.data.content
+    state.value.exportFrpc.filename = res.data.filename
+    state.value.exportFrpc.nodeAddress = res.data.nodeAddress
+  } finally {
+    state.value.exportFrpc.loading = false
+  }
+}
+const closeExportFrpc = () => {
+  state.value.exportFrpc.open = false
+}
+const copyExportFrpc = async () => {
+  try {
+    await navigator.clipboard.writeText(state.value.exportFrpc.content)
+    window.$message.success(t('common.copied'))
+  } catch (e) {
+    const textarea = document.createElement('textarea')
+    textarea.value = state.value.exportFrpc.content
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      document.execCommand('copy')
+      window.$message.success(t('common.copied'))
+    } finally {
+      document.body.removeChild(textarea)
+    }
+  }
+}
+const downloadExportFrpc = () => {
+  if (!state.value.exportFrpc.content) {
+    return
+  }
+  const blob = new Blob([state.value.exportFrpc.content], {type: 'application/toml'})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = state.value.exportFrpc.filename || 'frpc.toml'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
 onBeforeMount(() => {
   pageFunc()
   clientListFunc()
@@ -280,6 +338,12 @@ const operatorOptions = [
     key: 'migrate',
     disabled: false,
     func:openMigrateModal,
+  },
+  {
+    label: '导出 frpc 配置',
+    key: 'exportFrpc',
+    disabled: false,
+    func: openExportFrpc,
   },
 ]
 const operatorSelect = (key,row)=>{
@@ -565,6 +629,37 @@ const operatorRenderLabel = (option)=>{
           ></n-select>
         </n-form-item>
       </n-form>
+    </Modal>
+
+    <Modal
+        title="导出 frpc 配置"
+        :show="state.exportFrpc.open"
+        confirm-text="下载配置"
+        cancel-text="关闭"
+        @on-confirm="downloadExportFrpc"
+        @on-cancel="closeExportFrpc"
+        :confirm-loading="state.exportFrpc.loading"
+        width="640px"
+    >
+      <n-alert type="info" :bordered="false">
+        适用于 frpc 0.72+ 官方客户端：下载后运行 frpc -c {{ state.exportFrpc.filename || 'frpc.toml' }} 即可建立隧道，无需 gostc 客户端。配置含访问凭据，请妥善保管。
+      </n-alert>
+      <n-alert type="warning" :bordered="false" style="margin-top: 8px">
+        使用官方 frpc 运行期间，面板的「客户端在线 / 隧道健康」状态不适用（官方 frpc 不向面板上报状态），请以实际连通性为准。
+      </n-alert>
+      <p></p>
+      <n-spin :show="state.exportFrpc.loading">
+        <n-input
+            type="textarea"
+            :value="state.exportFrpc.content"
+            readonly
+            :autosize="{minRows: 8, maxRows: 18}"
+            style="font-family: monospace"
+        ></n-input>
+      </n-spin>
+      <n-space justify="end" style="margin-top: 8px">
+        <n-button size="small" type="info" :focusable="false" @click="copyExportFrpc">复制配置</n-button>
+      </n-space>
     </Modal>
   </div>
 </template>

@@ -19,4 +19,5 @@ func InitGostClientHost(group *gin.RouterGroup) {
 	g.POST("enable", gost_client_host.Enable)
 	g.POST("delete", gost_client_host.Delete)
 	g.POST("page", gost_client_host.Page)
+	g.POST("exportFrpc", gost_client_host.ExportFrpc)
 }

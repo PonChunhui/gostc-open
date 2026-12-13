@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"github.com/shopspring/decimal"
 	"go.uber.org/zap"
 	"server/model"
 	"server/pkg/jwt"
@@ -9,12 +10,10 @@ import (
 	"server/repository"
 	cache2 "server/repository/cache"
 	"server/repository/query"
-	"server/service/common/bill"
 	"server/service/common/node_load"
 	"server/service/common/node_rule"
 	"server/service/common/user_group"
 	"server/service/engine"
-	"time"
 )
 
 type CreateReq struct {
@@ -24,7 +23,7 @@ type CreateReq struct {
 	TargetHttps    int    `json:"targetHttps"`
 	NodeCode       string `binding:"required" json:"nodeCode" label:"节点编号"`
 	ClientCode     string `binding:"required" json:"clientCode" label:"客户端编号"`
-	ConfigCode     string `binding:"required" json:"configCode" label:"套餐配置"`
+	ConfigCode     string `json:"configCode"` // 已废弃：订阅制按会员权益创建，保留字段兼容旧客户端
 	UseEncryption  int    `json:"useEncryption"`
 	UseCompression int    `json:"useCompression"`
 	PoolCount      int    `json:"poolCount"`
@@ -76,14 +75,7 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) error {
 		}); err != nil {
 			return errors.New("该域名前缀已被使用")
 		}
-		cfg, _ := tx.GostNodeConfig.Where(
-			tx.GostNodeConfig.Code.Eq(req.ConfigCode),
-			tx.GostNodeConfig.NodeCode.Eq(node.Code),
-		).First()
-		if cfg == nil {
-			return errors.New("套餐错误")
-		}
-		if err := user_group.VerifyCreate(tx, user.Code, req.NodeCode, req.ConfigCode); err != nil {
+		if err := user_group.VerifyCreate(tx, user.Code, req.NodeCode); err != nil {
 			return err
 		}
 		client, _ := tx.GostClient.Where(
@@ -94,79 +86,44 @@ func (service *service) Create(claims jwt.Claims, req CreateReq) error {
 			return errors.New("客户端错误")
 		}
 
-		var expAt = time.Now().Unix()
-		switch cfg.ChargingType {
-		case model.GOST_CONFIG_CHARGING_CUCLE_DAY:
-			expAt = time.Now().Add(time.Duration(cfg.Cycle) * 24 * time.Hour).Unix()
-			if user.Amount.LessThan(cfg.Amount) {
-				return errors.New("积分不足")
+		// 订阅制：配额内隧道含在会员里，不按隧道扣费。
+		// 限速/到期来自会员权益（快照）；自建节点/无会员/管理员=免费不限。
+		var tunnelCfg model.GostClientConfig
+		selfBound, _ := tx.GostNodeBind.Where(
+			tx.GostNodeBind.NodeCode.Eq(req.NodeCode),
+			tx.GostNodeBind.UserCode.Eq(user.Code),
+		).Count()
+		if limits := user_group.Load(tx, user.Code); selfBound > 0 || limits == nil {
+			tunnelCfg = model.GostClientConfig{ChargingType: model.GOST_CONFIG_CHARGING_FREE}
+		} else {
+			expAt := user.GroupExpAt
+			if expAt == 0 {
+				expAt = user_group.PermanentExpAt
 			}
-
-			info, err := tx.SystemUser.Where(
-				tx.SystemUser.Code.Eq(user.Code),
-				tx.SystemUser.Version.Eq(user.Version),
-			).UpdateSimple(
-				tx.SystemUser.Amount.Value(user.Amount.Sub(cfg.Amount)),
-				tx.SystemUser.Version.Value(user.Version+1),
-			)
-			if err != nil {
-				log.Error("扣减积分失败", zap.Error(err))
-				return errors.New("操作失败")
-			}
-			if info.RowsAffected == 0 {
-				return errors.New("积分扣减冲突，请重试")
-			}
-			if err := bill.Write(tx, model.BILL_KIND_CONSUME, user.Code, "", cfg.Amount.Neg(), user.Amount.Sub(cfg.Amount), "创建域名解析 "+req.Name); err != nil {
-				log.Error("写入消费账单失败", zap.Error(err))
-				return errors.New("操作失败")
-			}
-		case model.GOST_CONFIG_CHARGING_ONLY_ONCE:
-			if user.Amount.LessThan(cfg.Amount) {
-				return errors.New("积分不足")
-			}
-			info, err := tx.SystemUser.Where(
-				tx.SystemUser.Code.Eq(user.Code),
-				tx.SystemUser.Version.Eq(user.Version),
-			).UpdateSimple(
-				tx.SystemUser.Amount.Value(user.Amount.Sub(cfg.Amount)),
-				tx.SystemUser.Version.Value(user.Version+1),
-			)
-			if err != nil {
-				log.Error("扣减积分失败", zap.Error(err))
-				return errors.New("操作失败")
-			}
-			if info.RowsAffected == 0 {
-				return errors.New("积分扣减冲突，请重试")
-			}
-			if err := bill.Write(tx, model.BILL_KIND_CONSUME, user.Code, "", cfg.Amount.Neg(), user.Amount.Sub(cfg.Amount), "创建域名解析 "+req.Name); err != nil {
-				log.Error("写入消费账单失败", zap.Error(err))
-				return errors.New("操作失败")
+			tunnelCfg = model.GostClientConfig{
+				ChargingType: model.GOST_CONFIG_CHARGING_CUCLE_DAY,
+				Amount:       decimal.Zero,
+				Limiter:      limits.Limiter,
+				RLimiter:     limits.RLimiter,
+				ConnRate:     limits.ConnRate,
+				CLimiter:     limits.CLimiter,
+				ExpAt:        expAt,
 			}
 		}
 
 		var host = model.GostClientHost{
-			Name:           req.Name,
-			TargetIp:       req.TargetIp,
-			TargetPort:     req.TargetPort,
-			TargetHttps:    req.TargetHttps,
-			DomainPrefix:   domainPrefix,
-			NodeCode:       req.NodeCode,
-			ClientCode:     req.ClientCode,
-			UserCode:       claims.Code,
-			UseEncryption:  req.UseEncryption,
-			UseCompression: req.UseCompression,
-			PoolCount:      req.PoolCount,
-			GostClientConfig: model.GostClientConfig{
-				ChargingType: cfg.ChargingType,
-				Cycle:        cfg.Cycle,
-				Amount:       cfg.Amount,
-				Limiter:      cfg.Limiter,
-				LimitTotal:   cfg.LimitTotal,
-				RLimiter:     cfg.RLimiter,
-				ConnRate:     cfg.ConnRate,
-				//CLimiter:     cfg.CLimiter,
-				ExpAt: expAt,
-			},
+			Name:             req.Name,
+			TargetIp:         req.TargetIp,
+			TargetPort:       req.TargetPort,
+			TargetHttps:      req.TargetHttps,
+			DomainPrefix:     domainPrefix,
+			NodeCode:         req.NodeCode,
+			ClientCode:       req.ClientCode,
+			UserCode:         claims.Code,
+			UseEncryption:    req.UseEncryption,
+			UseCompression:   req.UseCompression,
+			PoolCount:        req.PoolCount,
+			GostClientConfig: tunnelCfg,
 		}
 		if err := tx.GostClientHost.Create(&host); err != nil {
 			log.Error("新增用户域名解析失败", zap.Error(err))

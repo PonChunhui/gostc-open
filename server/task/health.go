@@ -285,6 +285,59 @@ func upsertHealth(db *query.Query, h cache2.TunnelHealth) {
 	_ = db.GostTunnelHealth.Save(rec)
 }
 
+// cleanupOrphanHealth 清理孤儿健康记录：隧道已被删除（用户/管理员删除、到期自动清理、
+// 客户端/节点级联删除等），但 gost_tunnel_health 仍残留的行。这些行在健康列表因回查不到
+// 隧道名称而显示「-」。此兜底与探测开关无关，覆盖所有删除路径，并清除历史存量孤儿。
+func cleanupOrphanHealth(db *query.Query) {
+	valid := make(map[string]struct{})
+	var codes []string
+	_ = db.GostClientHost.Pluck(db.GostClientHost.Code, &codes)
+	for _, c := range codes {
+		valid[c] = struct{}{}
+	}
+	codes = nil
+	_ = db.GostClientForward.Pluck(db.GostClientForward.Code, &codes)
+	for _, c := range codes {
+		valid[c] = struct{}{}
+	}
+	codes = nil
+	_ = db.GostClientTunnel.Pluck(db.GostClientTunnel.Code, &codes)
+	for _, c := range codes {
+		valid[c] = struct{}{}
+	}
+	codes = nil
+	_ = db.GostClientP2P.Pluck(db.GostClientP2P.Code, &codes)
+	for _, c := range codes {
+		valid[c] = struct{}{}
+	}
+	codes = nil
+	_ = db.GostClientProxy.Pluck(db.GostClientProxy.Code, &codes)
+	for _, c := range codes {
+		valid[c] = struct{}{}
+	}
+
+	rows, _ := db.GostTunnelHealth.Find()
+	var orphan []int
+	for _, r := range rows {
+		if _, ok := valid[r.TunnelCode]; !ok {
+			orphan = append(orphan, r.Id)
+		}
+	}
+	if len(orphan) > 0 {
+		if _, err := db.GostTunnelHealth.Where(db.GostTunnelHealth.Id.In(orphan...)).Delete(); err != nil {
+			global.Logger.Warn("清理孤儿健康记录失败", zap.Error(err))
+			return
+		}
+		global.Logger.Info("清理孤儿健康记录", zap.Int("count", len(orphan)))
+	}
+}
+
+// cleanupOrphanHealthTask 周期兜底清理孤儿健康记录（独立于健康探测开关）。
+func cleanupOrphanHealthTask() {
+	db, _, _ := repository.Get("")
+	cleanupOrphanHealth(db)
+}
+
 // probeHTTP 经节点 HTTP 入口探测 host 隧道（服务器本地，绕过外网拦截）。
 // 返回 (可达性, 注册态提示, 错误)：可达性 1可达 2不可达 0未探测；
 // 注册态提示 1已注册 2未注册 0无法判定（连接失败时不臆断注册态）。

@@ -56,3 +56,11 @@ export const apiNormalGostClientProxyDelete = (data) => {
         data
     })
 }
+
+export const apiNormalGostClientProxyExportFrpc = (data) => {
+    return request.request({
+        url: `${baseUrl}/exportFrpc`,
+        method: 'POST',
+        data
+    })
+}

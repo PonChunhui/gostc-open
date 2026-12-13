@@ -37,8 +37,10 @@ func newSystemCdkBatch(db *gorm.DB, opts ...gen.DOOption) systemCdkBatch {
 	_systemCdkBatch.UpdatedAt = field.NewTime(tableName, "updated_at")
 	_systemCdkBatch.Name = field.NewString(tableName, "name")
 	_systemCdkBatch.Remark = field.NewString(tableName, "remark")
+	_systemCdkBatch.Kind = field.NewString(tableName, "kind")
 	_systemCdkBatch.GroupCode = field.NewString(tableName, "group_code")
 	_systemCdkBatch.GroupDays = field.NewInt(tableName, "group_days")
+	_systemCdkBatch.PackGB = field.NewInt(tableName, "pack_gb")
 	_systemCdkBatch.Amount = field.NewField(tableName, "amount")
 	_systemCdkBatch.Total = field.NewInt(tableName, "total")
 
@@ -60,8 +62,10 @@ type systemCdkBatch struct {
 	UpdatedAt field.Time
 	Name      field.String // 批次名称
 	Remark    field.String // 备注
-	GroupCode field.String // 发放用户组编号,空=不发
-	GroupDays field.Int    // 用户组有效天数,0=永久
+	Kind      field.String // 类型group/traffic/amount,空=存量推导
+	GroupCode field.String // 发放会员套餐编号,空=不发
+	GroupDays field.Int    // 会员有效天数,0=永久
+	PackGB    field.Int    // 流量包GB(kind=traffic)
 	Amount    field.Field  // 发放积分
 	Total     field.Int    // 生成数量
 
@@ -89,8 +93,10 @@ func (s *systemCdkBatch) updateTableName(table string) *systemCdkBatch {
 	s.UpdatedAt = field.NewTime(table, "updated_at")
 	s.Name = field.NewString(table, "name")
 	s.Remark = field.NewString(table, "remark")
+	s.Kind = field.NewString(table, "kind")
 	s.GroupCode = field.NewString(table, "group_code")
 	s.GroupDays = field.NewInt(table, "group_days")
+	s.PackGB = field.NewInt(table, "pack_gb")
 	s.Amount = field.NewField(table, "amount")
 	s.Total = field.NewInt(table, "total")
 
@@ -109,7 +115,7 @@ func (s *systemCdkBatch) GetFieldByName(fieldName string) (field.OrderExpr, bool
 }
 
 func (s *systemCdkBatch) fillFieldMap() {
-	s.fieldMap = make(map[string]field.Expr, 13)
+	s.fieldMap = make(map[string]field.Expr, 15)
 	s.fieldMap["id"] = s.Id
 	s.fieldMap["code"] = s.Code
 	s.fieldMap["allow_edit"] = s.AllowEdit
@@ -119,8 +125,10 @@ func (s *systemCdkBatch) fillFieldMap() {
 	s.fieldMap["updated_at"] = s.UpdatedAt
 	s.fieldMap["name"] = s.Name
 	s.fieldMap["remark"] = s.Remark
+	s.fieldMap["kind"] = s.Kind
 	s.fieldMap["group_code"] = s.GroupCode
 	s.fieldMap["group_days"] = s.GroupDays
+	s.fieldMap["pack_gb"] = s.PackGB
 	s.fieldMap["amount"] = s.Amount
 	s.fieldMap["total"] = s.Total
 }

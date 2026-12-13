@@ -15,8 +15,10 @@ const cdkSecretDict = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 type BatchCreateReq struct {
 	Name      string          `binding:"required" json:"name" label:"批次名称"`
 	Remark    string          `json:"remark" label:"备注"`
-	GroupCode string          `json:"groupCode" label:"发放用户组"`
-	GroupDays int             `json:"groupDays" label:"用户组有效天数"`
+	Kind      string          `json:"kind" label:"卡密类型"` // group/traffic/amount；空=按字段推导(兼容旧调用)
+	GroupCode string          `json:"groupCode" label:"发放会员套餐"`
+	GroupDays int             `json:"groupDays" label:"会员有效天数"`
+	PackGB    int             `json:"packGB" label:"流量包GB"`
 	Amount    decimal.Decimal `json:"amount" label:"发放积分"`
 	Count     int             `binding:"required" json:"count" label:"生成数量"`
 }
@@ -31,15 +33,42 @@ func (service *service) BatchCreate(req BatchCreateReq) error {
 	if req.Amount.IsNegative() {
 		return errors.New("发放积分不能为负数")
 	}
-	if req.GroupCode == "" && req.Amount.IsZero() {
-		return errors.New("请至少配置发放用户组或发放积分")
+	if req.PackGB < 0 {
+		return errors.New("流量包GB不能为负数")
+	}
+	// 类型推导（兼容旧调用）：显式 Kind 优先，否则按字段推导。
+	kind := req.Kind
+	if kind == "" {
+		if req.GroupCode != "" {
+			kind = model.CDK_KIND_GROUP
+		} else if req.PackGB > 0 {
+			kind = model.CDK_KIND_TRAFFIC
+		} else {
+			kind = model.CDK_KIND_AMOUNT
+		}
+	}
+	switch kind {
+	case model.CDK_KIND_GROUP:
+		if req.GroupCode == "" {
+			return errors.New("请选择发放的会员套餐")
+		}
+	case model.CDK_KIND_TRAFFIC:
+		if req.PackGB <= 0 {
+			return errors.New("流量包GB需大于0")
+		}
+	case model.CDK_KIND_AMOUNT:
+		if !req.Amount.IsPositive() {
+			return errors.New("发放积分需大于0")
+		}
+	default:
+		return errors.New("卡密类型无效")
 	}
 
 	db, _, log := repository.Get("")
 	if req.GroupCode != "" {
 		group, _ := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(req.GroupCode)).First()
 		if group == nil {
-			return errors.New("发放用户组不存在")
+			return errors.New("发放会员套餐不存在")
 		}
 	}
 
@@ -47,8 +76,10 @@ func (service *service) BatchCreate(req BatchCreateReq) error {
 		batch := &model.SystemCdkBatch{
 			Name:      req.Name,
 			Remark:    req.Remark,
+			Kind:      kind,
 			GroupCode: req.GroupCode,
 			GroupDays: req.GroupDays,
+			PackGB:    req.PackGB,
 			Amount:    req.Amount,
 			Total:     req.Count,
 		}

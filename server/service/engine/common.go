@@ -256,10 +256,3 @@ type ServerDomain struct {
 	Key        string
 	ForceHttps int
 }
-
-type CustomCfgConfig struct {
-	Key       string
-	Type      string
-	Content   string
-	UpdateTag string
-}

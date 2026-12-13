@@ -45,11 +45,6 @@ func (service *service) Delete(claims jwt.Claims, req DeleteReq) error {
 			return errors.New("请先删除该客户端的所有隧道")
 		}
 
-		cfgTotal, _ := tx.FrpClientCfg.Where(tx.FrpClientCfg.ClientCode.Eq(client.Code)).Count()
-		if cfgTotal > 0 {
-			return errors.New("请先删除该客户端的所有隧道")
-		}
-
 		if _, err := tx.GostClient.Where(tx.GostClient.Code.Eq(client.Code)).Delete(); err != nil {
 			log.Error("删除客户端失败", zap.Error(err))
 			return errors.New("操作失败")

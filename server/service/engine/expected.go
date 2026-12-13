@@ -11,7 +11,7 @@ import (
 
 // ExpectedTunnel 期望态中的单条隧道：Kind 用于按类型补推，Tag 与推送路径同源。
 type ExpectedTunnel struct {
-	Kind string // host / forward / tunnel / proxy / p2p / cfg
+	Kind string // host / forward / tunnel / proxy / p2p
 	Tag  string
 }
 
@@ -67,19 +67,6 @@ func ClientExpectedState(tx *query.Query, clientCode string) map[string]Expected
 		out[p.Code] = ExpectedTunnel{Kind: "p2p", Tag: tunnelTag(p.UpdatedAt, p.Node.UpdatedAt)}
 	}
 
-	cfgs, _ := tx.FrpClientCfg.Where(tx.FrpClientCfg.ClientCode.Eq(clientCode)).Find()
-	for _, c := range cfgs {
-		if warn_msg.GetCfgWarnMsg(*c) != "" {
-			continue
-		}
-		// 配置隧道增强期2：当前内容版本已归因应用失败（永久性）→ 豁免期望态，
-		// 等待用户修改保存（UpdatedAt bump → tag 变化）后自动恢复，避免对账无限重推坏配置。
-		if c.ApplyError != "" && c.ApplyErrorTag == singleTag(c.UpdatedAt) {
-			continue
-		}
-		out[c.Code] = ExpectedTunnel{Kind: "cfg", Tag: singleTag(c.UpdatedAt)}
-	}
-
 	return out
 }
 
@@ -96,8 +83,6 @@ func ClientPushByCode(tx *query.Query, kind, code string) {
 		ClientProxyConfig(tx, code)
 	case "p2p":
 		ClientP2PConfig(tx, code)
-	case "cfg":
-		_ = ClientCfgConfig(tx, code)
 	}
 }
 

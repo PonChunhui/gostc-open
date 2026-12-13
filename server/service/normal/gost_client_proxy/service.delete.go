@@ -25,6 +25,7 @@ func (service *service) Delete(claims jwt.Claims, req DeleteReq) error {
 			return nil
 		}
 		_, _ = tx.GostAuth.Where(tx.GostAuth.TunnelCode.Eq(proxy.Code)).Delete()
+		_, _ = tx.GostTunnelHealth.Where(tx.GostTunnelHealth.TunnelCode.Eq(proxy.Code)).Delete()
 		if _, err := tx.GostClientProxy.Where(tx.GostClientProxy.Code.Eq(proxy.Code)).Delete(); err != nil {
 			log.Error("删除用户代理隧道失败", zap.Error(err))
 			return errors.New("操作失败")

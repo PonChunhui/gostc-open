@@ -6,14 +6,16 @@ export function generateTableColumns(
     },
     remove = (row) => {
     },
+    tiers = (row) => {
+    },
 ) {
     return [
-        {title: '名称', key: 'name', ellipsis: {tooltip: true}, width: 150},
-        {title: '排序', key: 'indexValue', width: 80},
+        {title: '套餐名称', key: 'name', ellipsis: {tooltip: true}, width: 150},
+        {title: '排序', key: 'indexValue', width: 70},
         {
-            title: '节点白名单',
+            title: '可用节点',
             ellipsis: {tooltip: true},
-            width: 120,
+            width: 110,
             render(row) {
                 const count = row.nodeCodes ? row.nodeCodes.split(',').filter(v => v).length : 0
                 return h(NTag, {size: 'small', type: count ? 'info' : 'success'}, {
@@ -22,38 +24,37 @@ export function generateTableColumns(
             }
         },
         {
-            title: '套餐白名单',
-            ellipsis: {tooltip: true},
-            width: 120,
-            render(row) {
-                const count = row.configCodes ? row.configCodes.split(',').filter(v => v).length : 0
-                return h(NTag, {size: 'small', type: count ? 'info' : 'success'}, {
-                    default: () => count ? count + ' 个套餐' : '全部套餐'
-                })
-            }
-        },
-        {
             title: '隧道上限',
-            width: 100,
+            width: 90,
             render(row) {
                 return row.tunnelLimit > 0 ? row.tunnelLimit + ' 条' : '不限'
             }
         },
         {
-            title: '月流量上限',
-            width: 110,
+            title: '月流量',
+            width: 90,
             render(row) {
                 return row.monthTraffic > 0 ? row.monthTraffic + ' GB' : '不限'
             }
         },
+        {
+            title: '速率/并发',
+            width: 110,
+            render(row) {
+                const speed = row.limiter > 0 ? row.limiter + ' Mbps' : '不限'
+                const conc = row.rLimiter > 0 ? row.rLimiter : '不限'
+                return `${speed} / ${conc}`
+            }
+        },
         {title: '用户数', key: 'userCount', width: 80},
-        {title: '创建时间', key: 'createdAt', ellipsis: {tooltip: true}, width: 190},
+        {title: '创建时间', key: 'createdAt', ellipsis: {tooltip: true}, width: 170},
         {
             title: '操作',
             key: 'operator',
-            width: 134,
+            width: 200,
             render(row) {
                 return generateButtonGroup(
+                    generateTiersButton(row, tiers),
                     generateUpdateButton(row, update),
                     generateDeleteButton(row, remove),
                 )
@@ -63,8 +64,21 @@ export function generateTableColumns(
 }
 
 function generateButtonGroup(...btn) {
-    return h(NSpace, {}, {
+    return h(NSpace, {size: 'small'}, {
         default: () => [...btn]
+    })
+}
+
+function generateTiersButton(row, event) {
+    return h(NButton, {
+        size: 'small',
+        type: 'info',
+        quaternary: true,
+        onClick() {
+            event(row)
+        },
+    }, {
+        default: () => '时长档位',
     })
 }
 
@@ -72,6 +86,7 @@ function generateUpdateButton(row, event) {
     return h(NButton, {
         size: 'small',
         type: 'success',
+        quaternary: true,
         onClick() {
             event(row)
         },
@@ -84,6 +99,7 @@ function generateDeleteButton(row, event) {
     return h(NButton, {
         size: 'small',
         type: 'error',
+        quaternary: true,
         onClick() {
             const loading = ref(false)
             $dialog.warning({
@@ -91,7 +107,7 @@ function generateDeleteButton(row, event) {
                 closable: false,
                 showIcon: true,
                 title: '删除',
-                content: '确认删除该用户组吗?',
+                content: '确认删除该会员套餐吗? 已购用户的权益快照不受影响，到期后回落默认组。',
                 negativeText: '取消',
                 positiveText: '确认',
                 negativeButtonProps: {

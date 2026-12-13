@@ -99,3 +99,11 @@ export const apiNormalGostClientForwardSshCommand = (data) => {
         data
     })
 }
+
+export const apiNormalGostClientForwardExportFrpc = (data) => {
+    return request.request({
+        url: `${baseUrl}/exportFrpc`,
+        method: 'POST',
+        data
+    })
+}

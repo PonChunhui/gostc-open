@@ -30,30 +30,16 @@ type ListItem struct {
 	SshGateway         int    `json:"sshGateway"` // 1=节点开启SSH隧道网关
 	SshPort            int    `json:"sshPort"`    // SSH隧道网关端口
 
-	Rules        []string         `json:"rules"`
-	RuleNames    []string         `json:"ruleNames"`
-	Tags         []string         `json:"tags"`
-	Configs      []ListItemConfig `json:"configs"`
-	Online       int              `json:"online"`
-	CustomDomain int              `json:"customDomain"`
-	MaxPoolCount int              `json:"maxPoolCount"`
+	Rules        []string `json:"rules"`
+	RuleNames    []string `json:"ruleNames"`
+	Tags         []string `json:"tags"`
+	Online       int      `json:"online"`
+	CustomDomain int      `json:"customDomain"`
+	MaxPoolCount int      `json:"maxPoolCount"`
 
 	TunnelLimit int            `json:"tunnelLimit"` // 隧道数量上限，0表示不限制
 	TunnelCount int64          `json:"tunnelCount"` // 已分配隧道数量
 	Load        cache.NodeLoad `json:"load"`        // 节点实时负载
-}
-
-type ListItemConfig struct {
-	Code         string `json:"code"`
-	Name         string `json:"name"`
-	ChargingType int    `json:"chargingType"`
-	Cycle        int    `json:"cycle"`
-	Amount       string `json:"amount"`
-	Limiter      int    `json:"limiter"`
-	RLimiter     int    `json:"rLimiter"`
-	ConnRate     int    `json:"connRate"`
-	CLimiter     int    `json:"cLimiter"`
-	LimitTotal   int    `json:"limitTotal"`
 }
 
 func (service *service) List(claims jwt.Claims, req ListReq) (list []ListItem) {
@@ -79,35 +65,12 @@ func (service *service) List(claims jwt.Claims, req ListReq) (list []ListItem) {
 	case 2:
 		where = append(where, db.GostNode.Code.NotIn(myNodeCodes...))
 	}
-	nodes, _ := db.GostNode.Preload(db.GostNode.Configs.Order(db.GostNodeConfig.IndexValue.Asc())).Where(where...).Order(db.GostNode.IndexValue.Asc(), db.GostNode.Id.Desc()).Find()
+	// 订阅制：节点不再携带套餐；可见性=节点白名单（自建节点豁免）。
+	nodes, _ := db.GostNode.Where(where...).Order(db.GostNode.IndexValue.Asc(), db.GostNode.Id.Desc()).Find()
 	tunnelCounts := node_load.CountTunnelsByNode(db)
 	for _, node := range nodes {
-		if len(node.Configs) == 0 {
-			continue
-		}
 		isSelf := myNodeSet[node.Code]
 		if group != nil && !isSelf && !user_group.AllowNode(group, node.Code) {
-			continue
-		}
-		var configs []ListItemConfig
-		for _, cfg := range node.Configs {
-			if group != nil && !isSelf && !user_group.AllowConfig(group, cfg.Code) {
-				continue
-			}
-			configs = append(configs, ListItemConfig{
-				Code:         cfg.Code,
-				Name:         cfg.Name,
-				ChargingType: cfg.ChargingType,
-				Cycle:        cfg.Cycle,
-				Amount:       cfg.Amount.String(),
-				Limiter:      cfg.Limiter,
-				RLimiter:     cfg.RLimiter,
-				ConnRate:     cfg.ConnRate,
-				CLimiter:     cfg.CLimiter,
-				LimitTotal:   cfg.LimitTotal,
-			})
-		}
-		if len(configs) == 0 {
 			continue
 		}
 		var ruleNames []string
@@ -131,7 +94,6 @@ func (service *service) List(claims jwt.Claims, req ListReq) (list []ListItem) {
 			Rules:              node.GetRules(),
 			RuleNames:          ruleNames,
 			Tags:               node.GetTags(),
-			Configs:            configs,
 			Online:             utils.TrinaryOperation(cache.GetNodeOnline(node.Code), 1, 2),
 			CustomDomain:       utils.TrinaryOperation(cache.GetNodeCustomDomain(node.Code), 1, 2),
 			MaxPoolCount:       node.MaxPoolCount,
