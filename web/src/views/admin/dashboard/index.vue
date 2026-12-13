@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
 
     <!-- 图表区 -->
     <n-grid cols="1 l:2" :x-gap="12" :y-gap="12" responsive="screen" style="margin-top:12px">
-      <n-grid-item>
+      <n-grid-item style="height:100%">
         <section class="panel">
           <header class="panel-header">本周流量统计</header>
           <div ref="trafficChartRef" class="chart-box"></div>
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
           </footer>
         </section>
       </n-grid-item>
-      <n-grid-item>
+      <n-grid-item style="height:100%">
         <section class="panel">
           <header class="panel-header">充值统计 · 过去15天充值金额统计</header>
           <div ref="rechargeChartRef" class="chart-box"></div>
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
     </n-grid>
 
     <!-- 资源规模 -->
-    <section class="panel" style="margin-top:12px">
+    <section class="panel panel-gap">
       <header class="panel-header">资源规模</header>
       <n-grid cols="2 s:3 m:5" :x-gap="8" :y-gap="8" responsive="screen">
         <n-grid-item v-for="item in scaleItems" :key="item.label">
@@ -391,7 +391,14 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 6px rgba(0, 0, 0, .03);
   padding: 14px 16px 10px;
-  height: 100%;
+}
+
+.panel-gap {
+  margin-top: 12px;
+}
+
+.row-gap {
+  margin-top: 12px;
 }
 
 .panel-header {
