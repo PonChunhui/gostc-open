@@ -28,7 +28,7 @@ const providerLabels = computed(() => ({
 }))
 const options = ref({balance: '0', providers: [], plans: [], presets: []})
 const packs = ref({packs: [], active: [], activeGB: 0, validDays: 30})
-const tab = ref(route.query.tab === 'traffic' ? 'traffic' : 'membership')
+const tab = ref(['traffic', 'recharge'].includes(route.query.tab) ? route.query.tab : 'membership')
 const provider = ref(null)
 const channel = ref('wxpay')
 const tierSel = ref({})
@@ -372,23 +372,19 @@ onBeforeUnmount(() => { stopPolling() })
           </n-alert>
           <n-grid :x-gap="12" :y-gap="12" cols="1 m:2 xl:3" responsive="screen">
             <n-grid-item v-for="pack in packs.packs" :key="pack.id">
-              <n-card size="small" style="height:100%">
-                <n-space justify="space-between" align="center">
-                  <n-space vertical :size="4">
-                    <span style="font-size:20px;font-weight:bold">{{ pack.gb }} GB</span>
-                    <span style="font-size:12px;color:#999">{{ t('pay.packValid', {n: packs.validDays}) }}</span>
+              <div class="pack-card">
+                <div class="pack-gb">{{ pack.gb }} <span class="pack-unit">GB</span></div>
+                <div class="pack-valid">{{ t('pay.packValid', {n: packs.validDays}) }}</div>
+                <div class="pack-foot">
+                  <span class="pack-price">¥{{ pack.price }}</span>
+                  <n-space :size="6">
+                    <n-button size="small" type="primary" :loading="buying" :disabled="!options.providers.length"
+                              @click="buyPackCash(pack)">{{ t('pay.buyCash') }}</n-button>
+                    <n-button size="small" type="success" :loading="buying"
+                              @click="buyPackPoints(pack)">{{ t('pay.buyPoints') }}</n-button>
                   </n-space>
-                  <n-space vertical align="end" :size="6">
-                    <span style="font-size:18px;font-weight:bold;color:#d03050">¥{{ pack.price }}</span>
-                    <n-space :size="6">
-                      <n-button size="small" type="primary" :loading="buying" :disabled="!options.providers.length"
-                                @click="buyPackCash(pack)">{{ t('pay.buyCash') }}</n-button>
-                      <n-button size="small" type="success" :loading="buying"
-                                @click="buyPackPoints(pack)">{{ t('pay.buyPoints') }}</n-button>
-                    </n-space>
-                  </n-space>
-                </n-space>
-              </n-card>
+                </div>
+              </div>
             </n-grid-item>
           </n-grid>
         </n-tab-pane>
@@ -478,11 +474,22 @@ onBeforeUnmount(() => { stopPolling() })
 }
 
 .pay-head {
-  display: flex;
+  /* 顶部积分/支付设置卡：按内容自适应宽度（不再拉满整行留下大片空白） */
+  display: inline-flex;
+  width: auto;
+  min-width: 520px;
+  max-width: 100%;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
+  justify-content: flex-start;
+  gap: 40px;
+  padding: 14px 24px;
+  box-sizing: border-box;
+}
+
+.pay-head-left {
+  flex: 0 0 auto;
+  padding-right: 40px;
+  border-right: 1px solid var(--border-color, #f0f0f0);
 }
 
 .pay-head-left {
@@ -519,6 +526,52 @@ onBeforeUnmount(() => { stopPolling() })
   font-size: 14px;
   font-weight: 600;
   color: var(--text-color-1, #1f2225);
+}
+
+.pack-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 18px;
+  background: var(--card-color, #fff);
+  border: 1px solid var(--border-color, #f0f0f0);
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.pack-gb {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+  color: var(--text-color-1, #1f2225);
+}
+
+.pack-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-color-3, #999);
+}
+
+.pack-valid {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-color-3, #999);
+}
+
+.pack-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-color, #f0f0f0);
+}
+
+.pack-price {
+  font-size: 20px;
+  font-weight: 600;
+  color: #d03050;
 }
 
 /* 套餐/流量包卡片：统一最小高度，内容顶端对齐 */
