@@ -247,6 +247,7 @@ type ServerConfig struct {
 	Key string // 唯一标识
 	v1.ServerConfig
 	UpdateTag string
+	Custom404Content string // 平台自定义404页面HTML（节点写入 Custom404Page 路径）
 }
 
 type ServerDomain struct {

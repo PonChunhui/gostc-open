@@ -13,6 +13,7 @@ const state = ref({
     funcProxy:"2",
     funcTun:"2",
     funcNode:"2",
+    custom404Page:"",
   },
   submitLoading: false,
 })
@@ -63,6 +64,10 @@ onBeforeMount(() => {
             <n-checkbox checked-value="1" unchecked-value="2" v-model:checked="state.data.funcProxy">代理隧道</n-checkbox>
             <n-checkbox checked-value="1" unchecked-value="2" v-model:checked="state.data.funcNode">自建节点</n-checkbox>
           </n-space>
+        </n-form-item>
+        <n-form-item label="自定义404页面(访问未绑定隧道的域名时返回的HTML，留空使用frp默认页)">
+          <n-input v-model:value="state.data.custom404Page" type="textarea" :rows="8" :maxlength="65536"
+                   placeholder="留空使用 frp 默认页。保存后将下发全部节点并短暂重启节点 frps（约1秒，客户端自动重连）；需节点客户端为支持该功能的新版本。"/>
         </n-form-item>
         <n-button type="success" size="small" @click="submit" :loading="state.submitLoading">保存</n-button>
       </n-form>

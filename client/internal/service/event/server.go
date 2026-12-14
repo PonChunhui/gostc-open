@@ -55,6 +55,18 @@ func ApplyServer(req ServerConfig, httpUrl string) error {
 			return err
 		}
 	}
+	// 自定义404页面：启动frps前把平台下发的HTML写盘（frps每次请求重读文件）。
+	if p := req.ServerConfig.Custom404Page; p != "" && req.Custom404Content != "" {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(req.Custom404Content), 0o644); err != nil {
+			return err
+		}
+	} else if req.ServerConfig.Custom404Page == "" {
+		// 禁用时清理残留文件（尽力而为，路径未设置即不会被读取）。
+		_ = os.Remove(filepath.Join("data", "custom_404.html"))
+	}
 	svc, err := frps.NewService(req.ServerConfig)
 	if err != nil {
 		return err

@@ -99,9 +99,11 @@ type SystemConfigGost struct {
 	FuncP2P     string `json:"funcP2P"`
 	FuncProxy   string `json:"funcProxy"`
 	FuncNode    string `json:"funcNode"`
+
+	Custom404Page string `json:"custom404Page"` // 自定义404页面HTML（空=frp默认页），下发节点frps
 }
 
-func GenerateSystemConfigGost(version string, logger string, funcWeb, funcForward, funcTunnel, funcP2P, funcProxy, funcNode string) []*SystemConfig {
+func GenerateSystemConfigGost(version string, logger string, funcWeb, funcForward, funcTunnel, funcP2P, funcProxy, funcNode, custom404Page string) []*SystemConfig {
 	return []*SystemConfig{
 		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "version", Value: version},
 		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "logger", Value: logger},
@@ -111,6 +113,7 @@ func GenerateSystemConfigGost(version string, logger string, funcWeb, funcForwar
 		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcP2P", Value: funcP2P},
 		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcProxy", Value: funcProxy},
 		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcNode", Value: funcNode},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "custom404Page", Value: custom404Page},
 	}
 }
 
@@ -136,6 +139,8 @@ func GetSystemConfigGost(list []*SystemConfig) (result SystemConfigGost) {
 			result.FuncProxy = item.Value
 		case "funcNode":
 			result.FuncNode = item.Value
+		case "custom404Page":
+			result.Custom404Page = item.Value
 		}
 	}
 	return result

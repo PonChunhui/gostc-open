@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strconv"
 	"time"
 )
@@ -25,4 +27,12 @@ func tunnelTag(updatedAt, nodeUpdatedAt time.Time) string {
 // singleTag 单记录类（node）tag。
 func singleTag(updatedAt time.Time) string {
 	return strconv.FormatInt(updatedAt.UnixNano(), 10)
+}
+
+// nodeConfigTag 节点frps配置tag：节点版本#自定义404内容指纹。
+// 404内容变化（含启用/禁用）→ tag变化 → 节点重新应用；内容稳定 → 对账重推幂等跳过。
+// 客户端 checkUpdate「只比不等」，哈希后缀不影响其语义；tunnelTag 不含该分量，不会引发隧道全量重推。
+func nodeConfigTag(updatedAt time.Time, custom404 string) string {
+	sum := sha256.Sum256([]byte(custom404))
+	return singleTag(updatedAt) + "#" + hex.EncodeToString(sum[:4])
 }

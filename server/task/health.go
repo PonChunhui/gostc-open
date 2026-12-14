@@ -363,12 +363,33 @@ func probeHTTP(node *model.GostNode, hostHeader string, timeout time.Duration) (
 		// frps 已把请求路由到上游（说明代理已注册），只是上游返回 5xx。
 		return 2, 1, fmt.Sprintf("上游返回 %d", resp.StatusCode)
 	}
-	if resp.StatusCode == 404 && strings.Contains(strings.ToLower(string(body)), "frp") {
-		// frps 自身 404 页 → 该域名无代理注册。
+	if resp.StatusCode == 404 && isFrp404Body(body) {
+		// frps 自身 404 页（内置或平台自定义）→ 该域名无代理注册。
 		return 2, 2, "frp 未找到转发(404)"
 	}
 	// 上游正常响应（含上游自身的 404 等）→ 代理已注册且后端可达。
 	return 1, 1, ""
+}
+
+// isFrp404Body 判定404响应体是否为frps自身页面：内置页含"frp"字样；
+// 平台自定义页可能不含该字样，用配置内容前256字节匹配（探测body截断4096，长页面仍可命中）。
+func isFrp404Body(body []byte) bool {
+	if strings.Contains(strings.ToLower(string(body)), "frp") {
+		return true
+	}
+	if global.Cache == nil {
+		return false
+	}
+	var cfg model.SystemConfigGost
+	cache2.GetSystemConfigGost(&cfg)
+	custom := strings.TrimSpace(cfg.Custom404Page)
+	if custom == "" {
+		return false
+	}
+	if len(custom) > 256 {
+		custom = custom[:256]
+	}
+	return strings.Contains(strings.TrimSpace(string(body)), custom)
 }
 
 // probeTCP 探测 forward 隧道远端端口可达性。

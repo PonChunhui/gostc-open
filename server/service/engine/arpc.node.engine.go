@@ -10,6 +10,7 @@ import (
 	"server/global"
 	"server/model"
 	"server/pkg/utils"
+	"server/repository/cache"
 	"server/repository/query"
 	"time"
 )
@@ -49,9 +50,12 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 		return err
 	}
 
+	var gostCfg model.SystemConfigGost
+	cache.GetSystemConfigGost(&gostCfg)
+
 	_, serverPort := node.GetOriginAddress()
 	var data = ServerConfig{
-		UpdateTag: singleTag(node.UpdatedAt),
+		UpdateTag: nodeConfigTag(node.UpdatedAt, gostCfg.Custom404Page),
 		Key:       node.Code,
 		ServerConfig: v1.ServerConfig{
 			Auth: v1.AuthServerConfig{
@@ -128,6 +132,11 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 				},
 			},
 		},
+	}
+	// 自定义404页面：平台配置非空时下发文件路径+HTML内容，节点写盘后frps按请求重读。
+	if gostCfg.Custom404Page != "" {
+		data.ServerConfig.Custom404Page = filepath.Join("data", "custom_404.html")
+		data.Custom404Content = gostCfg.Custom404Page
 	}
 	switch node.Protocol {
 	case "quic":
