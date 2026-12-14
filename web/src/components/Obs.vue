@@ -12,6 +12,10 @@ const props = defineProps({
     default: false,
     type: Boolean,
   },
+  flat: {
+    default: false,
+    type: Boolean,
+  },
   data: {
     required: false,
     type: Array,
@@ -138,7 +142,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppCard :show-border="false" :loading="props.loading" style="margin: 12px 0 !important">
+  <AppCard :show-border="false" :loading="props.loading" :no-padding="props.flat"
+           :style="props.flat ? 'margin: 0 !important; width: 100% !important' : 'margin: 12px 0 !important'">
     <div ref="chartRef"></div>
   </AppCard>
 </template>

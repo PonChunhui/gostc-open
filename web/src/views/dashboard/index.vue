@@ -700,7 +700,7 @@ const userInfoResize = (arg) => {
                   <n-radio-button :value="2">最近30天</n-radio-button>
                 </n-radio-group>
               </n-space>
-              <Obs :data="state.obsData" :loading="state.obsLoading" :dark="localStore().darkTheme"
+              <Obs flat :data="state.obsData" :loading="state.obsLoading" :dark="localStore().darkTheme"
                    style="width: 100%"></Obs>
           </n-el>
         </n-grid-item>
