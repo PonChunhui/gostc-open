@@ -440,7 +440,7 @@ const userInfoResize = (arg) => {
 
 <template>
   <div>
-    <AppCard :show-border="false">
+    <AppCard :show-border="false" no-padding>
       <n-grid :cols="gridColsComputed" :x-gap="12" :y-gap="12">
         <n-grid-item>
           <n-el tag="div" :style="cardStyleComputed" class="dash-card">
@@ -788,6 +788,7 @@ const userInfoResize = (arg) => {
 
 <style scoped lang="scss">
 .dash-card {
+  height: 100%;
   padding: 12px 16px;
   box-sizing: border-box;
 }
