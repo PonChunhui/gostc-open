@@ -31,6 +31,7 @@ func (p *program) run() {
 	bootstrap.InitMemory()
 	bootstrap.InitPay()
 	bootstrap.InitTodo()
+	bootstrap.InitCacheWarmup()
 	bootstrap.InitTask()
 	bootstrap.InitRouter()
 	bootstrap.InitServer()
