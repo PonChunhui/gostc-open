@@ -443,8 +443,8 @@ const userInfoResize = (arg) => {
     <AppCard :show-border="false">
       <n-grid :cols="gridColsComputed" :x-gap="12" :y-gap="12">
         <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed">
-            <AppCard :show-border="false" v-resize="userInfoResize">
+          <n-el tag="div" :style="cardStyleComputed" class="dash-card">
+            <div v-resize="userInfoResize">
               <n-h4 style="font-weight: bold">个人信息</n-h4>
               <n-descriptions :column="infoColsComputed" label-placement="left" label-class="userinfo-label">
                 <n-descriptions-item label="账号">{{ state.userInfo.account }}</n-descriptions-item>
@@ -538,12 +538,11 @@ const userInfoResize = (arg) => {
                   </n-space>
                 </n-space>
               </n-alert>
-            </AppCard>
+            </div>
           </n-el>
         </n-grid-item>
         <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed">
-            <AppCard :show-border="false">
+          <n-el tag="div" :style="cardStyleComputed" class="dash-card">
               <n-h4 style="font-weight: bold">通知公告</n-h4>
               <n-scrollbar :style="{maxHeight:heightSync-44+'px'}">
                 <n-alert style="margin-bottom: 8px" type="info" v-for="(item,index) in state.notices" :key="item.code"
@@ -560,7 +559,6 @@ const userInfoResize = (arg) => {
                   </span>
                 </n-alert>
               </n-scrollbar>
-            </AppCard>
           </n-el>
         </n-grid-item>
 
@@ -694,8 +692,7 @@ const userInfoResize = (arg) => {
         </n-grid-item>
 
         <n-grid-item :span="gridColsComputed">
-          <n-el tag="div" :style="cardStyleComputed">
-            <AppCard :show-border="false" style="min-height: 300px">
+          <n-el tag="div" :style="cardStyleComputed" class="dash-card trend-card">
               <n-space justify="space-between">
                 <n-h4 style="font-weight: bold">最近{{ state.obsDataRange === 1 ? '7' : '30' }}天流量使用趋势</n-h4>
                 <n-radio-group size="small" v-model:value="state.obsDataRange">
@@ -705,7 +702,6 @@ const userInfoResize = (arg) => {
               </n-space>
               <Obs :data="state.obsData" :loading="state.obsLoading" :dark="localStore().darkTheme"
                    style="width: 100%"></Obs>
-            </AppCard>
           </n-el>
         </n-grid-item>
       </n-grid>
@@ -791,6 +787,15 @@ const userInfoResize = (arg) => {
 </template>
 
 <style scoped lang="scss">
+.dash-card {
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.trend-card {
+  min-height: 300px;
+}
+
 :deep(.userinfo-label) {
   font-weight: bold !important;
   font-size: 14px !important;
