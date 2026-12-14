@@ -103,6 +103,12 @@ const searchTable = () => {
   pageFunc()
   overviewFunc()
 }
+const resetSearch = () => {
+  Object.assign(state.value.table.search, {
+    userName: null, nodeName: null, tunnelType: null, healthStatus: null, keyword: null,
+  })
+  searchTable()
+}
 const pageFunc = async () => {
   try {
     state.value.table.searchLoading = true
@@ -136,28 +142,30 @@ onBeforeMount(() => {
 
     <SearchCard :show-border="false" space>
       <SearchItem type="input" :label-width="80" :label="t('health.userName')" :placeholder="t('health.searchWildcardTip')" clearable
-                  @onChange="value => state.table.search.userName = value"/>
+                  :default="state.table.search.userName" @onChange="value => state.table.search.userName = value"/>
       <SearchItem type="input" :label-width="80" :label="t('health.nodeName')" :placeholder="t('health.searchWildcardTip')" clearable
-                  @onChange="value => state.table.search.nodeName = value"/>
+                  :default="state.table.search.nodeName" @onChange="value => state.table.search.nodeName = value"/>
       <SearchItem type="select" :label-width="80" :label="t('health.tunnelType')" :options="typeOptions"
-                  :options-key-value="{key:'key',value:'value'}" clearable
+                  :options-key-value="{key:'key',value:'value'}" clearable :default="state.table.search.tunnelType"
                   @onChange="value => state.table.search.tunnelType = value"/>
       <SearchItem type="select" :label-width="80" :label="t('health.healthStatus')" :options="statusOptions"
-                  :options-key-value="{key:'key',value:'value'}" clearable
+                  :options-key-value="{key:'key',value:'value'}" clearable :default="state.table.search.healthStatus"
                   @onChange="value => state.table.search.healthStatus = value"/>
       <SearchItem type="input" :label-width="80" :label="t('common.keyword')" clearable
-                  @onChange="value => state.table.search.keyword = value"/>
+                  :default="state.table.search.keyword" @onChange="value => state.table.search.keyword = value"/>
       <SearchItem type="custom">
         <n-space>
           <n-button type="info" :focusable="false" @click="searchTable">{{ t('common.search') }}</n-button>
           <n-button type="info" :focusable="false" @click="refreshTable">{{ t('common.refresh') }}</n-button>
+          <n-button quaternary :focusable="false" @click="resetSearch">{{ t('health.reset') }}</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
 
     <AppCard>
       <n-data-table remote :columns="tableColumns" :data="state.table.list" :bordered="false"
-                    :loading="state.table.searchLoading" :scroll-x="state.table.minWidth">
+                    :loading="state.table.searchLoading" :scroll-x="state.table.minWidth"
+                    :row-key="row => row.tunnelCode">
         <template #empty>
           <n-empty :description="t('common.noData')"/>
         </template>
@@ -165,14 +173,14 @@ onBeforeMount(() => {
     </AppCard>
 
     <AppCard :show-border="false">
-      <div style="display: flex; justify-content: flex-end">
-      <n-pagination :page-size="state.table.search.size" :page="state.table.search.page"
-                    :item-count="state.table.total"
-                    :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
-                    :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}":show-size-picker="true" :page-sizes="[10, 20, 50, 100]">
-        <template #prefix>共 {{ state.table.total }} 条</template>
-      </n-pagination>
-    </div>
+      <div class="pager">
+        <n-pagination :page-size="state.table.search.size" :page="state.table.search.page"
+                      :item-count="state.table.total" :show-size-picker="true" :page-sizes="[10, 20, 50, 100]"
+                      :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
+                      :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}">
+          <template #prefix>{{ t('health.totalRows', {n: state.table.total}) }}</template>
+        </n-pagination>
+      </div>
     </AppCard>
   </div>
 </template>
@@ -201,5 +209,10 @@ onBeforeMount(() => {
   &.dot-default {
     background: var(--text-color-3, #999);
   }
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

@@ -16,7 +16,7 @@ const state = ref({
     search: {page: 1, size: 10, tunnelType: null, healthStatus: null},
     list: [],
     total: 0,
-    minWidth: 1000,
+    minWidth: 1200,
   },
 })
 
@@ -49,8 +49,16 @@ const overviewCards = computed(() => [
 ])
 
 const tableColumns = computed(() => [
-  {title: t('health.tunnelName'), key: 'name', ellipsis: {tooltip: true}},
+  {
+    title: t('health.tunnelName'), key: 'name', minWidth: 220, ellipsis: {tooltip: true}, render(row) {
+      return h('div', {}, [
+        h('div', {style: 'font-weight:500'}, row.name || '-'),
+        h('div', {style: 'font-size:12px;color:#999'}, row.tunnelCode || ''),
+      ])
+    }
+  },
   {title: t('health.tunnelType'), key: 'tunnelType', width: 110, render: (row) => typeText(row.tunnelType)},
+  {title: t('health.nodeName'), key: 'nodeCode', width: 120, ellipsis: {tooltip: true}, render: (row) => row.nodeCode || '-'},
   {
     title: t('health.clientOnline'), key: 'clientOnline', width: 100, render(row) {
       return h(NTag, {size: 'small', type: row.clientOnline === 1 ? 'success' : 'error'}, {default: () => row.clientOnline === 1 ? t('health.online') : t('health.offline')})
@@ -75,8 +83,8 @@ const tableColumns = computed(() => [
       return h(NTag, {size: 'small', type: m.type}, {default: () => m.text})
     }
   },
-  {title: t('health.lastCheckAt'), key: 'lastCheckAt', width: 170, ellipsis: {tooltip: true}},
-  {title: t('health.lastError'), key: 'lastError', ellipsis: {tooltip: true}},
+  {title: t('health.lastCheckAt'), key: 'lastCheckAt', width: 170, ellipsis: {tooltip: true}, render: (row) => row.lastCheckAt || '—'},
+  {title: t('health.lastError'), key: 'lastError', minWidth: 220, ellipsis: {tooltip: true}, render: (row) => row.lastError || '—'},
 ])
 
 const refreshTable = () => {
@@ -86,6 +94,11 @@ const refreshTable = () => {
 const searchTable = () => {
   state.value.table.search.page = 1
   pageFunc()
+}
+const resetSearch = () => {
+  state.value.table.search.tunnelType = null
+  state.value.table.search.healthStatus = null
+  searchTable()
 }
 const pageFunc = async () => {
   try {
@@ -117,7 +130,7 @@ onBeforeMount(() => {
         <n-grid-item v-for="card in overviewCards" :key="card.label">
           <n-statistic :label="card.label" :value="card.value">
             <template #prefix>
-              <n-tag size="small" :type="card.type" :bordered="false" style="margin-right:6px">●</n-tag>
+              <span class="health-dot" :class="'dot-' + card.type"></span>
             </template>
           </n-statistic>
         </n-grid-item>
@@ -126,22 +139,24 @@ onBeforeMount(() => {
 
     <SearchCard :show-border="false" space>
       <SearchItem type="select" :label-width="80" :label="t('health.tunnelType')" :options="typeOptions"
-                  :options-key-value="{key:'key',value:'value'}" clearable
+                  :options-key-value="{key:'key',value:'value'}" clearable :default="state.table.search.tunnelType"
                   @onChange="value => state.table.search.tunnelType = value"/>
       <SearchItem type="select" :label-width="80" :label="t('health.healthStatus')" :options="statusOptions"
-                  :options-key-value="{key:'key',value:'value'}" clearable
+                  :options-key-value="{key:'key',value:'value'}" clearable :default="state.table.search.healthStatus"
                   @onChange="value => state.table.search.healthStatus = value"/>
       <SearchItem type="custom">
         <n-space>
           <n-button type="info" :focusable="false" @click="searchTable">{{ t('common.search') }}</n-button>
           <n-button type="info" :focusable="false" @click="refreshTable">{{ t('common.refresh') }}</n-button>
+          <n-button quaternary :focusable="false" @click="resetSearch">{{ t('health.reset') }}</n-button>
         </n-space>
       </SearchItem>
     </SearchCard>
 
     <AppCard>
       <n-data-table remote :columns="tableColumns" :data="state.table.list" :bordered="false"
-                    :loading="state.table.searchLoading" :scroll-x="state.table.minWidth">
+                    :loading="state.table.searchLoading" :scroll-x="state.table.minWidth"
+                    :row-key="row => row.tunnelCode">
         <template #empty>
           <n-empty :description="t('common.noData')"/>
         </template>
@@ -149,13 +164,46 @@ onBeforeMount(() => {
     </AppCard>
 
     <AppCard :show-border="false">
-      <n-pagination :page-size="state.table.search.size" :page="state.table.search.page"
-                    :item-count="state.table.total" :simple="true"
-                    :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
-                    :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"/>
+      <div class="pager">
+        <n-pagination :page-size="state.table.search.size" :page="state.table.search.page"
+                      :item-count="state.table.total" :show-size-picker="true" :page-sizes="[10, 20, 50, 100]"
+                      :on-update-page="(val) => {state.table.search.page = val;refreshTable()}"
+                      :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}">
+          <template #prefix>{{ t('health.totalRows', {n: state.table.total}) }}</template>
+        </n-pagination>
+      </div>
     </AppCard>
   </div>
 </template>
 
 <style scoped lang="scss">
+.health-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+
+  &.dot-success {
+    background: var(--success-color, #18a058);
+  }
+
+  &.dot-error {
+    background: var(--error-color, #d03050);
+  }
+
+  &.dot-warning {
+    background: var(--warning-color, #f0a020);
+  }
+
+  &.dot-default {
+    background: var(--text-color-3, #999);
+  }
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+}
 </style>

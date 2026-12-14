@@ -96,6 +96,8 @@ export default {
         offline: '离线',
         registered: '已注册',
         notRegistered: '未注册',
+        reset: '重置',
+        totalRows: '共 {n} 条',
     },
     alert: {
         title: '告警通知',

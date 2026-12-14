@@ -96,6 +96,8 @@ export default {
         offline: 'Offline',
         registered: 'Registered',
         notRegistered: 'Unregistered',
+        reset: 'Reset',
+        totalRows: '{n} total',
     },
     alert: {
         title: 'Alerts',
