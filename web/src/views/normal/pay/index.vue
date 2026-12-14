@@ -29,11 +29,13 @@ const providerLabels = computed(() => ({
 const options = ref({balance: '0', providers: [], plans: [], presets: []})
 const packs = ref({packs: [], active: [], activeGB: 0, validDays: 30})
 const tab = ref(['traffic', 'recharge'].includes(route.query.tab) ? route.query.tab : 'membership')
-const provider = ref(null)
-const channel = ref('wxpay')
 const tierSel = ref({})
 const rechargeAmount = ref('')
 const buying = ref(false)
+const cashPick = ref({
+  open: false, kind: '', targetCode: '', amount: '', subject: '',
+  provider: null, channel: 'wxpay',
+})
 
 const providerOptions = computed(() => options.value.providers.map(p => ({key: p, value: providerLabels.value[p] || p})))
 const channelOptions = computed(() => [
@@ -74,9 +76,6 @@ const state = ref({
 const loadOptions = async () => {
   const res = await apiNormalPayOptions({})
   options.value = res.data || {balance: '0', providers: [], plans: [], presets: []}
-  if (!provider.value && options.value.providers.length) {
-    provider.value = options.value.providers[0]
-  }
 }
 const loadPacks = async () => {
   const res = await apiNormalTrafficList({})
@@ -151,30 +150,52 @@ const refreshAll = () => { loadOptions(); loadPacks(); searchTable() }
 const selectedTier = (plan) => (plan.tiers || []).find(x => x.code === tierSel.value[plan.code])
 const isWechatMobile = () => /MicroMessenger/i.test(navigator.userAgent) && /Mobile|Android|iPhone/i.test(navigator.userAgent)
 
-const cashOrder = async (kind, targetCode, amount, subject) => {
-  if (!provider.value) { $message.create(t('pay.noProvider'), {type: 'warning'}); return }
+const cashOrder = async (kind, targetCode, amount, subject, payProvider, payChannel) => {
+  if (!payProvider) { $message.create(t('pay.noProvider'), {type: 'warning'}); return false }
   try {
     buying.value = true
-    const payload = {amount: String(amount), kind, targetCode, provider: provider.value, subject}
-    if (provider.value === '0qpz') {
-      payload.channel = channel.value
+    const payload = {amount: String(amount), kind, provider: payProvider}
+    if (targetCode) payload.targetCode = targetCode
+    if (subject) payload.subject = subject
+    if (payProvider === '0qpz') {
+      payload.channel = payChannel || 'wxpay'
       if (isWechatMobile()) payload.isMobile = 1
     }
     const res = await apiNormalPayCreate(payload)
     state.value.payResult = {
       open: true, code: res.data.code, payUrl: res.data.payUrl,
-      payMode: res.data.payMode || 'redirect', channel: res.data.channel || channel.value,
+      payMode: res.data.payMode || 'redirect', channel: res.data.channel || payChannel || '',
       amount: res.data.amount, kind, qrDataUrl: '',
     }
     searchTable()
     startPolling()
+    return true
   } finally { buying.value = false }
+}
+
+const openCashPick = (kind, targetCode, amount, subject) => {
+  if (!options.value.providers.length) { $message.create(t('pay.noProvider'), {type: 'warning'}); return }
+  cashPick.value = {
+    open: true, kind, targetCode: targetCode || '', amount: String(amount ?? ''), subject: subject || '',
+    provider: options.value.providers[0], channel: 'wxpay',
+  }
+}
+const closeCashPick = () => { cashPick.value.open = false }
+const confirmCashPick = async () => {
+  const pick = cashPick.value
+  if (!pick.provider) { $message.create(t('pay.noProvider'), {type: 'warning'}); return }
+  try {
+    const ok = await cashOrder(pick.kind, pick.targetCode, pick.amount, pick.subject, pick.provider, pick.channel)
+    if (ok) cashPick.value.open = false
+  } catch (e) {
+    // 下单失败由全局请求拦截器提示，保留弹窗让用户重试
+  }
 }
 
 const buyMembershipCash = (plan) => {
   const tier = selectedTier(plan)
   if (!tier) { $message.create(t('pay.selectTierFirst'), {type: 'warning'}); return }
-  cashOrder('group', tier.code, tier.price, tier.name)
+  openCashPick('group', tier.code, tier.price, tier.name)
 }
 const buyMembershipPoints = async (plan) => {
   const tier = selectedTier(plan)
@@ -186,7 +207,7 @@ const buyMembershipPoints = async (plan) => {
     refreshAll()
   } finally { buying.value = false }
 }
-const buyPackCash = (pack) => cashOrder('traffic', pack.id, pack.price, `流量包 ${pack.gb}GB`)
+const buyPackCash = (pack) => openCashPick('traffic', pack.id, pack.price, `流量包 ${pack.gb}GB`)
 const buyPackPoints = async (pack) => {
   try {
     buying.value = true
@@ -195,25 +216,9 @@ const buyPackPoints = async (pack) => {
     refreshAll()
   } finally { buying.value = false }
 }
-const rechargeFunc = async () => {
+const rechargeFunc = () => {
   if (!amountRule.validator(null, rechargeAmount.value)) return
-  if (!provider.value) { $message.create(t('pay.noProvider'), {type: 'warning'}); return }
-  try {
-    buying.value = true
-    const payload = {amount: rechargeAmount.value, kind: 'recharge', provider: provider.value}
-    if (provider.value === '0qpz') {
-      payload.channel = channel.value
-      if (isWechatMobile()) payload.isMobile = 1
-    }
-    const res = await apiNormalPayCreate(payload)
-    state.value.payResult = {
-      open: true, code: res.data.code, payUrl: res.data.payUrl,
-      payMode: res.data.payMode || 'redirect', channel: res.data.channel || channel.value,
-      amount: res.data.amount, kind: 'recharge', qrDataUrl: '',
-    }
-    searchTable()
-    startPolling()
-  } finally { buying.value = false }
+  openCashPick('recharge', '', rechargeAmount.value, t('pay.kindRecharge'))
 }
 
 // ---- 支付结果 ----
@@ -306,26 +311,6 @@ onBeforeUnmount(() => { stopPolling() })
 
 <template>
   <div>
-    <section class="panel pay-head">
-      <div class="pay-head-left">
-        <div class="balance-label">{{ t('pay.balance') }}</div>
-        <div class="balance-value">{{ options.balance }}</div>
-      </div>
-      <div class="pay-head-right">
-        <template v-if="options.providers.length">
-          <span class="setting-label">{{ t('pay.provider') }}</span>
-          <n-select v-model:value="provider" :options="providerOptions" :label-field="'value'"
-                    :value-field="'key'" style="width:150px" size="small"/>
-          <template v-if="provider==='0qpz'">
-            <span class="setting-label" style="margin-left:8px">{{ t('pay.channel') }}</span>
-            <n-select v-model:value="channel" :options="channelOptions" :label-field="'value'"
-                      :value-field="'key'" style="width:130px" size="small"/>
-          </template>
-        </template>
-        <n-alert v-else type="warning" :show-icon="false" style="margin:0">{{ t('pay.noProvider') }}</n-alert>
-      </div>
-    </section>
-
     <AppCard :show-border="false">
       <n-tabs v-model:value="tab" type="segment" animated>
         <n-tab-pane name="membership" :tab="t('pay.tabMembership')">
@@ -443,6 +428,29 @@ onBeforeUnmount(() => { stopPolling() })
                     :on-update-page-size="(val) => {state.table.search.size = val;refreshTable()}"/>
     </AppCard>
 
+    <Modal :show="cashPick.open" :title="t('pay.cashTitle')" width="440px"
+           :confirm-text="t('pay.payNow')" :confirm-loading="buying"
+           :cancel-text="t('common.cancel')" @on-confirm="confirmCashPick" @on-cancel="closeCashPick" mask-close>
+      <n-space vertical :size="14">
+        <n-alert type="info" :show-icon="false">{{ t('pay.cashHint') }}</n-alert>
+        <n-descriptions :column="1" label-placement="left" size="small" bordered>
+          <n-descriptions-item :label="t('pay.subject')">{{ cashPick.subject || '—' }}</n-descriptions-item>
+          <n-descriptions-item :label="t('pay.amount')">¥{{ cashPick.amount }}</n-descriptions-item>
+        </n-descriptions>
+        <div>
+          <div class="pick-label">{{ t('pay.provider') }}</div>
+          <n-select v-model:value="cashPick.provider" :options="providerOptions" :label-field="'value'"
+                    :value-field="'key'" :placeholder="t('pay.provider')"/>
+        </div>
+        <div v-if="cashPick.provider==='0qpz'">
+          <div class="pick-label">{{ t('pay.channel') }}</div>
+          <n-select v-model:value="cashPick.channel" :options="channelOptions" :label-field="'value'"
+                    :value-field="'key'" :placeholder="t('pay.channel')"/>
+        </div>
+        <n-alert v-if="!options.providers.length" type="warning" :show-icon="false">{{ t('pay.noProvider') }}</n-alert>
+      </n-space>
+    </Modal>
+
     <Modal :show="state.payResult.open" :title="t('pay.payUrl')" width="480px"
            :confirm-text="state.payResult.payMode==='qrcode' ? t('pay.iPaid') : t('pay.gotoPay')"
            :cancel-text="t('common.close')" @on-confirm="payResultConfirm" @on-cancel="closePayResult" mask-close>
@@ -464,59 +472,8 @@ onBeforeUnmount(() => { stopPolling() })
 </template>
 
 <style scoped lang="scss">
-.panel {
-  margin: 20px;
-  width: calc(100% - 40px);
-  background: var(--card-color, #fff);
-  border: 1px solid var(--border-color, #f0f0f0);
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 6px rgba(0, 0, 0, .03);
-}
-
-.pay-head {
-  /* 顶部积分/支付设置卡：按内容自适应宽度（不再拉满整行留下大片空白） */
-  display: inline-flex;
-  width: auto;
-  min-width: 520px;
-  max-width: 100%;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 40px;
-  padding: 14px 24px;
-  box-sizing: border-box;
-}
-
-.pay-head-left {
-  flex: 0 0 auto;
-  padding-right: 40px;
-  border-right: 1px solid var(--border-color, #f0f0f0);
-}
-
-.pay-head-left {
-  display: flex;
-  flex-direction: column;
-}
-
-.balance-label {
-  font-size: 12px;
-  color: var(--text-color-3, #999);
-  line-height: 18px;
-}
-
-.balance-value {
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 32px;
-  color: var(--text-color-1, #1f2225);
-}
-
-.pay-head-right {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.setting-label {
+.pick-label {
+  margin-bottom: 6px;
   font-size: 13px;
   color: var(--text-color-2, #666);
 }
