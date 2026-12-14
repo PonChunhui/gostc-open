@@ -254,9 +254,6 @@ const generateCmdString = () => {
         <n-button type="info" :focusable="false" @click="refreshTable">
           刷新
         </n-button>
-        <n-button type="info" :focusable="false" @click="searchTable">
-          搜索
-        </n-button>
         <n-button type="info" :focusable="false" @click="openCreate">
           新增
         </n-button>

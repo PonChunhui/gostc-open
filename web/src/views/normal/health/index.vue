@@ -126,14 +126,15 @@ onBeforeMount(() => {
 <template>
   <div>
     <AppCard :show-border="false">
-      <div class="overview-row">
-        <div v-for="card in overviewCards" :key="card.label" class="overview-card">
-          <n-statistic :label="card.label" :value="card.value"
-                       :label-style="{fontSize: '12px'}" :value-style="{fontSize: '20px', lineHeight: '26px'}">
-            <template #prefix>
-              <span class="health-dot" :class="'dot-' + card.type"></span>
-            </template>
-          </n-statistic>
+      <div class="overview-title">{{ t('health.overview') }}</div>
+      <div class="health-overview">
+        <div v-for="card in overviewCards" :key="card.label" class="health-stat" :class="'is-' + card.type"
+             :title="card.label">
+          <div class="health-stat-label">
+            <span class="health-stat-dot"></span>
+            <span class="health-stat-name">{{ card.label }}</span>
+          </div>
+          <div class="health-stat-value">{{ card.value }}</div>
         </div>
       </div>
     </AppCard>
@@ -178,45 +179,114 @@ onBeforeMount(() => {
 </template>
 
 <style scoped lang="scss">
-.overview-row {
+.overview-title {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.7;
+  margin-bottom: 10px;
+}
+
+/* 健康总览瓦片：窄屏 2 列（总数通栏）、中屏 4 列（第 5 张跨 2 列补齐）、宽屏 7 列一行 */
+.health-overview {
   display: grid;
-  grid-template-columns: repeat(7, minmax(128px, 1fr));
   gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  .health-stat:first-child {
+    grid-column: span 2;
+  }
 }
 
-.overview-card {
-  min-width: 128px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color, #f0f0f0);
+@media (min-width: 640px) {
+  .health-overview {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    .health-stat:first-child {
+      grid-column: auto;
+    }
+
+    .health-stat:nth-child(5) {
+      grid-column: span 2;
+    }
+  }
+}
+
+@media (min-width: 1100px) {
+  .health-overview {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+
+    .health-stat:nth-child(5) {
+      grid-column: auto;
+    }
+  }
+}
+
+.health-stat {
+  min-width: 0;
+  padding: 12px 14px;
   border-radius: 8px;
-  background: var(--card-color, #fff);
-  box-sizing: border-box;
+  background: var(--action-color, rgba(128, 128, 128, 0.06));
 }
 
-.health-dot {
-  display: inline-block;
+.health-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.health-stat-dot {
+  flex: 0 0 auto;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: middle;
+  background: var(--text-color-3, #999);
+}
 
-  &.dot-success {
+.health-stat-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.health-stat-value {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-color-1, #1f2225);
+}
+
+.health-stat.is-success {
+  .health-stat-dot {
     background: var(--success-color, #18a058);
   }
 
-  &.dot-error {
+  .health-stat-value {
+    color: var(--success-color, #18a058);
+  }
+}
+
+.health-stat.is-error {
+  .health-stat-dot {
     background: var(--error-color, #d03050);
   }
 
-  &.dot-warning {
+  .health-stat-value {
+    color: var(--error-color, #d03050);
+  }
+}
+
+.health-stat.is-warning {
+  .health-stat-dot {
     background: var(--warning-color, #f0a020);
   }
 
-  &.dot-default {
-    background: var(--text-color-3, #999);
+  .health-stat-value {
+    color: var(--warning-color, #f0a020);
   }
 }
 
