@@ -7,6 +7,7 @@ import (
 	"server/repository"
 	cache2 "server/repository/cache"
 	"server/repository/query"
+	"sync"
 	"time"
 
 	"go.uber.org/zap"
@@ -132,9 +133,13 @@ func writeHistory(db *query.Query, kind int, code, metric string, value float64,
 	})
 }
 
-// metricClean 每日清理超过保留期的历史指标。
+// metricClean 清理超过保留期的历史指标。
+// 调度：进程启动时执行一次 + 每小时执行；避免每日单点定时在停机/重启时被错过。
 // 分批删除：大表下单条大 DELETE 会长时间独占数据库连接（SQLite 单连接），阻塞所有在线请求；
 // 每批短事务，批间释放连接供其他请求使用。
+// 启动清理与小时任务可能重叠，用 TryLock 跳过重复执行。
+var metricCleanMu sync.Mutex
+
 func metricClean() {
 	cfg := global.Config.Metric
 	days := cfg.RetentionDays
@@ -142,20 +147,36 @@ func metricClean() {
 		days = 7
 	}
 	db, _, log := repository.Get("")
-	cutoff := time.Now().AddDate(0, 0, -days).Unix()
+	if !metricCleanMu.TryLock() {
+		log.Info("清理历史指标跳过：上一轮尚未结束")
+		return
+	}
+	defer metricCleanMu.Unlock()
+
+	started := time.Now()
+	cutoff := started.AddDate(0, 0, -days).Unix()
 	const batchSize = 5000 // 兼顾删除效率与 SQL 变量数上限（部分驱动限制 32766 个绑定参数）
+	deleted := int64(0)
 	for {
 		var ids []int
 		if err := db.GostMetric.Where(db.GostMetric.Ts.Lt(cutoff)).Limit(batchSize).Pluck(db.GostMetric.Id, &ids); err != nil {
-			log.Warn("清理历史指标失败", zap.Error(err))
+			log.Warn("清理历史指标失败", zap.Int64("deleted", deleted), zap.Error(err))
 			return
 		}
 		if len(ids) == 0 {
+			break
+		}
+		info, err := db.GostMetric.Where(db.GostMetric.Id.In(ids...)).Delete()
+		if err != nil {
+			log.Warn("清理历史指标失败", zap.Int64("deleted", deleted), zap.Error(err))
 			return
 		}
-		if _, err := db.GostMetric.Where(db.GostMetric.Id.In(ids...)).Delete(); err != nil {
-			log.Warn("清理历史指标失败", zap.Error(err))
-			return
-		}
+		deleted += info.RowsAffected
 	}
+	log.Info("清理历史指标完成",
+		zap.Int("retention_days", days),
+		zap.Int64("deleted", deleted),
+		zap.String("cutoff", time.Unix(cutoff, 0).Format(time.DateTime)),
+		zap.Duration("cost", time.Since(started)),
+	)
 }

@@ -34,7 +34,8 @@ func init() {
 		}
 		_, _ = global.Cron.AddFunc(fmt.Sprintf("@every %ds", metricSec), metricCollect)     // 指标采集
 		_, _ = global.Cron.AddFunc(fmt.Sprintf("@every %ds", metricSec), nodeMetricsScrape) // D：节点 frps 监控端点抓取
-		_, _ = global.Cron.AddFunc("0 3 * * *", metricClean)                                // 每天，清理历史指标
+		_, _ = global.Cron.AddFunc("@every 1h", metricClean)                                // 每小时，清理历史指标
+		_, _ = global.Cron.AddFunc("30 3 * * *", auditClean)                                // 每天，清理过期审计日志
 		_, _ = global.Cron.AddFunc("0 4 * * *", certExpireScan)                             // 每天，证书到期扫描
 		_, _ = global.Cron.AddFunc("0 5 * * *", certRenew)                                  // 每天，ACME 证书自动续期
 		_, _ = global.Cron.AddFunc("@every 5m", p2pRelayFlush)                              // P2P 中继流量落库
@@ -43,5 +44,10 @@ func init() {
 
 		// 启动即清理一次历史孤儿健康记录（与探测开关无关），随后由 5m 周期兜底。
 		cleanupOrphanHealthTask()
+
+		// 启动即执行一次数据保留清理：每日固定时刻的 cron 在停机/重启窗口容易被错过，
+		// 放 goroutine 执行避免阻塞服务启动；与小时/每日任务通过各自 mutex 防重入。
+		go metricClean()
+		go auditClean()
 	}
 }

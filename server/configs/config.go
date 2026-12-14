@@ -16,6 +16,7 @@ type Config struct {
 	Encrypt    Encrypt       `yaml:"encrypt"`
 	Health     Health        `yaml:"health"`
 	Metric     Metric        `yaml:"metric"`
+	Audit      Audit         `yaml:"audit"`
 	ACME       ACME          `yaml:"acme"`
 	DBResolver DBResolver    `yaml:"db-resolver"`
 	Pay        Pay           `yaml:"pay"`

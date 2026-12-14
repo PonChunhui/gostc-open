@@ -76,6 +76,9 @@ func writeConfigFile(path string) error {
 			File:     global.BASE_PATH + "/data/data.db",
 			LogLevel: "info",
 		},
+		Audit: configs.Audit{
+			RetentionDays: 180,
+		},
 		Mysql: configs.Mysql{
 			Host:     "127.0.0.1",
 			Port:     3306,
