@@ -129,15 +129,16 @@ onBeforeMount(() => {
 <template>
   <div>
     <AppCard :show-border="false">
-      <n-grid cols="2 520:4 900:7" responsive="screen" :x-gap="12" :y-gap="12">
-        <n-grid-item v-for="card in overviewCards" :key="card.label">
-          <n-statistic :label="card.label" :value="card.value">
+      <div class="overview-row">
+        <div v-for="card in overviewCards" :key="card.label" class="overview-card">
+          <n-statistic :label="card.label" :value="card.value"
+                       :label-style="{fontSize: '12px'}" :value-style="{fontSize: '20px', lineHeight: '26px'}">
             <template #prefix>
               <span class="health-dot" :class="'dot-' + card.type"></span>
             </template>
           </n-statistic>
-        </n-grid-item>
-      </n-grid>
+        </div>
+      </div>
     </AppCard>
 
     <SearchCard :show-border="false" space>
@@ -186,6 +187,23 @@ onBeforeMount(() => {
 </template>
 
 <style scoped lang="scss">
+.overview-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.overview-card {
+  min-width: 128px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #f0f0f0);
+  border-radius: 8px;
+  background: var(--card-color, #fff);
+  box-sizing: border-box;
+}
+
 .health-dot {
   display: inline-block;
   width: 8px;
