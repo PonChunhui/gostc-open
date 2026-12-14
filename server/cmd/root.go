@@ -60,6 +60,7 @@ var RootCmd = cobra.Command{
 		bootstrap.InitMemory()
 		bootstrap.InitPay()
 		bootstrap.InitTodo()
+		bootstrap.InitCacheWarmup()
 		bootstrap.InitTask()
 		bootstrap.InitRouter()
 		bootstrap.InitServer()

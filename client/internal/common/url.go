@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"crypto/tls"
 	"net/http"
 	"net/url"
@@ -87,6 +88,11 @@ var tr = &http.Transport{
 	TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 }
 
+// urlProbeTimeout 是整条重定向链的总预算，而不是每一跳的超时。
+// 面板黑洞时若只设 Client.Timeout，10 次重定向会把 5s 放大到 50s，
+// 节点重连路径会被长时间挂住（评审 M4）。测试可覆盖该变量。
+var urlProbeTimeout = 5 * time.Second
+
 func parseUrl(reqUrl string) string {
 	// 最多跟随10次重定向
 	maxRedirects := 10
@@ -98,8 +104,15 @@ func parseUrl(reqUrl string) string {
 		Transport: tr,
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), urlProbeTimeout)
+	defer cancel()
+
 	for i := 0; i < maxRedirects; i++ {
-		resp, err := client.Get(reqUrl)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqUrl, nil)
+		if err != nil {
+			return reqUrl
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			return reqUrl
 		}

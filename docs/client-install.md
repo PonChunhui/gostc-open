@@ -63,6 +63,21 @@ gostc-cli.exe -addr gostc.shop -key 连接密钥
 
 也支持环境变量 `GOSTC_CLIENT_ADDR`、`GOSTC_CLIENT_TLS` 覆盖地址与 TLS 设置。
 
+#### 节点容灾：面板不可达时保持隧道可用
+
+节点模式（`-s`）默认以 `observe` 模式启动本机插件代理：面板可达时照常实时鉴权，并统计"若面板不可达，本地缓存能否兜住"的覆盖率。把 `GOSTC_PLUGIN_CACHE` 设为 `enforce` 后，面板不可达/重启时节点才会用最近一次成功决策的本地缓存继续放行已登记隧道，避免面板一宕全站隧道中断。缓存只驻内存、不落盘、不记录凭据。
+
+| 环境变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `GOSTC_PLUGIN_CACHE` | `observe` | `off` 关闭；`observe` 只转发并统计覆盖率（不兜底）；`enforce` 启用本地兜底 |
+| `GOSTC_PLUGIN_CACHE_TTL_SEC` | `600` | 降级缓存绝对有效期 |
+| `GOSTC_PLUGIN_PANEL_TIMEOUT_SEC` | `3` | 转发面板单次超时 |
+| `GOSTC_PLUGIN_CACHE_MAX` | `5000` | 缓存条目上限 |
+
+建议按节点灰度：先 `observe` 观察覆盖率，再对 canary 节点设 `enforce`，演练通过后全量。详细设计与演练步骤见 [面板宕机数据面降级](product/面板宕机数据面降级-设计与演练.md)。
+
+> 系统服务方式安装时，在 systemd unit 的 `[Service]` 段加 `Environment=GOSTC_PLUGIN_CACHE=enforce` 后 `systemctl daemon-reload && systemctl restart gostc`。
+
 ### 访问端（隧道访客 / P2P 访客）
 
 ```shell

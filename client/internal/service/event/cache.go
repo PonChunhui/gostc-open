@@ -147,8 +147,8 @@ func CacheLoadAll() map[string]cacheEntry {
 }
 
 // ReplayEntry 回放单条缓存（调用方须持有该 key 的 keylock）。
-// httpUrl 仅 server（节点 frps）类型需要；返回应用的 UpdateTag。
-func ReplayEntry(kind string, raw json.RawMessage, httpUrl string) (updateTag string, err error) {
+// pluginAddr 仅 server（节点 frps）类型需要，作为 frps HTTP 插件的地址；返回应用的 UpdateTag。
+func ReplayEntry(kind string, raw json.RawMessage, pluginAddr string) (updateTag string, err error) {
 	switch kind {
 	case "host":
 		var req HostConfig
@@ -185,7 +185,7 @@ func ReplayEntry(kind string, raw json.RawMessage, httpUrl string) (updateTag st
 		if err := json.Unmarshal(raw, &req); err != nil {
 			return "", err
 		}
-		return req.UpdateTag, ApplyServer(req, httpUrl)
+		return req.UpdateTag, ApplyServer(req, pluginAddr)
 	default:
 		return "", fmt.Errorf("未知缓存类型: %s", kind)
 	}
@@ -194,13 +194,13 @@ func ReplayEntry(kind string, raw json.RawMessage, httpUrl string) (updateTag st
 // ReplayAll 按固定顺序回放同一 key 下的全部配置类型。
 // skip 返回 true 的类型跳过（如客户端跳过节点侧 server）。
 // 返回主配置的 UpdateTag（供期望态对账）；无主配置时返回最后一个成功 tag。
-func ReplayAll(entry cacheEntry, httpUrl string, skip func(kind string) bool) (updateTag string, err error) {
+func ReplayAll(entry cacheEntry, pluginAddr string, skip func(kind string) bool) (updateTag string, err error) {
 	for _, kind := range cacheKindsOrder {
 		raw, ok := entry.Entries[kind]
 		if !ok || (skip != nil && skip(kind)) {
 			continue
 		}
-		tag, e := ReplayEntry(kind, raw, httpUrl)
+		tag, e := ReplayEntry(kind, raw, pluginAddr)
 		if e != nil {
 			return updateTag, e
 		}

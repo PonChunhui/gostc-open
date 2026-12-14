@@ -30,7 +30,7 @@ server_test_task:
   test_script:
     - cd server
     - go build ./...
-    - go test ./pkg/... ./repository/cache/... ./service/common/... ./service/admin/review/... ./service/open/review/... ./task/... ./controller/public/client_version/...
+    - go test ./pkg/... ./repository/cache/... ./bootstrap/... ./service/common/... ./service/admin/review/... ./service/open/review/... ./task/... ./controller/public/client_version/...
 
 # 网关 proxy 模块编译 + 通配符匹配回归测试（M6）+ 审查镜像采样（P8）。
 proxy_test_task:
@@ -72,6 +72,8 @@ client_build_task:
   build_script:
     - cd client
     - go build ./...
+    # 节点本地插件代理（面板宕机数据面降级）+ 事件/节点/URL 探测回归。
+    - go test ./internal/service/pluginproxy/... ./internal/service/event/... ./internal/service/ ./internal/common/
 
 # 前端构建门禁（P2 前端：健康/告警/曲线/证书/支付/版本/模板/i18n）。
 web_build_task:
