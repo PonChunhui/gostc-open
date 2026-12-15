@@ -17,4 +17,6 @@ func InitSystemConfig(group *gin.RouterGroup) {
 	g.POST("smsVerify", system_config.SmsVerify)
 	g.POST("query", system_config.Query)
 	g.POST("download", system_config.Download)
+	g.POST("dailyLimit/list", system_config.DailyLimitList)
+	g.POST("dailyLimit/release", system_config.DailyLimitRelease)
 }

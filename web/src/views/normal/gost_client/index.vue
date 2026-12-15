@@ -105,6 +105,11 @@ const openCreate = () => {
   state.value.create.open = true
 }
 
+// 下载客户端：新窗口打开站点下载页（公开路由 /download，未登录也可访问）
+const openDownloadPage = () => {
+  goToUrl(router.resolve({name: 'Download'}).href)
+}
+
 const closeCreate = () => {
   state.value.create.open = false
 }
@@ -256,6 +261,12 @@ const generateCmdString = () => {
         </n-button>
         <n-button type="info" :focusable="false" @click="openCreate">
           新增
+        </n-button>
+        <n-button type="success" :focusable="false" @click="openDownloadPage">
+          {{ t('common.downloadClient') }}
+        </n-button>
+        <n-button type="info" :focusable="false" tag="a" href="/docs/" target="_blank" rel="noopener">
+          {{ t('common.usageDocs') }}
         </n-button>
       </n-space>
     </AppCard>

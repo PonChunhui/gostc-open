@@ -101,19 +101,33 @@ type SystemConfigGost struct {
 	FuncNode    string `json:"funcNode"`
 
 	Custom404Page string `json:"custom404Page"` // 自定义404页面HTML（空=frp默认页），下发节点frps
+
+	// 全局限速策略：每位用户当日流量达到阈值后，其平台托管节点上的隧道限速到设定速率，次日0点恢复。
+	DailyLimitEnable string `json:"dailyLimitEnable"` // 1启用 2关闭
+	DailyLimitGB     int    `json:"dailyLimitGB"`     // 每用户每日流量阈值(GB)
+	DailyLimitMbps   int    `json:"dailyLimitMbps"`   // 超限后限速速率(Mbps)
 }
 
-func GenerateSystemConfigGost(version string, logger string, funcWeb, funcForward, funcTunnel, funcP2P, funcProxy, funcNode, custom404Page string) []*SystemConfig {
+// 全局限速策略缺省值（老库无对应 key 时按此归一化）。
+const (
+	DAILY_LIMIT_DEFAULT_GB   = 50
+	DAILY_LIMIT_DEFAULT_MBPS = 1
+)
+
+func GenerateSystemConfigGost(cfg SystemConfigGost) []*SystemConfig {
 	return []*SystemConfig{
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "version", Value: version},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "logger", Value: logger},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcWeb", Value: funcWeb},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcForward", Value: funcForward},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcTunnel", Value: funcTunnel},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcP2P", Value: funcP2P},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcProxy", Value: funcProxy},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcNode", Value: funcNode},
-		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "custom404Page", Value: custom404Page},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "version", Value: cfg.Version},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "logger", Value: cfg.Logger},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcWeb", Value: cfg.FuncWeb},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcForward", Value: cfg.FuncForward},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcTunnel", Value: cfg.FuncTunnel},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcP2P", Value: cfg.FuncP2P},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcProxy", Value: cfg.FuncProxy},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "funcNode", Value: cfg.FuncNode},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "custom404Page", Value: cfg.Custom404Page},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "dailyLimitEnable", Value: cfg.DailyLimitEnable},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "dailyLimitGB", Value: strconv.Itoa(cfg.DailyLimitGB)},
+		{Kind: SYSTEM_CONFIG_KIND_GOST, Key: "dailyLimitMbps", Value: strconv.Itoa(cfg.DailyLimitMbps)},
 	}
 }
 
@@ -141,7 +155,23 @@ func GetSystemConfigGost(list []*SystemConfig) (result SystemConfigGost) {
 			result.FuncNode = item.Value
 		case "custom404Page":
 			result.Custom404Page = item.Value
+		case "dailyLimitEnable":
+			result.DailyLimitEnable = item.Value
+		case "dailyLimitGB":
+			result.DailyLimitGB, _ = strconv.Atoi(item.Value)
+		case "dailyLimitMbps":
+			result.DailyLimitMbps, _ = strconv.Atoi(item.Value)
 		}
+	}
+	// 归一化：老库缺 key 或非法值按缺省策略展示，避免后台出现空值/0 值。
+	if result.DailyLimitEnable != "1" {
+		result.DailyLimitEnable = "2"
+	}
+	if result.DailyLimitGB <= 0 {
+		result.DailyLimitGB = DAILY_LIMIT_DEFAULT_GB
+	}
+	if result.DailyLimitMbps <= 0 {
+		result.DailyLimitMbps = DAILY_LIMIT_DEFAULT_MBPS
 	}
 	return result
 }

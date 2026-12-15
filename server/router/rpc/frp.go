@@ -315,10 +315,14 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		}
 		code := strings.Split(req.Name, "_")[0]
 		tunnelInfo := cache3.GetTunnelInfo(code)
-		go cache3.IncreaseObs(time.Now().Format(time.DateOnly), tunnelInfo.Code, tunnelInfo.ClientCode, tunnelInfo.NodeCode, tunnelInfo.UserCode, cache3.TunnelObs{
-			InputBytes:  req.Total,
-			OutputBytes: 0,
-		})
+		go func() {
+			userTotal := cache3.IncreaseObs(time.Now().Format(time.DateOnly), tunnelInfo.Code, tunnelInfo.ClientCode, tunnelInfo.NodeCode, tunnelInfo.UserCode, cache3.TunnelObs{
+				InputBytes:  req.Total,
+				OutputBytes: 0,
+			})
+			// 全局限速：越过当日阈值时立即向该用户在线客户端下发限速，不等下一轮期望态对账。
+			engine.OnUserDailyTraffic(tunnelInfo.UserCode, userTotal)
+		}()
 		if strings.HasSuffix(req.Name, "_p2pstcp") {
 			go cache3.IncreaseP2PRelay(code, req.Total)
 		}
@@ -332,10 +336,14 @@ func InitFrp(ginEngine *gin.Engine, ln net.Listener) {
 		}
 		code := strings.Split(req.Name, "_")[0]
 		tunnelInfo := cache3.GetTunnelInfo(code)
-		go cache3.IncreaseObs(time.Now().Format(time.DateOnly), tunnelInfo.Code, tunnelInfo.ClientCode, tunnelInfo.NodeCode, tunnelInfo.UserCode, cache3.TunnelObs{
-			InputBytes:  0,
-			OutputBytes: req.Total,
-		})
+		go func() {
+			userTotal := cache3.IncreaseObs(time.Now().Format(time.DateOnly), tunnelInfo.Code, tunnelInfo.ClientCode, tunnelInfo.NodeCode, tunnelInfo.UserCode, cache3.TunnelObs{
+				InputBytes:  0,
+				OutputBytes: req.Total,
+			})
+			// 全局限速：越过当日阈值时立即向该用户在线客户端下发限速，不等下一轮期望态对账。
+			engine.OnUserDailyTraffic(tunnelInfo.UserCode, userTotal)
+		}()
 		if strings.HasSuffix(req.Name, "_p2pstcp") {
 			go cache3.IncreaseP2PRelay(code, req.Total)
 		}

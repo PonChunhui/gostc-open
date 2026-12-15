@@ -58,6 +58,24 @@ export const apiAdminSystemConfigQuery = (data) => {
     })
 }
 
+// 今日达到全局限速阈值的用户清单
+export const apiAdminSystemConfigDailyLimitList = (data) => {
+    return request.request({
+        url: `${baseUrl}/dailyLimit/list`,
+        method: 'POST',
+        data
+    })
+}
+
+// 解除/恢复某用户当日全局限速（action: release / revoke）
+export const apiAdminSystemConfigDailyLimitRelease = (data) => {
+    return request.request({
+        url: `${baseUrl}/dailyLimit/release`,
+        method: 'POST',
+        data
+    })
+}
+
 export const apiAdminSystemConfigDownload = (data) => {
     return request.request({
         url: `${baseUrl}/download`,

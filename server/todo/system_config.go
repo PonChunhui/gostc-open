@@ -24,17 +24,20 @@ func systemConfig() {
 	) {
 		_ = db.SystemConfig.Create(item)
 	}
-	for _, item := range model.GenerateSystemConfigGost(
-		"v1.0.0",
-		"1",
-		"1",
-		"1",
-		"1",
-		"1",
-		"1",
-		"1",
-		"",
-	) {
+	for _, item := range model.GenerateSystemConfigGost(model.SystemConfigGost{
+		Version:          "v1.0.0",
+		Logger:           "1",
+		FuncWeb:          "1",
+		FuncForward:      "1",
+		FuncTunnel:       "1",
+		FuncP2P:          "1",
+		FuncProxy:        "1",
+		FuncNode:         "1",
+		Custom404Page:    "",
+		DailyLimitEnable: "2",
+		DailyLimitGB:     model.DAILY_LIMIT_DEFAULT_GB,
+		DailyLimitMbps:   model.DAILY_LIMIT_DEFAULT_MBPS,
+	}) {
 		_ = db.SystemConfig.Create(item)
 	}
 

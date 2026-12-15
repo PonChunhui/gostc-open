@@ -41,7 +41,9 @@ type TunnelObs struct {
 	OutputBytes int64
 }
 
-func IncreaseObs(dateOnly, code, clientCode, nodeCode, userCode string, obs TunnelObs) {
+// IncreaseObs 按「隧道/客户端/节点/用户」四维度累加当日流量，返回该用户当日累计字节数
+// （上行+下行，含本次），供全局限速的即时触发判断使用。
+func IncreaseObs(dateOnly, code, clientCode, nodeCode, userCode string, obs TunnelObs) (userTotal int64) {
 	tunnelObsLock.Lock()
 	defer tunnelObsLock.Unlock()
 	{
@@ -75,7 +77,9 @@ func IncreaseObs(dateOnly, code, clientCode, nodeCode, userCode string, obs Tunn
 		data.InputBytes += obs.InputBytes
 		data.OutputBytes += obs.OutputBytes
 		global.Cache.SetStruct(key, data, time.Hour*24*40)
+		userTotal = data.InputBytes + data.OutputBytes
 	}
+	return userTotal
 }
 
 func GetTunnelObs(dateOnly, code string) TunnelObs {

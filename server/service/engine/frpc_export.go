@@ -26,6 +26,9 @@ import (
 // ---- 配置构造（托管推送与导出共用，纯构造无副作用） ----
 
 func buildForwardConfig(tx *query.Query, forward model.GostClientForward, auth model.GostAuth) ForwardConfig {
+	// 全局限速：命中站点策略时改写本次下发的带宽与 tag（不回写库）；未命中保持套餐限速。
+	limiter, tagSuffix := dailyLimitFor(tx, forward.UserCode, forward.NodeCode, forward.Limiter)
+	forward.Limiter = limiter
 	bwLimit, bwMode := forwardBandwidth(forward)
 	// 节点级策略：禁止复用器/范围端口时强制剥离（动态生效，不改写转发记录历史值）。
 	mux, portRange := nodePolicy(forward)
@@ -33,7 +36,7 @@ func buildForwardConfig(tx *query.Query, forward model.GostClientForward, auth m
 	admissionIPSet(fwdMeta, forward.GostClientAdmission)
 	return ForwardConfig{
 		Key:       forward.Code,
-		UpdateTag: tunnelTag(forward.UpdatedAt, forward.Node.UpdatedAt),
+		UpdateTag: tunnelTag(forward.UpdatedAt, forward.Node.UpdatedAt) + tagSuffix,
 		BaseCfg:   GenerateServerCommonCfg(forward.PoolCount, forward.Node, auth, forward.Code),
 		PortRange: portRange,
 		TCP: TCPProxyConfig{
@@ -121,11 +124,14 @@ func buildForwardConfig(tx *query.Query, forward model.GostClientForward, auth m
 }
 
 func buildHostConfig(tx *query.Query, host model.GostClientHost, auth model.GostAuth) HostConfig {
+	// 全局限速：命中站点策略时改写本次下发的带宽与 tag（不回写库）。
+	limiter, tagSuffix := dailyLimitFor(tx, host.UserCode, host.NodeCode, host.Limiter)
+	host.Limiter = limiter
 	httpMeta := tunnelMetadatas(auth, host.GostClientConfig)
 	admissionIPSet(httpMeta, host.GostClientAdmission)
 	return HostConfig{
 		Key:       host.Code,
-		UpdateTag: tunnelTag(host.UpdatedAt, host.Node.UpdatedAt),
+		UpdateTag: tunnelTag(host.UpdatedAt, host.Node.UpdatedAt) + tagSuffix,
 		BaseCfg:   GenerateServerCommonCfg(host.PoolCount, host.Node, auth, host.Code),
 		IsHttps:   host.TargetHttps == 1,
 		Http: HTTPProxyConfig{
@@ -161,10 +167,13 @@ func buildHostConfig(tx *query.Query, host model.GostClientHost, auth model.Gost
 }
 
 func buildTunnelConfig(tx *query.Query, tunnel model.GostClientTunnel, auth model.GostAuth) TunnelConfig {
+	// 全局限速：命中站点策略时改写本次下发的带宽与 tag（不回写库）。
+	limiter, tagSuffix := dailyLimitFor(tx, tunnel.UserCode, tunnel.NodeCode, tunnel.Limiter)
+	tunnel.Limiter = limiter
 	tunMeta := tunnelMetadatas(auth, tunnel.GostClientConfig)
 	return TunnelConfig{
 		Key:       tunnel.Code,
-		UpdateTag: tunnelTag(tunnel.UpdatedAt, tunnel.Node.UpdatedAt),
+		UpdateTag: tunnelTag(tunnel.UpdatedAt, tunnel.Node.UpdatedAt) + tagSuffix,
 		BaseCfg:   GenerateServerCommonCfg(tunnel.PoolCount, tunnel.Node, auth, tunnel.Code),
 		STCP: STCPProxyConfig{
 			STCPProxyConfig: v1.STCPProxyConfig{
@@ -212,10 +221,13 @@ func buildTunnelConfig(tx *query.Query, tunnel model.GostClientTunnel, auth mode
 }
 
 func buildP2PConfig(tx *query.Query, p2p model.GostClientP2P, auth model.GostAuth) P2PConfig {
+	// 全局限速：命中站点策略时改写本次下发的带宽与 tag（不回写库）；XTCP 直连本身不受带宽限制。
+	limiter, tagSuffix := dailyLimitFor(tx, p2p.UserCode, p2p.NodeCode, p2p.Limiter)
+	p2p.Limiter = limiter
 	p2pMeta := tunnelMetadatas(auth, p2p.GostClientConfig)
 	data := P2PConfig{
 		Key:       p2p.Code,
-		UpdateTag: tunnelTag(p2p.UpdatedAt, p2p.Node.UpdatedAt),
+		UpdateTag: tunnelTag(p2p.UpdatedAt, p2p.Node.UpdatedAt) + tagSuffix,
 		BaseCfg:   GenerateServerCommonCfg(p2p.PoolCount, p2p.Node, auth, p2p.Code),
 		XTCP: XTCPProxyConfig{
 			XTCPProxyConfig: v1.XTCPProxyConfig{
@@ -266,6 +278,9 @@ func buildP2PConfig(tx *query.Query, p2p model.GostClientP2P, auth model.GostAut
 }
 
 func buildProxyConfig(tx *query.Query, proxy model.GostClientProxy, auth model.GostAuth) ProxyConfig {
+	// 全局限速：命中站点策略时改写本次下发的带宽与 tag（不回写库）。
+	limiter, tagSuffix := dailyLimitFor(tx, proxy.UserCode, proxy.NodeCode, proxy.Limiter)
+	proxy.Limiter = limiter
 	return ProxyConfig{
 		Key:            proxy.Code,
 		BaseCfg:        GenerateServerCommonCfg(proxy.PoolCount, proxy.Node, auth, proxy.Code),
@@ -277,7 +292,7 @@ func buildProxyConfig(tx *query.Query, proxy model.GostClientProxy, auth model.G
 		Limiter:        fmt.Sprintf("%dKB", proxy.Limiter*128),
 		UseEncryption:  proxy.UseEncryption,
 		UseCompression: proxy.UseCompression,
-		UpdateTag:      tunnelTag(proxy.UpdatedAt, proxy.Node.UpdatedAt),
+		UpdateTag:      tunnelTag(proxy.UpdatedAt, proxy.Node.UpdatedAt) + tagSuffix,
 	}
 }
 

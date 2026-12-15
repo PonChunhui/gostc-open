@@ -32,6 +32,8 @@ export default {
         batchDelete: '批量删除',
         selected: '已选 {n} 项',
         batchResult: '成功 {success} 项，失败 {failed} 项',
+        downloadClient: '下载客户端',
+        usageDocs: '使用文档',
         advanced: '高级配置',
         yes: '是',
         no: '否',

@@ -32,6 +32,8 @@ export default {
         batchDelete: 'Batch Delete',
         selected: '{n} selected',
         batchResult: '{success} succeeded, {failed} failed',
+        downloadClient: 'Download Client',
+        usageDocs: 'User Guide',
         advanced: 'Advanced',
         yes: 'Yes',
         no: 'No',

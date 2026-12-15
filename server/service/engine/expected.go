@@ -18,7 +18,7 @@ type ExpectedTunnel struct {
 // ClientExpectedState 由 DB 派生客户端"应当持有"的 key→期望态。
 // 与各推送方法使用完全相同的 UpdateTag 公式，并套用相同的 warn_msg 过滤
 // （停用/封禁/到期/流量耗尽的隧道不应存在，故不纳入期望态，避免误报漂移）。
-// 零 schema 变更：期望 tag 直接由现有 updatedAt 派生。
+// 零 schema 变更：期望 tag 直接由现有 updatedAt 派生，并叠加全局限速后缀（expectedTag）。
 func ClientExpectedState(tx *query.Query, clientCode string) map[string]ExpectedTunnel {
 	out := make(map[string]ExpectedTunnel)
 
@@ -28,7 +28,7 @@ func ClientExpectedState(tx *query.Query, clientCode string) map[string]Expected
 		if warn_msg.GetHostWarnMsg(*h) != "" {
 			continue
 		}
-		out[h.Code] = ExpectedTunnel{Kind: "host", Tag: tunnelTag(h.UpdatedAt, h.Node.UpdatedAt)}
+		out[h.Code] = ExpectedTunnel{Kind: "host", Tag: expectedTag(tx, h.UserCode, h.NodeCode, h.Limiter, h.UpdatedAt, h.Node.UpdatedAt)}
 	}
 
 	forwards, _ := tx.GostClientForward.Preload(tx.GostClientForward.Node).
@@ -37,7 +37,7 @@ func ClientExpectedState(tx *query.Query, clientCode string) map[string]Expected
 		if warn_msg.GetForwardWarnMsg(*f) != "" {
 			continue
 		}
-		out[f.Code] = ExpectedTunnel{Kind: "forward", Tag: tunnelTag(f.UpdatedAt, f.Node.UpdatedAt)}
+		out[f.Code] = ExpectedTunnel{Kind: "forward", Tag: expectedTag(tx, f.UserCode, f.NodeCode, f.Limiter, f.UpdatedAt, f.Node.UpdatedAt)}
 	}
 
 	tunnels, _ := tx.GostClientTunnel.Preload(tx.GostClientTunnel.Node).
@@ -46,7 +46,7 @@ func ClientExpectedState(tx *query.Query, clientCode string) map[string]Expected
 		if warn_msg.GetTunnelWarnMsg(*t) != "" {
 			continue
 		}
-		out[t.Code] = ExpectedTunnel{Kind: "tunnel", Tag: tunnelTag(t.UpdatedAt, t.Node.UpdatedAt)}
+		out[t.Code] = ExpectedTunnel{Kind: "tunnel", Tag: expectedTag(tx, t.UserCode, t.NodeCode, t.Limiter, t.UpdatedAt, t.Node.UpdatedAt)}
 	}
 
 	proxies, _ := tx.GostClientProxy.Preload(tx.GostClientProxy.Node).
@@ -55,7 +55,7 @@ func ClientExpectedState(tx *query.Query, clientCode string) map[string]Expected
 		if warn_msg.GetProxyWarnMsg(*p) != "" {
 			continue
 		}
-		out[p.Code] = ExpectedTunnel{Kind: "proxy", Tag: tunnelTag(p.UpdatedAt, p.Node.UpdatedAt)}
+		out[p.Code] = ExpectedTunnel{Kind: "proxy", Tag: expectedTag(tx, p.UserCode, p.NodeCode, p.Limiter, p.UpdatedAt, p.Node.UpdatedAt)}
 	}
 
 	p2ps, _ := tx.GostClientP2P.Preload(tx.GostClientP2P.Node).
@@ -64,10 +64,16 @@ func ClientExpectedState(tx *query.Query, clientCode string) map[string]Expected
 		if warn_msg.GetP2PWarnMsg(*p) != "" {
 			continue
 		}
-		out[p.Code] = ExpectedTunnel{Kind: "p2p", Tag: tunnelTag(p.UpdatedAt, p.Node.UpdatedAt)}
+		out[p.Code] = ExpectedTunnel{Kind: "p2p", Tag: expectedTag(tx, p.UserCode, p.NodeCode, p.Limiter, p.UpdatedAt, p.Node.UpdatedAt)}
 	}
 
 	return out
+}
+
+// expectedTag 期望态 tag：与推送路径完全同源（tunnelTag + 全局限速后缀），保证对账不抖动。
+func expectedTag(tx *query.Query, userCode, nodeCode string, planMbps int, updatedAt, nodeUpdatedAt time.Time) string {
+	_, suffix := dailyLimitFor(tx, userCode, nodeCode, planMbps)
+	return tunnelTag(updatedAt, nodeUpdatedAt) + suffix
 }
 
 // ClientPushByCode 按隧道类型补推单条配置（期望态对账发现缺失/不一致时调用）。
