@@ -24,6 +24,7 @@ type Item struct {
 	Amount        decimal.Decimal `json:"amount"`
 	Remark        string          `json:"remark"`
 	Email         string          `json:"email"`
+	Phone         string          `json:"phone"`
 	CreatedAt     string          `json:"createdAt"`
 	InputBytes    int64           `json:"inputBytes"`
 	OutputBytes   int64           `json:"outputBytes"`
@@ -67,6 +68,14 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			quotaSet[q.UserCode] = true
 		}
 	}
+	// 批量查当页用户绑定的手机号，供列表"手机号"列展示。
+	var phoneMap = make(map[string]string)
+	if len(userCodes) > 0 {
+		phones, _ := db.SystemUserPhone.Where(db.SystemUserPhone.UserCode.In(userCodes...)).Find()
+		for _, p := range phones {
+			phoneMap[p.UserCode] = p.Phone
+		}
+	}
 	for _, user := range users {
 		obsInfo := cache.GetUserObsDateRange(cache.MONTH_DATEONLY_LIST, user.Code)
 		var groupExpAt string
@@ -80,6 +89,7 @@ func (service *service) Page(req PageReq) (list []Item, total int64) {
 			Amount:        user.Amount,
 			Remark:        user.Remark,
 			Email:         user.BindEmail.Email,
+			Phone:         phoneMap[user.Code],
 			CreatedAt:     user.CreatedAt.Format(time.DateTime),
 			InputBytes:    obsInfo.InputBytes,
 			OutputBytes:   obsInfo.OutputBytes,

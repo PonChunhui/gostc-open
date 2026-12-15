@@ -77,18 +77,13 @@ func forwardBandwidth(forward model.GostClientForward) (limit, mode string) {
 	return limit, mode
 }
 
-// nodePolicy 按节点策略剥离复用器/范围端口：节点禁止(AllowMultiplexer/AllowPortRange!=1)时
-// 返回空值，动态生效且不改写转发记录的历史值。允许(==1)时保留用户设置。
-func nodePolicy(forward model.GostClientForward) (mux, portRange string) {
-	mux = forward.Multiplexer
-	if forward.Node.AllowMultiplexer != 1 {
-		mux = ""
-	}
-	portRange = forward.PortRange
+// nodePortRange 按节点策略剥离范围端口：节点禁止(AllowPortRange!=1)时返回空值，
+// 动态生效且不改写转发记录的历史值。允许(==1)时保留用户设置。
+func nodePortRange(forward model.GostClientForward) string {
 	if forward.Node.AllowPortRange != 1 {
-		portRange = ""
+		return ""
 	}
-	return mux, portRange
+	return forward.PortRange
 }
 
 // tunnelMetadatas 构造代理 Metadatas：鉴权信息 + QoS 限制（B）。
@@ -407,11 +402,9 @@ func GenerateServerCommonCfg(poolCount int, node model.GostNode, auth model.Gost
 		Transport: v1.ClientTransportConfig{
 			Protocol:  node.Protocol,
 			PoolCount: poolCount,
-			// 一期 FR1：调短 frpc 心跳与 tcpmux keepalive，加快客户端对节点静默死亡的感知
-			// （内核默认心跳 30s/90s、tcpmux keepalive 30s；tcpmux 开启时应用层心跳默认禁用）。
-			HeartbeatInterval:       int64(global.Config.Health.HeartbeatIntervalSecOr()),
-			HeartbeatTimeout:        int64(global.Config.Health.HeartbeatTimeoutSecOr()),
-			TCPMuxKeepaliveInterval: int64(global.Config.Health.HeartbeatIntervalSecOr()),
+			// 一期 FR1：调短 frpc 心跳，加快客户端对节点静默死亡的感知（内核默认心跳 30s/90s）。
+			HeartbeatInterval: int64(global.Config.Health.HeartbeatIntervalSecOr()),
+			HeartbeatTimeout:  int64(global.Config.Health.HeartbeatTimeoutSecOr()),
 		},
 		Metadatas: map[string]string{
 			"user":     auth.User,

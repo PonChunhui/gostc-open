@@ -46,8 +46,6 @@ type Item struct {
 	UseEncryption         int           `json:"useEncryption"`
 	UseCompression        int           `json:"useCompression"`
 	PoolCount             int           `json:"poolCount"`
-	Multiplexer           string        `json:"multiplexer"`
-	RouteByHTTPUser       string        `json:"routeByHTTPUser"`
 	BandwidthLimit        string        `json:"bandwidthLimit"`
 	BandwidthMode         string        `json:"bandwidthMode"`
 	PortRange             string        `json:"portRange"`
@@ -74,16 +72,15 @@ type ItemClient struct {
 }
 
 type ItemNode struct {
-	Code             string `json:"code"`
-	Name             string `json:"name"`
-	Address          string `json:"address"`
-	Online           int    `json:"online"`
-	ForwardPorts     string `json:"forwardPorts"`
-	MaxPoolCount     int    `json:"maxPoolCount"`
-	SshGateway       int    `json:"sshGateway"`       // 1=节点开启SSH隧道网关
-	SshPort          int    `json:"sshPort"`          // SSH隧道网关端口
-	AllowMultiplexer int    `json:"allowMultiplexer"` // 1=节点允许复用器
-	AllowPortRange   int    `json:"allowPortRange"`   // 1=节点允许范围端口
+	Code           string `json:"code"`
+	Name           string `json:"name"`
+	Address        string `json:"address"`
+	Online         int    `json:"online"`
+	ForwardPorts   string `json:"forwardPorts"`
+	MaxPoolCount   int    `json:"maxPoolCount"`
+	SshGateway     int    `json:"sshGateway"`     // 1=节点开启SSH隧道网关
+	SshPort        int    `json:"sshPort"`        // SSH隧道网关端口
+	AllowPortRange int    `json:"allowPortRange"` // 1=节点允许范围端口
 }
 
 type ItemConfig struct {
@@ -143,13 +140,12 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 					address, _ := forward.Node.GetAddress()
 					return address
 				}(),
-				Online:           utils.TrinaryOperation(cache2.GetNodeOnline(forward.NodeCode), 1, 2),
-				ForwardPorts:     forward.Node.ForwardPorts,
-				MaxPoolCount:     forward.Node.MaxPoolCount,
-				SshGateway:       forward.Node.SshGateway,
-				SshPort:          forward.Node.SshPort,
-				AllowMultiplexer: forward.Node.AllowMultiplexer,
-				AllowPortRange:   forward.Node.AllowPortRange,
+				Online:         utils.TrinaryOperation(cache2.GetNodeOnline(forward.NodeCode), 1, 2),
+				ForwardPorts:   forward.Node.ForwardPorts,
+				MaxPoolCount:   forward.Node.MaxPoolCount,
+				SshGateway:     forward.Node.SshGateway,
+				SshPort:        forward.Node.SshPort,
+				AllowPortRange: forward.Node.AllowPortRange,
 			},
 			Client: ItemClient{
 				Code:   forward.ClientCode,
@@ -190,8 +186,6 @@ func (service *service) Page(claims jwt.Claims, req PageReq) (list []Item, total
 			UseEncryption:         forward.UseEncryption,
 			UseCompression:        forward.UseCompression,
 			PoolCount:             forward.PoolCount,
-			Multiplexer:           forward.Multiplexer,
-			RouteByHTTPUser:       forward.RouteByHTTPUser,
 			BandwidthLimit:        forward.BandwidthLimit,
 			BandwidthMode:         forward.BandwidthMode,
 			PortRange:             forward.PortRange,

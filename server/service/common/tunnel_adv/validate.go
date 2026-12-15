@@ -1,4 +1,4 @@
-// Package tunnel_adv 提供 frp 高级能力（负载均衡/健康检查/复用器/范围端口/带宽）表单字段的前置校验。
+// Package tunnel_adv 提供 frp 高级能力（负载均衡/健康检查/范围端口/带宽）表单字段的前置校验。
 package tunnel_adv
 
 import (
@@ -49,14 +49,6 @@ func ValidatePortRange(s string) error {
 		return errors.New("范围端口数量不能超过 1000")
 	}
 	return nil
-}
-
-// ValidateMultiplexer 校验复用器类型：空表示普通 TCP；否则 httpconnect/tcpmux。
-func ValidateMultiplexer(m string) error {
-	if m == "" || m == "httpconnect" || m == "tcpmux" {
-		return nil
-	}
-	return errors.New("复用器仅支持 httpconnect 或 tcpmux")
 }
 
 // ValidateBandwidth 校验带宽限制（如 1MB/512KB）与限制端（client/server）。

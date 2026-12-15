@@ -1,5 +1,5 @@
 <script setup>
-import {onBeforeMount, ref} from "vue";
+import {computed, onBeforeMount, ref} from "vue";
 import {apiAdminPayPage, apiAdminPayRefund} from "../../../api/admin/pay.js";
 import AppCard from "../../../layout/components/AppCard.vue";
 import SearchCard from "../../../layout/components/SearchCard.vue";
@@ -86,10 +86,35 @@ const openDetail = (row) => {
   state.value.detail.open = true
 }
 const closeDetail = () => { state.value.detail.open = false }
-const kindText = (k) => k === 'group' ? '购买套餐' : '充值积分'
+const kindText = (k) => ({group: '会员套餐', traffic: '流量包'}[k] || k || '—')
 const statusText = (s) => (statusOptions.find(o => o.value === s) || {}).label || s
 const channelText = (c) => c === 'wxpay' ? '微信支付' : c === 'alipay' ? '支付宝' : '—'
 const providerText = (p) => (providerOptions.find(o => o.value === p) || {}).label || p
+const statusTypeMap = {0: 'warning', 1: 'success', 2: 'default', 3: 'error', 4: 'info'}
+const detailStatusType = computed(() => statusTypeMap[state.value.detail.order?.status] || 'default')
+const fmtAmount = (v) => {
+  const n = Number(v)
+  return Number.isFinite(n) ? '¥' + n.toFixed(2) : '¥' + (v ?? '')
+}
+// 回调报文尽量格式化为可读 JSON，无法解析时原样展示。
+const notifyText = computed(() => {
+  const raw = state.value.detail.order?.notifyRaw
+  if (!raw) return ''
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2)
+  } catch (e) {
+    return raw
+  }
+})
+const copyNotify = async () => {
+  if (!notifyText.value) return
+  try {
+    await navigator.clipboard.writeText(notifyText.value)
+    $message.create('已复制回调报文', {type: 'success', duration: 1500})
+  } catch (e) {
+    $message.create('复制失败，请手动选择', {type: 'warning', duration: 2000})
+  }
+}
 
 const tableColumns = generateTableColumns(openRefund, openDetail)
 
@@ -201,42 +226,231 @@ onBeforeMount(() => {
     <Modal
         :show="state.detail.open"
         title="订单详情"
-        width="640px"
+        width="720px"
         confirm-text="关闭"
+        confirm-type="primary"
         cancel-text=""
         @on-confirm="closeDetail"
         @on-cancel="closeDetail"
         mask-close
     >
-      <n-descriptions v-if="state.detail.order" bordered :column="2" size="small" label-style="width:110px">
-        <n-descriptions-item label="订单号" :span="2">{{ state.detail.order.code }}</n-descriptions-item>
-        <n-descriptions-item label="用户">{{ state.detail.order.account }}</n-descriptions-item>
-        <n-descriptions-item label="用户编号">{{ state.detail.order.userCode }}</n-descriptions-item>
-        <n-descriptions-item label="标题" :span="2">{{ state.detail.order.subject }}</n-descriptions-item>
-        <n-descriptions-item label="类型">{{ kindText(state.detail.order.kind) }}</n-descriptions-item>
-        <n-descriptions-item label="金额">¥{{ state.detail.order.amount }}</n-descriptions-item>
-        <n-descriptions-item label="渠道">{{ providerText(state.detail.order.provider) }}</n-descriptions-item>
-        <n-descriptions-item label="支付方式">{{ channelText(state.detail.order.channel) }}</n-descriptions-item>
-        <n-descriptions-item label="状态">{{ statusText(state.detail.order.status) }}</n-descriptions-item>
-        <n-descriptions-item label="创建时间">{{ state.detail.order.createdAt }}</n-descriptions-item>
-        <n-descriptions-item label="支付时间">{{ state.detail.order.payAt || '—' }}</n-descriptions-item>
-        <n-descriptions-item label="过期时间">{{ state.detail.order.expAt || '—' }}</n-descriptions-item>
-        <n-descriptions-item label="交易号" :span="2">{{ state.detail.order.tradeNo || '—' }}</n-descriptions-item>
-        <template v-if="state.detail.order.kind === 'group'">
-          <n-descriptions-item label="套餐商品">{{ state.detail.order.targetCode }}</n-descriptions-item>
-          <n-descriptions-item label="目标用户组">{{ state.detail.order.groupCode }}</n-descriptions-item>
-          <n-descriptions-item label="授予时长">{{ state.detail.order.durationDays > 0 ? state.detail.order.durationDays + ' 天' : '永久' }}</n-descriptions-item>
-        </template>
-        <n-descriptions-item label="回调报文" :span="2">
-          <n-input v-if="state.detail.order.notifyRaw" :value="state.detail.order.notifyRaw" readonly
-                   type="textarea" :autosize="{minRows: 2, maxRows: 6}"/>
-          <span v-else>—</span>
-        </n-descriptions-item>
-      </n-descriptions>
+      <div class="order-detail" v-if="state.detail.order">
+        <header class="od-head">
+          <div class="od-head-main">
+            <div class="od-subject">{{ state.detail.order.subject || '订单详情' }}</div>
+            <div class="od-tags">
+              <n-tag size="small" :bordered="false" :type="detailStatusType">
+                {{ statusText(state.detail.order.status) }}
+              </n-tag>
+              <n-tag size="small" :bordered="false" type="info">{{ kindText(state.detail.order.kind) }}</n-tag>
+              <n-tag size="small" :bordered="false">{{ providerText(state.detail.order.provider) }}</n-tag>
+            </div>
+          </div>
+          <div class="od-amount">{{ fmtAmount(state.detail.order.amount) }}</div>
+        </header>
+
+        <section class="od-section">
+          <div class="od-section-title">订单信息</div>
+          <n-grid cols="1 s:2" :x-gap="16" :y-gap="12" responsive="screen">
+            <n-grid-item span="1 s:2">
+              <div class="kv">
+                <div class="kv-label">订单号</div>
+                <div class="kv-value mono">{{ state.detail.order.code || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">用户</div>
+                <div class="kv-value">{{ state.detail.order.account || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">用户编号</div>
+                <div class="kv-value mono">{{ state.detail.order.userCode || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">支付渠道</div>
+                <div class="kv-value">
+                  {{ providerText(state.detail.order.provider) }}
+                  <template v-if="channelText(state.detail.order.channel) !== '—'"> · {{ channelText(state.detail.order.channel) }}</template>
+                </div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">交易号</div>
+                <div class="kv-value mono">{{ state.detail.order.tradeNo || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">创建时间</div>
+                <div class="kv-value">{{ state.detail.order.createdAt || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">支付时间</div>
+                <div class="kv-value">{{ state.detail.order.payAt || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item span="1 s:2">
+              <div class="kv">
+                <div class="kv-label">过期时间</div>
+                <div class="kv-value">{{ state.detail.order.expAt || '—' }}</div>
+              </div>
+            </n-grid-item>
+          </n-grid>
+        </section>
+
+        <section class="od-section" v-if="state.detail.order.kind === 'group'">
+          <div class="od-section-title">会员套餐</div>
+          <n-grid cols="1 s:2" :x-gap="16" :y-gap="12" responsive="screen">
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">套餐商品</div>
+                <div class="kv-value mono">{{ state.detail.order.targetCode || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">目标用户组</div>
+                <div class="kv-value mono">{{ state.detail.order.groupCode || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv">
+                <div class="kv-label">授予时长</div>
+                <div class="kv-value">{{ state.detail.order.durationDays > 0 ? state.detail.order.durationDays + ' 天' : '永久' }}</div>
+              </div>
+            </n-grid-item>
+          </n-grid>
+        </section>
+
+        <section class="od-section">
+          <div class="od-section-title">
+            <span>回调报文</span>
+            <n-button v-if="notifyText" text size="tiny" type="primary" :focusable="false" @click="copyNotify">复制</n-button>
+          </div>
+          <pre v-if="notifyText" class="od-raw">{{ notifyText }}</pre>
+          <div v-else class="od-empty">暂无回调报文</div>
+        </section>
+      </div>
     </Modal>
   </div>
 </template>
 
 <style scoped lang="scss">
+.order-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
+.od-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color, #f0f0f0);
+}
+
+.od-head-main {
+  min-width: 0;
+}
+
+.od-subject {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--text-color-1, #1f2225);
+  word-break: break-word;
+}
+
+.od-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.od-amount {
+  flex-shrink: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 30px;
+  color: var(--primary-color, #2299dd);
+  font-variant-numeric: tabular-nums;
+}
+
+.od-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.od-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-color-1, #1f2225);
+}
+
+.kv {
+  min-width: 0;
+}
+
+.kv-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+}
+
+.kv-value {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-color-1, #1f2225);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+
+.od-raw {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--action-color, #f5f7fa);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-color-2, #666);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.od-empty {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--action-color, #f5f7fa);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+  text-align: center;
+}
 </style>

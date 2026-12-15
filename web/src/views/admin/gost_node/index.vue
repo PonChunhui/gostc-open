@@ -75,7 +75,6 @@ const state = ref({
       metricsPassword: '',
       sshGateway: 0,
       sshPort: 0,
-      allowMultiplexer: 1,
       allowPortRange: 1,
     },
     dataRules: {
@@ -119,7 +118,6 @@ const state = ref({
       metricsPassword: '',
       sshGateway: 0,
       sshPort: 0,
-      allowMultiplexer: 1,
       allowPortRange: 1,
     },
     dataRules: {
@@ -200,7 +198,6 @@ const openCreate = () => {
     metricsPassword: '',
     sshGateway: 0,
     sshPort: 0,
-    allowMultiplexer: 1,
     allowPortRange: 1,
   }
   state.value.create.open = true
@@ -221,7 +218,6 @@ const openUpdate = (row) => {
   data.metricsPassword = data.metricsPassword || ''
   data.sshGateway = data.sshGateway || 0
   data.sshPort = data.sshPort || 0
-  data.allowMultiplexer = data.allowMultiplexer ?? 1
   data.allowPortRange = data.allowPortRange ?? 1
   state.value.update.data = data
   state.value.update.open = true
@@ -733,10 +729,6 @@ onBeforeMount(() => {
             <n-form-item path="forwardPorts" label="端口配额">
               <n-input v-model:value="state.create.data.forwardPorts" placeholder="10001-11000,20000,30000"></n-input>
             </n-form-item>
-            <n-form-item path="allowMultiplexer" label="允许复用器">
-              <n-switch v-model:value="state.create.data.allowMultiplexer" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
-              <template #feedback>关闭后，该节点下端口转发无法启用多路复用器/按HTTP用户路由。</template>
-            </n-form-item>
             <n-form-item path="allowPortRange" label="允许范围端口">
               <n-switch v-model:value="state.create.data.allowPortRange" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
               <template #feedback>关闭后，该节点下端口转发无法设置范围端口。</template>
@@ -961,10 +953,6 @@ onBeforeMount(() => {
             </div>
             <n-form-item path="forwardPorts" label="端口配额">
               <n-input v-model:value="state.update.data.forwardPorts" placeholder="10001-11000,20000,30000"></n-input>
-            </n-form-item>
-            <n-form-item path="allowMultiplexer" label="允许复用器">
-              <n-switch v-model:value="state.update.data.allowMultiplexer" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>
-              <template #feedback>关闭后，该节点下端口转发无法启用多路复用器/按HTTP用户路由。</template>
             </n-form-item>
             <n-form-item path="allowPortRange" label="允许范围端口">
               <n-switch v-model:value="state.update.data.allowPortRange" :checked-value="1" :unchecked-value="0" :round="false"></n-switch>

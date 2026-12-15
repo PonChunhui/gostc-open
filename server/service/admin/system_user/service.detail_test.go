@@ -33,10 +33,14 @@ func TestDetailFullMapping(t *testing.T) {
 		}
 	}
 	expAt := time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local).Unix()
+	loginAt := time.Date(2026, 12, 15, 9, 30, 0, 0, time.Local).Unix()
+	prevLoginAt := time.Date(2026, 12, 14, 8, 0, 0, 0, time.Local).Unix()
 	user := &model.SystemUser{
 		Base: model.Base{Code: "u1"}, Account: "alice", Admin: 2, Status: 2, BanReason: "违规",
 		Amount: decimal.NewFromFloat(12.5), Remark: "测试用户", OtpKey: "otp-secret",
 		GroupCode: "g1", GroupExpAt: expAt, PrevGroupCode: "free",
+		LoginAt: loginAt, LoginIP: "1.1.1.1", LoginUA: "Mozilla/5.0 (Macintosh) Chrome/120.0",
+		PrevLoginAt: prevLoginAt, PrevLoginIP: "2.2.2.2",
 	}
 	if err := db.SystemUser.Create(user); err != nil {
 		t.Fatal(err)
@@ -93,6 +97,13 @@ func TestDetailFullMapping(t *testing.T) {
 	if resp.Email != "a@b.com" || resp.Phone != "13800000000" || resp.Otp != 1 {
 		t.Fatalf("绑定/OTP不符: %+v", resp)
 	}
+	if resp.LoginAt != time.Unix(loginAt, 0).Format(time.DateTime) || resp.LoginIP != "1.1.1.1" ||
+		resp.LoginUA != "Mozilla/5.0 (Macintosh) Chrome/120.0" {
+		t.Fatalf("登录信息不符: %+v", resp)
+	}
+	if resp.PrevLoginAt != time.Unix(prevLoginAt, 0).Format(time.DateTime) || resp.PrevLoginIP != "2.2.2.2" {
+		t.Fatalf("上次登录信息不符: %+v", resp)
+	}
 	if resp.GroupCode != "g1" || resp.GroupName != "黄金" || resp.GroupExpAt != time.Unix(expAt, 0).Format(time.DateTime) {
 		t.Fatalf("用户组不符: %+v", resp)
 	}
@@ -124,6 +135,9 @@ func TestDetailDefaults(t *testing.T) {
 	}
 	if resp.Email != "" || resp.Phone != "" || resp.Otp != 2 {
 		t.Fatalf("无绑定应零值且otp=2: %+v", resp)
+	}
+	if resp.LoginAt != "" || resp.LoginIP != "" || resp.LoginUA != "" || resp.PrevLoginAt != "" || resp.PrevLoginIP != "" {
+		t.Fatalf("从未登录应零值: %+v", resp)
 	}
 	if resp.GroupName != "" || resp.GroupExpAt != "" || resp.PrevGroupName != "" {
 		t.Fatalf("无组应零值: %+v", resp)

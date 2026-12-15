@@ -84,6 +84,10 @@ const activeChannel = computed(() => {
   if (smsVerify.value) return 'sms'
   return ''
 })
+// 邮箱始终必填；非邮箱验证通道下提示用途
+const emailPlaceholder = computed(() => activeChannel.value === 'email'
+    ? '邮箱'
+    : '邮箱（用于接收通知与找回密码）')
 
 const phoneRule = {
   key: 'phone',
@@ -100,10 +104,8 @@ const registerRules = computed(() => {
   const rules = {
     account: {...requiredRule('请输入账号'), key: 'account'},
     password: {...requiredRule('请输入密码'), key: 'password'},
-  }
-  const ch = activeChannel.value
-  if (ch === 'email') {
-    rules.email = [
+    // 邮箱始终必填：是否校验归属取决于注册通道
+    email: [
       {...requiredRule('请输入邮箱'), key: 'email'},
       {
         key: 'email',
@@ -115,7 +117,10 @@ const registerRules = computed(() => {
           return true
         }
       }
-    ]
+    ],
+  }
+  const ch = activeChannel.value
+  if (ch === 'email') {
     // 发送邮箱验证码后图形验证码已被消费，最终注册不再必填；重新发送时由按钮禁用条件保证填写
     if (state.value.register.data.emailKey === '') {
       rules.captchaValue = {...requiredRule('请输入图形验证码'), key: 'captchaValue'}
@@ -132,17 +137,6 @@ const registerRules = computed(() => {
     rules.phoneCode = {...requiredRule('请输入短信验证码'), key: 'phoneCode'}
   } else {
     rules.captchaValue = {...requiredRule('请输入验证码'), key: 'captchaValue'}
-    // 图形验证码注册模式：邮箱选填，仅校验格式
-    rules.email = [{
-      key: 'email',
-      trigger: ['blur', 'input'],
-      validator: (rule, value) => {
-        if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-          return new Error('邮箱格式错误')
-        }
-        return true
-      }
-    }]
   }
   return rules
 })
@@ -308,7 +302,7 @@ const genRegisterSmsCodeFunc = () => {
         state.value.register.genLoading = false
       }
     }
-  }, (rule) => rule.key === 'phone' || rule.key === 'captchaValue')
+  }, (rule) => rule.key === 'email' || rule.key === 'phone' || rule.key === 'captchaValue')
 }
 
 const loginSmsRef = ref()
@@ -395,10 +389,9 @@ const registerFunc = () => {
       try {
         state.value.register.loading = true
         const d = state.value.register.data
-        // 只提交活动验证通道的字段
-        const payload = {account: d.account, password: d.password}
+        // 邮箱始终提交（必填）；验证通道只提交对应凭证
+        const payload = {account: d.account, password: d.password, email: d.email}
         if (ch === 'email') {
-          payload.email = d.email
           payload.emailKey = d.emailKey
           payload.emailCode = d.emailCode
         } else if (ch === 'sms') {
@@ -408,8 +401,6 @@ const registerFunc = () => {
         } else {
           payload.captchaKey = d.captchaKey
           payload.captchaValue = d.captchaValue
-          // 图形验证码注册模式：邮箱选填，随注册提交绑定
-          if (d.email) payload.email = d.email
         }
         await apiAuthRegister(payload)
         $message.create('注册成功', {
@@ -661,10 +652,10 @@ onBeforeMount(() => {
                   <n-radio-button value="sms">短信验证</n-radio-button>
                 </n-radio-group>
               </n-form-item>
-              <n-form-item v-if="activeChannel === 'email'" path="email" label="邮箱">
+              <n-form-item path="email" label="邮箱">
                 <n-input
                     v-model:value="state.register.data.email"
-                    placeholder="邮箱"
+                    :placeholder="emailPlaceholder"
                 >
                   <template #prefix><HomeIcon name="mail" :size="16" class="input-icon"/></template>
                 </n-input>
@@ -675,14 +666,6 @@ onBeforeMount(() => {
                     placeholder="手机号"
                 >
                   <template #prefix><HomeIcon name="phone" :size="16" class="input-icon"/></template>
-                </n-input>
-              </n-form-item>
-              <n-form-item v-if="activeChannel === ''" path="email" label="邮箱（选填）">
-                <n-input
-                    v-model:value="state.register.data.email"
-                    placeholder="选填，用于接收通知与找回密码"
-                >
-                  <template #prefix><HomeIcon name="mail" :size="16" class="input-icon"/></template>
                 </n-input>
               </n-form-item>
               <n-form-item path="captchaValue" label="验证码">

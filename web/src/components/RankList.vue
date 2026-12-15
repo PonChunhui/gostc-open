@@ -18,13 +18,20 @@ const props = defineProps({
   height: {
     type: Number,
     default: 400
+  },
+  loading: {
+    type: Boolean,
+    default: false
   }
 })
 </script>
 
 <template>
   <n-scrollbar :style="{height: props.height + 'px'}">
-    <n-list v-if="props.items?.length">
+    <div v-if="props.loading" class="rank-skeleton">
+      <n-skeleton text :repeat="6"></n-skeleton>
+    </div>
+    <n-list v-else-if="props.items?.length">
       <n-list-item v-for="(obs, index) in props.items" :key="index">
         <div class="rank-row">
           <div class="rank-index" :class="{top: index < 3}">{{ index + 1 }}</div>
@@ -45,8 +52,18 @@ const props = defineProps({
 </template>
 
 <style scoped lang="scss">
+.rank-skeleton {
+  padding: 14px 0;
+}
+
+:deep(.n-list-item__main) {
+  min-width: 0;
+}
+
 .rank-row {
   display: flex;
+  width: 100%;
+  min-width: 0;
   justify-content: space-between;
   align-items: center;
   gap: 8px;

@@ -47,6 +47,11 @@ func newSystemUser(db *gorm.DB, opts ...gen.DOOption) systemUser {
 	_systemUser.GroupCode = field.NewString(tableName, "group_code")
 	_systemUser.GroupExpAt = field.NewInt64(tableName, "group_exp_at")
 	_systemUser.PrevGroupCode = field.NewString(tableName, "prev_group_code")
+	_systemUser.LoginAt = field.NewInt64(tableName, "login_at")
+	_systemUser.LoginIP = field.NewString(tableName, "login_ip")
+	_systemUser.LoginUA = field.NewString(tableName, "login_ua")
+	_systemUser.PrevLoginAt = field.NewInt64(tableName, "prev_login_at")
+	_systemUser.PrevLoginIP = field.NewString(tableName, "prev_login_ip")
 	_systemUser.BindEmail = systemUserHasOneBindEmail{
 		db: db.Session(&gorm.Session{}),
 
@@ -81,6 +86,11 @@ type systemUser struct {
 	GroupCode     field.String // 用户组编号
 	GroupExpAt    field.Int64  // 用户组到期时间戳,0=永久
 	PrevGroupCode field.String // 到期后回落的用户组编号
+	LoginAt       field.Int64  // 最近登录时间戳
+	LoginIP       field.String // 最近登录IP
+	LoginUA       field.String // 最近登录设备User-Agent
+	PrevLoginAt   field.Int64  // 上次登录时间戳
+	PrevLoginIP   field.String // 上次登录IP
 	BindEmail     systemUserHasOneBindEmail
 
 	fieldMap map[string]field.Expr
@@ -117,6 +127,11 @@ func (s *systemUser) updateTableName(table string) *systemUser {
 	s.GroupCode = field.NewString(table, "group_code")
 	s.GroupExpAt = field.NewInt64(table, "group_exp_at")
 	s.PrevGroupCode = field.NewString(table, "prev_group_code")
+	s.LoginAt = field.NewInt64(table, "login_at")
+	s.LoginIP = field.NewString(table, "login_ip")
+	s.LoginUA = field.NewString(table, "login_ua")
+	s.PrevLoginAt = field.NewInt64(table, "prev_login_at")
+	s.PrevLoginIP = field.NewString(table, "prev_login_ip")
 
 	s.fillFieldMap()
 
@@ -133,7 +148,7 @@ func (s *systemUser) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (s *systemUser) fillFieldMap() {
-	s.fieldMap = make(map[string]field.Expr, 20)
+	s.fieldMap = make(map[string]field.Expr, 25)
 	s.fieldMap["id"] = s.Id
 	s.fieldMap["code"] = s.Code
 	s.fieldMap["allow_edit"] = s.AllowEdit
@@ -153,6 +168,11 @@ func (s *systemUser) fillFieldMap() {
 	s.fieldMap["group_code"] = s.GroupCode
 	s.fieldMap["group_exp_at"] = s.GroupExpAt
 	s.fieldMap["prev_group_code"] = s.PrevGroupCode
+	s.fieldMap["login_at"] = s.LoginAt
+	s.fieldMap["login_ip"] = s.LoginIP
+	s.fieldMap["login_ua"] = s.LoginUA
+	s.fieldMap["prev_login_at"] = s.PrevLoginAt
+	s.fieldMap["prev_login_ip"] = s.PrevLoginIP
 
 }
 

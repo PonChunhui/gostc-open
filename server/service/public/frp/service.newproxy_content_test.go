@@ -20,7 +20,6 @@ func TestNewProxyPreservesGroupAndMetas(t *testing.T) {
 	np.Content.RemotePort = 9034
 	np.Content.Group = "grp-code"
 	np.Content.GroupKey = "grp-key"
-	np.Content.Multiplexer = "tcpmux"
 	np.Content.Locations = []string{"/api"}
 	np.Content.Metas = map[string]string{
 		"user":     "tu",
@@ -48,8 +47,10 @@ func TestNewProxyPreservesGroupAndMetas(t *testing.T) {
 	if m["group_key"] != "grp-key" {
 		t.Fatalf("group_key 应保留, got %v", m["group_key"])
 	}
-	if m["multiplexer"] != "tcpmux" {
-		t.Fatalf("multiplexer 应保留, got %v", m["multiplexer"])
+	// 复用器能力已移除：插件不再透传 multiplexer/route_by_http_user，
+	// 第三方 frpc 注册 tcpmux 代理时得到空 multiplexer，frps 以 unknown multiplexer 拒绝。
+	if v, ok := m["multiplexer"]; ok {
+		t.Fatalf("multiplexer 不应再透传, got %v", v)
 	}
 	metas, ok := m["metas"].(map[string]any)
 	if !ok {

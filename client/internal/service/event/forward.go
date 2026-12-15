@@ -50,9 +50,6 @@ func ApplyForward(req ForwardConfig) error {
 	if req.UDP.Name != "" {
 		proxyCfgs = append(proxyCfgs, req.UDP.To())
 	}
-	if req.TCPMux.Name != "" {
-		proxyCfgs = append(proxyCfgs, req.TCPMux.To())
-	}
 	// 范围端口：展开为多个 TCP 代理（每个远端端口一个，名称唯一）
 	if ports := parsePortRange(req.PortRange); len(ports) > 0 && req.TCP.Name != "" {
 		for _, port := range ports {

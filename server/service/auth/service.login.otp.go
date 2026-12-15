@@ -16,6 +16,8 @@ import (
 type LoginOtpReq struct {
 	Key   string `binding:"required" json:"key"`
 	Value string `binding:"required" json:"value"`
+	// UserAgent 由服务端从请求头写入，不参与请求体绑定；用于记录登录设备。
+	UserAgent string `json:"-" label:"登录设备"`
 }
 
 type LoginOtpResp struct {
@@ -56,6 +58,8 @@ func (service *service) LoginOtp(ip string, req LoginOtpReq) (result LoginOtpRes
 		return result, errors.New("登录失败，请联系管理员")
 	}
 	cache2.SetIpSecurity(ip, true)
+	// 两步验证通过，视为一次完整登录。
+	recordLoginMeta(user, ip, req.UserAgent)
 	return LoginOtpResp{
 		Token: token,
 		ExpAt: time.Now().Add(global.Config.AuthExp).Unix(),

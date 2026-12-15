@@ -160,7 +160,7 @@ onBeforeMount(() => { rulePageFunc() })
 </script>
 
 <template>
-  <div>
+  <div class="alert-page">
     <n-tabs type="line" :value="state.tab" @update:value="(v)=>{state.tab=v;onTabChange(v)}">
       <n-tab-pane name="rule" :tab="t('alert.ruleTab')">
         <SearchCard :show-border="false" space>
@@ -310,4 +310,10 @@ onBeforeMount(() => { rulePageFunc() })
 </template>
 
 <style scoped lang="scss">
+.alert-page {
+  /* 页签头与下方卡片对齐：左右 20px（卡片自带外边距），顶部留出呼吸空间 */
+  :deep(.n-tabs-nav) {
+    margin: 12px 20px 0;
+  }
+}
 </style>

@@ -53,8 +53,9 @@ body {
 }
 /* ===== 视觉对齐：表格（浅灰表头 / 紧凑行高 / 竖线收敛）===== */
 .n-data-table .n-data-table-th {
-    background-color: #fafafa !important;
-    color: #8c8c8c !important;
+    /* 使用主题变量：浅色接近原 #fafafa，深色自动适配，避免白底表头 */
+    background-color: var(--action-color, #fafafa) !important;
+    color: var(--text-color-3, #8c8c8c) !important;
     font-weight: 500 !important;
     font-size: 13px !important;
 }
@@ -64,7 +65,7 @@ body {
 }
 
 .n-data-table .n-data-table-tr:hover .n-data-table-td {
-    background-color: #fafcff !important;
+    background-color: var(--hover-color, #fafcff) !important;
 }
 
 /* 表头轻微描边，弱化竖向分割线（表格更"轻"） */

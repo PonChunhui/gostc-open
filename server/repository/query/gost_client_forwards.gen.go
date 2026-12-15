@@ -53,8 +53,6 @@ func newGostClientForward(db *gorm.DB, opts ...gen.DOOption) gostClientForward {
 	_gostClientForward.UseEncryption = field.NewInt(tableName, "use_encryption")
 	_gostClientForward.UseCompression = field.NewInt(tableName, "use_compression")
 	_gostClientForward.PoolCount = field.NewInt(tableName, "pool_count")
-	_gostClientForward.Multiplexer = field.NewString(tableName, "multiplexer")
-	_gostClientForward.RouteByHTTPUser = field.NewString(tableName, "route_by_http_user")
 	_gostClientForward.BandwidthLimit = field.NewString(tableName, "bandwidth_limit")
 	_gostClientForward.BandwidthMode = field.NewString(tableName, "bandwidth_mode")
 	_gostClientForward.PortRange = field.NewString(tableName, "port_range")
@@ -157,8 +155,6 @@ type gostClientForward struct {
 	UseEncryption         field.Int    // 加密
 	UseCompression        field.Int    // 压缩
 	PoolCount             field.Int    // 复用连接数量
-	Multiplexer           field.String // 复用器httpconnect/tcpmux
-	RouteByHTTPUser       field.String // 按HTTP用户路由
 	BandwidthLimit        field.String // 带宽限制如1MB(空=套餐限速)
 	BandwidthMode         field.String // 带宽限制端client/server
 	PortRange             field.String // 范围端口如8000-8010
@@ -229,8 +225,6 @@ func (g *gostClientForward) updateTableName(table string) *gostClientForward {
 	g.UseEncryption = field.NewInt(table, "use_encryption")
 	g.UseCompression = field.NewInt(table, "use_compression")
 	g.PoolCount = field.NewInt(table, "pool_count")
-	g.Multiplexer = field.NewString(table, "multiplexer")
-	g.RouteByHTTPUser = field.NewString(table, "route_by_http_user")
 	g.BandwidthLimit = field.NewString(table, "bandwidth_limit")
 	g.BandwidthMode = field.NewString(table, "bandwidth_mode")
 	g.PortRange = field.NewString(table, "port_range")
@@ -271,7 +265,7 @@ func (g *gostClientForward) GetFieldByName(fieldName string) (field.OrderExpr, b
 }
 
 func (g *gostClientForward) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 54)
+	g.fieldMap = make(map[string]field.Expr, 52)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -297,8 +291,6 @@ func (g *gostClientForward) fillFieldMap() {
 	g.fieldMap["use_encryption"] = g.UseEncryption
 	g.fieldMap["use_compression"] = g.UseCompression
 	g.fieldMap["pool_count"] = g.PoolCount
-	g.fieldMap["multiplexer"] = g.Multiplexer
-	g.fieldMap["route_by_http_user"] = g.RouteByHTTPUser
 	g.fieldMap["bandwidth_limit"] = g.BandwidthLimit
 	g.fieldMap["bandwidth_mode"] = g.BandwidthMode
 	g.fieldMap["port_range"] = g.PortRange

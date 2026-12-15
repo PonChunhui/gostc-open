@@ -1,12 +1,12 @@
 <script setup>
-import {resizeDirective} from '../../utils/resize.js'
 import {computed, onBeforeMount, ref, watch} from "vue";
 import {appStore} from "../../store/app.js";
-import AppCard from "../../layout/components/AppCard.vue";
-import Obs from "../../components/Obs.vue";
-import {apiNormalSystemNoticeList} from "../../api/normal/system_notice.js";
 import {localStore} from "../../store/local.js";
 import Modal from "../../components/Modal.vue";
+import DatePicker from "../../components/DatePicker.vue";
+import RankList from "../../components/RankList.vue";
+import Obs from "../../components/Obs.vue";
+import {apiNormalSystemNoticeList} from "../../api/normal/system_notice.js";
 import {requiredRule} from "../../utils/formDataRule.js";
 import {
   apiAuthBindEmail,
@@ -18,7 +18,6 @@ import {
   apiAuthUserCheckin,
   apiAuthUserInfo
 } from "../../api/auth/index.js";
-import {NButton, NPopconfirm} from "naive-ui";
 import {flowFormat} from "../../utils/flow.js";
 import moment from "moment";
 import {apiNormalGostObsUserMonth} from "../../api/normal/gost_obs.js";
@@ -29,17 +28,17 @@ import {
   apiNormalDashboardClientTunnelObsDate,
   apiNormalDashboardCount
 } from "../../api/normal/dashboard.js";
-import Online from "../../icon/online.vue";
-import DatePicker from "../../components/DatePicker.vue";
-
-const vResize = resizeDirective
 
 const state = ref({
-  baseUrl: window.location.protocol + '//' + window.location.host,
   userInfo: {},
   gost: {},
   notices: [],
   checkinLoading: false,
+  refreshing: false,
+  loading: {
+    count: false,
+    notices: false,
+  },
   cdk: {
     open: false,
     loading: false,
@@ -53,6 +52,8 @@ const state = ref({
   obsDataRange: 1,
   obsLoading: false,
   obsData: [],
+  rankDate: new Date(),
+  rankLoading: false,
   bindEmail: {
     open: false,
     loading: false,
@@ -99,28 +100,6 @@ const state = ref({
   clientTunnelObsDate: [],
 })
 
-const cardStyleComputed = computed(() => {
-  return {
-    borderColor: 'var(--border-color)',
-    background: 'var(--card-color)',
-    borderRadius: 'var(--border-radius)',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    // border: '1px solid ' + (localStore().darkTheme ? 'rgba(255, 255, 255, 0.09)' : 'rgb(239, 239, 245)')
-  }
-})
-
-const gridColsComputed = computed(() => {
-  if (appStore().width > 768) {
-    return 2
-  }
-  return 1
-})
-
-// 个人信息基本信息描述列数：宽屏双列充分利用横向空间，窄屏单列
-const infoColsComputed = computed(() => (appStore().width > 768 ? 2 : 1))
-// 资源统计瓦片列数：宽屏四列两行，窄屏两列
-const statColsComputed = computed(() => (appStore().width > 768 ? 4 : 2))
 // 资源统计项（数值在上、标签在下，紧凑展示）
 const statItems = computed(() => {
   const g = state.value.gost || {}
@@ -136,21 +115,64 @@ const statItems = computed(() => {
   ]
 })
 
+// 会员权益：接口未返回时按“默认套餐（不限）”兜底
+const membership = computed(() => state.value.userInfo?.membership || {free: true})
+const checkedIn = computed(() => Number(state.value.userInfo?.checkinAmount) > 0)
+
+const percentOf = (used, limit) => {
+  if (!limit || limit <= 0) {
+    return 0
+  }
+  return Math.min(100, Math.max(0, Math.round(used / limit * 100)))
+}
+const tunnelPercent = computed(() => percentOf(
+    Number(membership.value.tunnelUsed || 0),
+    Number(membership.value.tunnelLimit || 0)
+))
+const trafficPercent = computed(() => percentOf(
+    parseFloat(membership.value.monthUsedGB || '0') || 0,
+    Number(membership.value.monthTraffic || 0)
+))
+const progressStatus = (pct) => (pct >= 100 ? 'error' : (pct >= 90 ? 'warning' : 'default'))
+
+const rankPanels = computed(() => [
+  {key: 'client', label: '客户端', items: state.value.clientObsDate, showOnline: true},
+  {key: 'host', label: '域名解析', items: state.value.clientHostObsDate, showOnline: false},
+  {key: 'forward', label: '端口转发', items: state.value.clientForwardObsDate, showOnline: false},
+  {key: 'tunnel', label: '私有隧道', items: state.value.clientTunnelObsDate, showOnline: false},
+])
+
+// 趋势：按近 7/30 天汇总上下行流量
+const obsSummary = computed(() => {
+  const list = state.value.obsData || []
+  const down = list.reduce((sum, item) => sum + (item?.in || 0), 0)
+  const up = list.reduce((sum, item) => sum + (item?.out || 0), 0)
+  return {down: flowFormat(down), up: flowFormat(up)}
+})
+
+const syncUserInfo = async () => {
+  let res = await apiAuthUserInfo()
+  state.value.userInfo = res.data
+  appStore().userInfo = res.data
+}
+
 const noticeListFunc = async () => {
   try {
+    state.value.loading.notices = true
     let res = await apiNormalSystemNoticeList()
     state.value.notices = res.data || []
   } finally {
-
+    state.value.loading.notices = false
   }
 }
 
 const countFunc = async () => {
   try {
+    state.value.loading.count = true
     let res = await apiNormalDashboardCount()
     state.value.gost = res.data
   } finally {
-
+    state.value.loading.count = false
   }
 }
 
@@ -203,13 +225,28 @@ const clientTunnelObsDateFunc = async (date) => {
   }
 }
 
+// 流量排行：四类共用同一个日期
+const rankFuncs = [clientObsDateFunc, clientHostObsDateFunc, clientForwardObsDateFunc, clientTunnelObsDateFunc]
+const rankLoadAll = async (date) => {
+  state.value.rankLoading = true
+  try {
+    await Promise.all(rankFuncs.map(fn => fn(date)))
+  } finally {
+    state.value.rankLoading = false
+  }
+}
+const onRankDate = (date) => {
+  state.value.rankDate = date
+  rankLoadAll(date)
+}
+// 窄屏下排行列表降低高度，避免页面过长
+const rankListHeight = computed(() => (appStore().width < 640 ? 240 : 320))
+
 const checkinFunc = async () => {
   try {
     state.value.checkinLoading = true
     await apiAuthUserCheckin()
-    let res = await apiAuthUserInfo()
-    state.value.userInfo = res.data
-    appStore().userInfo = res.data
+    await syncUserInfo()
   } finally {
     state.value.checkinLoading = false
   }
@@ -231,9 +268,7 @@ const cdkFunc = () => {
       try {
         state.value.cdk.loading = true
         const res = await apiAuthCdkRedeem({secret: state.value.cdk.data.secret})
-        let userRes = await apiAuthUserInfo()
-        state.value.userInfo = userRes.data
-        appStore().userInfo = userRes.data
+        await syncUserInfo()
         const grant = res.data || {}
         const parts = []
         if (parseFloat(grant.amount) > 0) {
@@ -259,7 +294,7 @@ const cdkFunc = () => {
   })
 }
 
-watch(() => ({type: state.value.obsDataRange}), () => {
+watch(() => state.value.obsDataRange, () => {
   obsUserMonthFunc()
 })
 
@@ -280,6 +315,23 @@ const obsUserMonthFunc = async () => {
     state.value.obsData = res.data || []
   } finally {
     state.value.obsLoading = false
+  }
+}
+
+const refreshAll = async () => {
+  try {
+    state.value.refreshing = true
+    await Promise.all([
+      syncUserInfo(),
+      countFunc(),
+      noticeListFunc(),
+      rankLoadAll(state.value.rankDate || new Date()),
+      obsUserMonthFunc(),
+    ])
+  } catch (e) {
+    // 错误提示由请求拦截器统一处理
+  } finally {
+    state.value.refreshing = false
   }
 }
 
@@ -415,297 +467,226 @@ onBeforeMount(() => {
   state.value.userInfo = appStore().userInfo
   noticeListFunc()
   countFunc()
+  rankLoadAll(new Date())
   obsUserMonthFunc()
-  let date = new Date()
-  clientObsDateFunc(date)
-  clientHostObsDateFunc(date)
-  clientForwardObsDateFunc(date)
-  clientTunnelObsDateFunc(date)
 })
-
-const alertSystemConfigBaseUrl = computed(() => {
-  if (appStore().userInfo.admin === 1) {
-    return appStore().siteConfig.baseUrl !== state.value.baseUrl;
-  } else {
-    return false
-  }
-})
-
-const heightSync = ref(0)
-const userInfoResize = (arg) => {
-  heightSync.value = arg.height
-}
 
 </script>
 
 <template>
-  <div>
-    <AppCard :show-border="false" no-padding>
-      <n-grid :cols="gridColsComputed" :x-gap="12" :y-gap="12">
-        <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed" class="dash-card">
-            <div v-resize="userInfoResize">
-              <n-h4 style="font-weight: bold">个人信息</n-h4>
-              <n-descriptions :column="infoColsComputed" label-placement="left" label-class="userinfo-label">
-                <n-descriptions-item label="账号">{{ state.userInfo.account }}</n-descriptions-item>
-                <n-descriptions-item label="积分">{{ state.userInfo.amount }}</n-descriptions-item>
-                <n-descriptions-item label="会员套餐">
-                  <template v-if="state.userInfo.groupName">
-                    {{ state.userInfo.groupName }}
-                    <n-tag size="small" :bordered="false" type="info" style="margin-left: 6px">
-                      {{ state.userInfo.groupExpAt ? `至 ${state.userInfo.groupExpAt}` : '永久' }}
-                    </n-tag>
-                  </template>
-                  <template v-else>默认</template>
-                </n-descriptions-item>
-                <n-descriptions-item label="注册时间">{{ state.userInfo.createdAt }}</n-descriptions-item>
-                <n-descriptions-item label="邮箱" v-if="state.userInfo.email!==''">
-                  {{ state.userInfo.email }}
+  <div class="dash-page">
+    <n-grid cols="1 m:5" :x-gap="12" :y-gap="12" responsive="screen">
+      <n-grid-item span="1 m:3">
+        <section class="panel">
+          <header class="panel-header">
+            <span class="panel-title">个人信息</span>
+            <n-button text type="primary" size="small" :loading="state.refreshing" :focusable="false"
+                      @click="refreshAll">
+              刷新
+            </n-button>
+          </header>
+
+          <div class="account-row">
+            <span class="account-name" :title="state.userInfo.account">{{ state.userInfo.account }}</span>
+            <n-tag v-if="state.userInfo.groupName" size="small" :bordered="false" type="info">
+              {{ state.userInfo.groupName }}
+              <template v-if="state.userInfo.groupExpAt"> · 至 {{ state.userInfo.groupExpAt }}</template>
+            </n-tag>
+          </div>
+
+          <n-grid cols="1 s:2" :x-gap="16" :y-gap="10" responsive="screen" class="kv-grid">
+            <n-grid-item>
+              <div class="kv-item">
+                <div class="kv-label">积分</div>
+                <div class="kv-value">{{ state.userInfo.amount || 0 }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv-item">
+                <div class="kv-label">注册时间</div>
+                <div class="kv-value">{{ state.userInfo.createdAt || '—' }}</div>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv-item">
+                <div class="kv-label">邮箱</div>
+                <div class="kv-value">
+                  <span v-if="state.userInfo.email" class="kv-text" :title="state.userInfo.email">{{ state.userInfo.email }}</span>
+                  <span v-else class="kv-empty">未绑定</span>
                   <n-popconfirm
+                      v-if="state.userInfo.email"
                       :on-positive-click="unBindEmailFunc"
-                      :positive-button-props="{loading:state.unBindEmailLoading}">
+                      :positive-button-props="{loading: state.unBindEmailLoading}">
                     <template #trigger>
                       <n-button text type="info" :focusable="false" size="small">解绑</n-button>
                     </template>
                     确认解绑吗？
                   </n-popconfirm>
-                </n-descriptions-item>
-                <n-descriptions-item label="邮箱" v-if="state.userInfo.email===''">
-                  <n-button text type="info" :focusable="false" size="small" @click="openBindEmailModal">绑定</n-button>
-                </n-descriptions-item>
-                <n-descriptions-item label="手机号" v-if="state.userInfo.phone">
-                  {{ state.userInfo.phone }}
-                  <n-button text type="info" :focusable="false" size="small" @click="openBindPhoneModal">更换</n-button>
-                </n-descriptions-item>
-                <n-descriptions-item label="手机号" v-else>
-                  <n-button text type="info" :focusable="false" size="small" @click="openBindPhoneModal">绑定</n-button>
-                </n-descriptions-item>
-              </n-descriptions>
-
-              <n-space vertical :size="10" style="margin-top: 14px">
-                <n-spin v-if="appStore().siteConfig.checkIn==='1'" :show="state.checkinLoading">
-                  <n-tag type="info" :bordered="false" v-if="state.userInfo.checkinAmount!=='0'">
-                    今日已签到，获取{{ state.userInfo?.checkinAmount }}积分
-                  </n-tag>
-                  <n-alert type="info" v-else>
-                    {{
-                      `今日还未进行签到，签到可随机获得${appStore().siteConfig.checkInStart}-${appStore().siteConfig.checkInEnd}积分，`
-                    }}
-                    <n-button
-                        text
-                        type="info"
-                        size="small"
-                        :focusable="false"
-                        @click="checkinFunc">
-                      点击
-                    </n-button>
-                    进行签到
-                  </n-alert>
-                </n-spin>
-                <div>
-                  <n-button type="info" size="small" :focusable="false" @click="openCdkModal">兑换卡密</n-button>
+                  <n-button v-else text type="info" :focusable="false" size="small" @click="openBindEmailModal">绑定</n-button>
                 </div>
-              </n-space>
+              </div>
+            </n-grid-item>
+            <n-grid-item>
+              <div class="kv-item">
+                <div class="kv-label">手机号</div>
+                <div class="kv-value">
+                  <span v-if="state.userInfo.phone" class="kv-text" :title="state.userInfo.phone">{{ state.userInfo.phone }}</span>
+                  <span v-else class="kv-empty">未绑定</span>
+                  <n-button text type="info" :focusable="false" size="small" @click="openBindPhoneModal">
+                    {{ state.userInfo.phone ? '更换' : '绑定' }}
+                  </n-button>
+                </div>
+              </div>
+            </n-grid-item>
+          </n-grid>
 
-              <n-divider title-placement="left" style="margin: 18px 0 12px">
-                <span class="section-title">资源统计</span>
-              </n-divider>
-              <n-grid :cols="statColsComputed" :x-gap="8" :y-gap="8">
-                <n-grid-item v-for="s in statItems" :key="s.label">
-                  <div class="stat-tile">
-                    <div class="stat-value">{{ s.value }}</div>
-                    <div class="stat-label">{{ s.label }}</div>
-                  </div>
-                </n-grid-item>
-              </n-grid>
-
-              <n-alert
-                  v-if="state.gost.groupName"
-                  type="info"
-                  :bordered="false"
-                  style="margin-top: 12px"
-                  title="我的权益"
-              >
-                <n-space vertical :size="4">
-                  <span>会员套餐：{{ state.gost.groupName || '免费（不限）' }}</span>
-                  <span v-if="state.userInfo.groupExpAt">到期时间：{{ state.userInfo.groupExpAt }}（续费会员自动恢复隧道）</span>
-                  <span>隧道数量：{{ state.gost.tunnelUsed }} / {{ state.gost.tunnelLimit > 0 ? state.gost.tunnelLimit + ' 条' : '不限' }}</span>
-                  <span>每月流量(近30天)：{{ flowFormat(state.gost.monthTrafficUsed) }} / {{ state.gost.monthTrafficLimit > 0 ? state.gost.monthTrafficLimit + ' GB' : '不限' }}</span>
-                  <span v-if="state.userInfo.membership && state.userInfo.membership.packGB > 0">流量包：+{{ state.userInfo.membership.packGB }} GB（到期作废）</span>
-                  <n-space :size="4">
-                    <n-button size="tiny" type="primary" quaternary :focusable="false" @click="$router.push('/normal/pay')">购买会员/续费</n-button>
-                    <n-button size="tiny" type="primary" quaternary :focusable="false" @click="$router.push('/normal/pay?tab=traffic')">加购流量包</n-button>
-                  </n-space>
-                </n-space>
-              </n-alert>
+          <div class="panel-actions">
+            <div class="checkin" v-if="appStore().siteConfig.checkIn === '1'">
+              <n-tag v-if="checkedIn" type="success" :bordered="false" size="small">
+                今日已签到，获得 {{ state.userInfo.checkinAmount }} 积分
+              </n-tag>
+              <template v-else>
+                <span class="checkin-text">
+                  今日还未签到，签到可随机获得 {{ appStore().siteConfig.checkInStart }}-{{ appStore().siteConfig.checkInEnd }} 积分
+                </span>
+                <n-button size="small" type="primary" :loading="state.checkinLoading" :focusable="false"
+                          @click="checkinFunc">
+                  立即签到
+                </n-button>
+              </template>
             </div>
-          </n-el>
-        </n-grid-item>
-        <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed" class="dash-card">
-              <n-h4 style="font-weight: bold">通知公告</n-h4>
-              <n-scrollbar :style="{maxHeight:heightSync-44+'px'}">
-                <n-alert style="margin-bottom: 8px" type="info" v-for="(item,index) in state.notices" :key="item.code"
-                         :bordered="false">
-                  <template #header>
-                    <div style="display: flex;justify-content: space-between;flex-direction: column;line-height: 1.5">
-                      <span style="font-weight: bold">{{ item.title }}</span>
-                      <span style="font-size: 0.8em">{{ item.date }}</span>
-                    </div>
-                  </template>
-                  <span v-for="(content,contentIndex) in item.content.split('\n')" :key="contentIndex">
-                    <br v-if="contentIndex!==0">
-                    {{ content }}
-                  </span>
-                </n-alert>
-              </n-scrollbar>
-          </n-el>
-        </n-grid-item>
+            <n-button size="small" :focusable="false" @click="openCdkModal">兑换卡密</n-button>
+          </div>
+        </section>
+      </n-grid-item>
 
-        <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed">
-            <n-card size="small" :content-style="{padding:'6px 16px !important'}">
-              <template #header>
-                <n-space justify="space-between" align="center">
-                  <span>客户端流量排行 ( IN | OUT )</span>
-                  <DatePicker :max-value="new Date()" @on-before="args => clientObsDateFunc(args)"
-                              @on-after="args => clientObsDateFunc(args)"></DatePicker>
-                </n-space>
-              </template>
-              <n-scrollbar style="height: 300px">
-                <n-list v-if="state.clientObsDate?.length">
-                  <n-list-item v-for="(obs,index) in state.clientObsDate">
-                    <div style="display: flex;justify-content: space-between;align-items: center">
-                      <div style="width: 50px">{{ index + 1 }}</div>
-                      <div style="flex: 1">
-                        <Online :online="obs.online === 1"></Online>
-                        {{ obs.name }}
-                      </div>
-                      <div>
-                        <span>{{ flowFormat(obs.inputBytes) }}</span>
-                        <n-divider vertical></n-divider>
-                        <span>{{ flowFormat(obs.outputBytes) }}</span>
-                      </div>
-                    </div>
-                  </n-list-item>
-                </n-list>
-                <n-empty v-else style="width: 100%;" description="暂无数据"></n-empty>
-              </n-scrollbar>
-            </n-card>
-          </n-el>
-        </n-grid-item>
+      <n-grid-item span="1 m:2">
+        <section class="panel">
+          <header class="panel-header">
+            <span class="panel-title">通知公告</span>
+            <span class="panel-sub" v-if="state.notices.length">{{ state.notices.length }} 条</span>
+          </header>
+          <div class="panel-body">
+            <n-skeleton v-if="state.loading.notices" text :repeat="4"></n-skeleton>
+            <n-scrollbar v-else-if="state.notices.length" class="notice-scroll">
+              <div class="notice-item" v-for="item in state.notices" :key="item.code">
+                <div class="notice-head">
+                  <span class="notice-title">{{ item.title }}</span>
+                  <span class="notice-date">{{ item.date }}</span>
+                </div>
+                <div class="notice-content">{{ item.content }}</div>
+              </div>
+            </n-scrollbar>
+            <n-empty v-else size="small" description="暂无公告" class="notice-empty"></n-empty>
+          </div>
+        </section>
+      </n-grid-item>
+    </n-grid>
 
-        <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed">
-            <n-card size="small" :content-style="{padding:'6px 16px !important'}">
-              <template #header>
-                <n-space justify="space-between" align="center">
-                  <span>域名解析流量排行 ( IN | OUT )</span>
-                  <DatePicker :max-value="new Date()" @on-before="args => clientHostObsDateFunc(args)"
-                              @on-after="args => clientHostObsDateFunc(args)"></DatePicker>
-                </n-space>
-              </template>
-              <n-scrollbar style="height: 300px">
-                <n-list v-if="state.clientHostObsDate?.length">
-                  <n-list-item v-for="(obs,index) in state.clientHostObsDate">
-                    <div style="display: flex;justify-content: space-between;align-items: center">
-                      <div style="width: 50px">{{ index + 1 }}</div>
-                      <div style="flex: 1">
-                        {{ obs.name }}
-                      </div>
-                      <div>
-                        <span>{{ flowFormat(obs.inputBytes) }}</span>
-                        <n-divider vertical></n-divider>
-                        <span>{{ flowFormat(obs.outputBytes) }}</span>
-                      </div>
-                    </div>
-                  </n-list-item>
-                </n-list>
-                <n-empty v-else style="width: 100%;" description="暂无数据"></n-empty>
-              </n-scrollbar>
-            </n-card>
-          </n-el>
-        </n-grid-item>
+    <section class="panel">
+      <header class="panel-header">
+        <span class="panel-title">资源统计</span>
+        <span class="panel-sub">流量为近 30 天累计</span>
+      </header>
+      <n-spin :show="state.loading.count">
+        <n-grid cols="2 m:4 l:8" :x-gap="8" :y-gap="8" responsive="screen">
+          <n-grid-item v-for="s in statItems" :key="s.label">
+            <div class="stat-tile">
+              <div class="stat-value">{{ s.value }}</div>
+              <div class="stat-label">{{ s.label }}</div>
+            </div>
+          </n-grid-item>
+        </n-grid>
+      </n-spin>
+    </section>
 
-        <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed">
-            <n-card size="small" :content-style="{padding:'6px 16px !important'}">
-              <template #header>
-                <n-space justify="space-between" align="center">
-                  <span>端口转发流量排行 ( IN | OUT )</span>
-                  <DatePicker :max-value="new Date()" @on-before="args => clientForwardObsDateFunc(args)"
-                              @on-after="args => clientForwardObsDateFunc(args)"></DatePicker>
-                </n-space>
-              </template>
-              <n-scrollbar style="height: 300px">
-                <n-list v-if="state.clientForwardObsDate?.length">
-                  <n-list-item v-for="(obs,index) in state.clientForwardObsDate">
-                    <div style="display: flex;justify-content: space-between;align-items: center">
-                      <div style="width: 50px">{{ index + 1 }}</div>
-                      <div style="flex: 1">
-                        {{ obs.name }}
-                      </div>
-                      <div>
-                        <span>{{ flowFormat(obs.inputBytes) }}</span>
-                        <n-divider vertical></n-divider>
-                        <span>{{ flowFormat(obs.outputBytes) }}</span>
-                      </div>
-                    </div>
-                  </n-list-item>
-                </n-list>
-                <n-empty v-else style="width: 100%;" description="暂无数据"></n-empty>
-              </n-scrollbar>
-            </n-card>
-          </n-el>
-        </n-grid-item>
+    <section class="panel">
+      <header class="panel-header">
+        <span class="panel-title">我的权益</span>
+        <span class="panel-tools">
+          <n-button text type="primary" size="small" :focusable="false" @click="$router.push('/normal/pay')">
+            购买会员/续费
+          </n-button>
+          <n-button v-if="membership.monthTraffic > 0" text type="primary" size="small" :focusable="false"
+                    @click="$router.push('/normal/pay?tab=traffic')">
+            加购流量包
+          </n-button>
+        </span>
+      </header>
+      <div class="benefit-grid">
+        <div class="benefit-item">
+          <div class="benefit-label">会员套餐</div>
+          <div class="benefit-value">{{ membership.free ? '默认套餐（不限）' : (membership.planName || '默认套餐') }}</div>
+          <div class="benefit-hint">
+            {{ membership.free ? '当前为默认权益，不限隧道与流量' : (membership.expAt ? '至 ' + membership.expAt : '长期有效') }}
+          </div>
+        </div>
+        <div class="benefit-item">
+          <div class="benefit-label">隧道数量</div>
+          <div class="benefit-value" v-if="membership.tunnelLimit > 0">{{ membership.tunnelUsed || 0 }} / {{ membership.tunnelLimit }} 条</div>
+          <div class="benefit-value" v-else>不限</div>
+          <n-progress v-if="membership.tunnelLimit > 0" :percentage="tunnelPercent" :show-indicator="false"
+                      :height="6" :status="progressStatus(tunnelPercent)"></n-progress>
+          <div class="benefit-hint" v-else>当前套餐不限隧道数量</div>
+        </div>
+        <div class="benefit-item">
+          <div class="benefit-label">本月流量（近 30 天）</div>
+          <div class="benefit-value" v-if="membership.monthTraffic > 0">{{ membership.monthUsedGB || '0' }} / {{ membership.monthTraffic }} GB</div>
+          <div class="benefit-value" v-else>{{ membership.monthUsedGB || '0' }} GB（不限）</div>
+          <n-progress v-if="membership.monthTraffic > 0" :percentage="trafficPercent" :show-indicator="false"
+                      :height="6" :status="progressStatus(trafficPercent)"></n-progress>
+          <div class="benefit-hint" v-if="membership.packGB > 0">已叠加 {{ membership.packGB }} GB 流量包（到期作废）</div>
+          <div class="benefit-hint" v-else-if="!membership.monthTraffic">当前套餐不限流量</div>
+        </div>
+      </div>
+    </section>
 
-        <n-grid-item>
-          <n-el tag="div" :style="cardStyleComputed">
-            <n-card size="small" :content-style="{padding:'6px 16px !important'}">
-              <template #header>
-                <n-space justify="space-between" align="center">
-                  <span>私有隧道流量排行 ( IN | OUT )</span>
-                  <DatePicker :max-value="new Date()" @on-before="args => clientTunnelObsDateFunc(args)"
-                              @on-after="args => clientTunnelObsDateFunc(args)"></DatePicker>
-                </n-space>
-              </template>
-              <n-scrollbar style="height: 300px">
-                <n-list v-if="state.clientTunnelObsDate?.length">
-                  <n-list-item v-for="(obs,index) in state.clientTunnelObsDate">
-                    <div style="display: flex;justify-content: space-between;align-items: center">
-                      <div style="width: 50px">{{ index + 1 }}</div>
-                      <div style="flex: 1">
-                        {{ obs.name }}
-                      </div>
-                      <div>
-                        <span>{{ flowFormat(obs.inputBytes) }}</span>
-                        <n-divider vertical></n-divider>
-                        <span>{{ flowFormat(obs.outputBytes) }}</span>
-                      </div>
-                    </div>
-                  </n-list-item>
-                </n-list>
-                <n-empty v-else style="width: 100%;" description="暂无数据"></n-empty>
-              </n-scrollbar>
-            </n-card>
-          </n-el>
-        </n-grid-item>
+    <div class="section-head">
+      <div class="section-titles">
+        <span class="section-title">流量排行</span>
+        <span class="panel-sub">下行 | 上行 · 按日统计</span>
+      </div>
+      <div class="section-tool">
+        <DatePicker :max-value="new Date()" @on-before="onRankDate" @on-after="onRankDate"></DatePicker>
+      </div>
+    </div>
 
-        <n-grid-item :span="gridColsComputed">
-          <n-el tag="div" :style="cardStyleComputed" class="dash-card trend-card">
-              <n-space justify="space-between">
-                <n-h4 style="font-weight: bold">最近{{ state.obsDataRange === 1 ? '7' : '30' }}天流量使用趋势</n-h4>
-                <n-radio-group size="small" v-model:value="state.obsDataRange">
-                  <n-radio-button :value="1">最近7天</n-radio-button>
-                  <n-radio-button :value="2">最近30天</n-radio-button>
-                </n-radio-group>
-              </n-space>
-              <Obs flat :data="state.obsData" :loading="state.obsLoading" :dark="localStore().darkTheme"
-                   style="width: 100%"></Obs>
-          </n-el>
-        </n-grid-item>
-      </n-grid>
-    </AppCard>
+    <n-grid cols="1 m:2" :x-gap="12" :y-gap="12" responsive="screen">
+      <n-grid-item v-for="item in rankPanels" :key="item.key">
+        <section class="panel">
+          <header class="panel-header">
+            <span class="panel-title">{{ item.label }}</span>
+          </header>
+          <RankList :items="item.items" name-field="name" :show-online="item.showOnline"
+                    :height="rankListHeight" :loading="state.rankLoading"></RankList>
+        </section>
+      </n-grid-item>
+    </n-grid>
+
+    <section class="panel">
+      <header class="panel-header">
+        <span class="panel-title">流量使用趋势</span>
+        <span class="panel-tools">
+          <span class="panel-sub">最近 {{ state.obsDataRange === 1 ? 7 : 30 }} 天</span>
+          <n-radio-group size="small" v-model:value="state.obsDataRange">
+            <n-radio-button :value="1">7 天</n-radio-button>
+            <n-radio-button :value="2">30 天</n-radio-button>
+          </n-radio-group>
+        </span>
+      </header>
+      <Obs flat :data="state.obsData" :loading="state.obsLoading" :dark="localStore().darkTheme"
+           style="width: 100%"></Obs>
+      <div class="panel-footer">
+        <div class="footer-cell">
+          <span class="footer-label">下行合计</span>
+          <span class="footer-value">{{ obsSummary.down }}</span>
+        </div>
+        <div class="footer-cell">
+          <span class="footer-label">上行合计</span>
+          <span class="footer-value">{{ obsSummary.up }}</span>
+        </div>
+      </div>
+    </section>
 
     <Modal
         title="绑定邮箱"
@@ -787,42 +768,341 @@ const userInfoResize = (arg) => {
 </template>
 
 <style scoped lang="scss">
-.dash-card {
-  height: 100%;
-  padding: 12px 16px;
+.dash-page {
+  margin: 20px;
+  width: calc(100% - 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   box-sizing: border-box;
 }
 
-.trend-card {
-  min-height: 300px;
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: var(--card-color, #fff);
+  border: 1px solid var(--border-color, #f0f0f0);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 6px rgba(0, 0, 0, .03);
 }
 
-:deep(.userinfo-label) {
-  font-weight: bold !important;
-  font-size: 14px !important;
+/* 非栅格容器里的面板按内容高度，不与整页等高 */
+.dash-page > .panel {
+  height: auto;
 }
-:deep(.n-card){
-  border: none;
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
 }
-.section-title {
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--text-color-1, #1f2225);
+}
+
+.panel-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-color-3, #999);
+}
+
+.panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.account-name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--text-color-1, #1f2225);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kv-grid {
+  margin-top: 12px;
+}
+
+.kv-item {
+  min-width: 0;
+}
+
+.kv-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+}
+
+.kv-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-color-1, #1f2225);
+}
+
+.kv-value :deep(.n-button) {
+  flex-shrink: 0;
+}
+
+.kv-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kv-empty {
+  color: var(--text-color-3, #999);
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-color, #f0f0f0);
+}
+
+.checkin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.checkin-text {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-color-2, #666);
+}
+
+.notice-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: 340px;
+}
+
+.notice-item {
+  padding: 10px 0;
+}
+
+.notice-item:first-child {
+  padding-top: 0;
+}
+
+.notice-item + .notice-item {
+  border-top: 1px dashed var(--border-color, #f0f0f0);
+}
+
+.notice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notice-title {
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
-  opacity: 0.7;
+  line-height: 20px;
+  color: var(--text-color-1, #1f2225);
+  word-break: break-word;
 }
+
+.notice-date {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+}
+
+.notice-content {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-color-2, #666);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.notice-empty {
+  padding: 24px 0;
+}
+
 .stat-tile {
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--action-color, rgba(128, 128, 128, 0.06));
+  height: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--action-color, #f5f7fa);
 }
+
 .stat-value {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 26px;
+  color: var(--text-color-1, #1f2225);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
 .stat-label {
   margin-top: 2px;
   font-size: 12px;
-  opacity: 0.65;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.benefit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 16px;
+}
+
+.benefit-item {
+  min-width: 0;
+}
+
+.benefit-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+}
+
+.benefit-value {
+  margin: 2px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--text-color-1, #1f2225);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.benefit-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-color-3, #999);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.section-titles {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.section-tool {
+  flex-shrink: 0;
+}
+
+.section-tool :deep(.n-input-group) {
+  width: auto;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--text-color-1, #1f2225);
+}
+
+.panel-footer {
+  display: flex;
+  gap: 24px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color, #f0f0f0);
+}
+
+.footer-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.footer-label {
+  font-size: 12px;
+  color: var(--text-color-3, #999);
+}
+
+.footer-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-color-1, #1f2225);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 18px;
+  }
+
+  .notice-scroll {
+    max-height: 300px;
+  }
+
+  .panel-footer {
+    gap: 16px;
+  }
 }
 </style>

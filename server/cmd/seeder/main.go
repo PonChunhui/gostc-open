@@ -398,15 +398,6 @@ func seed() {
 		_ = db.SystemClientVersion.Create(v)
 	}
 
-	// ---------- 隧道模板 ----------
-	templates := []*model.SystemTunnelTemplate{
-		{UserCode: userCodes[0], Name: "Web站点模板", Kind: model.TUNNEL_TEMPLATE_KIND_HOST, Content: `{"targetIp":"192.168.1.10","targetPort":"8080","targetHttps":0}`},
-		{UserCode: userCodes[1], Name: "SSH转发模板", Kind: model.TUNNEL_TEMPLATE_KIND_FORWARD, Content: `{"targetIp":"192.168.1.10","targetPort":"22"}`},
-	}
-	for _, t := range templates {
-		_ = db.SystemTunnelTemplate.Create(t)
-	}
-
 	// ---------- API Token ----------
 	_ = db.SystemApiToken.Create(&model.SystemApiToken{UserCode: userCodes[0], Name: "演示令牌", TokenHash: "demo-token-hash", TokenPrefix: "gostc_demo...", ExpAt: 0})
 

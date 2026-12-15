@@ -55,17 +55,6 @@ func TestValidatePortRange(t *testing.T) {
 	}
 }
 
-func TestValidateMultiplexer(t *testing.T) {
-	for _, m := range []string{"", "httpconnect", "tcpmux"} {
-		if err := ValidateMultiplexer(m); err != nil {
-			t.Fatalf("valid %q got err %v", m, err)
-		}
-	}
-	if err := ValidateMultiplexer("udp"); err == nil {
-		t.Fatal("expected error for udp")
-	}
-}
-
 func TestValidateBandwidth(t *testing.T) {
 	cases := []struct {
 		limit   string

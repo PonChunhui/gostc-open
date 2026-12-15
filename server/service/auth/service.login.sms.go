@@ -16,6 +16,8 @@ type LoginSmsReq struct {
 	Phone string `binding:"required" json:"phone" label:"手机号"`
 	Key   string `binding:"required" json:"key" label:"验证码Key"`
 	Code  string `binding:"required" json:"code" label:"验证码"`
+	// UserAgent 由服务端从请求头写入，不参与请求体绑定；用于记录登录设备。
+	UserAgent string `json:"-" label:"登录设备"`
 }
 
 // LoginSms 手机号+短信验证码免密登录；开启TOTP的账号仍走两步验证(Otp:1)
@@ -87,6 +89,10 @@ func (service *service) LoginSms(ip string, req LoginSmsReq) (result LoginResp, 
 			Token: key,
 			ExpAt: 0,
 		}
+	}
+	// 两步验证的账号在 LoginOtp 成功后才算登录完成，此处只记录直接登录的账号。
+	if user.OtpKey == "" {
+		recordLoginMeta(user, ip, req.UserAgent)
 	}
 	cache2.LoginSuccess(user.Account)
 	return result, nil

@@ -104,7 +104,6 @@ func init() {
 		normal.InitBill(normalGroup)
 		normal.InitTraffic(normalGroup)
 		normal.InitApiToken(normalGroup)
-		normal.InitTemplate(normalGroup)
 
 		openGroup := engine.Group("api/v1/open")
 		open.InitAuth(openGroup.Group("auth"))

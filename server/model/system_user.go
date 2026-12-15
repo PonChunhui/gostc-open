@@ -23,4 +23,11 @@ type SystemUser struct {
 	GroupExpAt    int64           `gorm:"column:group_exp_at;default:0;comment:用户组到期时间戳,0=永久"`
 	PrevGroupCode string          `gorm:"column:prev_group_code;size:100;default:'';not null;comment:到期后回落的用户组编号"`
 	BindEmail     SystemUserEmail `gorm:"foreignKey:UserCode;references:Code"`
+
+	// 登录信息：最近一次成功登录，以及上上次登录（用于“上次登录时间/IP”展示）。
+	LoginAt     int64  `gorm:"column:login_at;default:0;not null;comment:最近登录时间戳"`
+	LoginIP     string `gorm:"column:login_ip;size:64;default:'';not null;comment:最近登录IP"`
+	LoginUA     string `gorm:"column:login_ua;size:500;default:'';not null;comment:最近登录设备User-Agent"`
+	PrevLoginAt int64  `gorm:"column:prev_login_at;default:0;not null;comment:上次登录时间戳"`
+	PrevLoginIP string `gorm:"column:prev_login_ip;size:64;default:'';not null;comment:上次登录IP"`
 }

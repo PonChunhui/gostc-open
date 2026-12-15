@@ -15,6 +15,7 @@ func Login(c *gin.Context) {
 		bean.Response.Param(c, err)
 		return
 	}
+	req.UserAgent = c.GetHeader("User-Agent")
 	result, err := svr.Login(c.ClientIP(), req)
 	if err != nil {
 		bean.Response.Fail(c, err.Error())
@@ -43,6 +44,7 @@ func LoginOtp(c *gin.Context) {
 		bean.Response.Param(c, err)
 		return
 	}
+	req.UserAgent = c.GetHeader("User-Agent")
 	result, err := svr.LoginOtp(c.ClientIP(), req)
 	if err != nil {
 		bean.Response.Fail(c, err.Error())
@@ -243,6 +245,7 @@ func LoginSms(c *gin.Context) {
 		bean.Response.Param(c, err)
 		return
 	}
+	req.UserAgent = c.GetHeader("User-Agent")
 	result, err := svr.LoginSms(c.ClientIP(), req)
 	if err != nil {
 		bean.Response.Fail(c, err.Error())

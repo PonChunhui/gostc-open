@@ -114,8 +114,6 @@ const state = ref({
     loading: false,
   },
   advanced: {
-    multiplexer: '',
-    routeByHTTPUser: '',
     portRange: '',
     loadBalancerGroup: '',
     loadBalancerGroupKey: '',
@@ -172,8 +170,6 @@ const openCreate = () => {
 const openUpdate = (row) => {
   state.value.update.data = JSON.parse(JSON.stringify(row))
   state.value.advanced = {
-    multiplexer: row.multiplexer || '',
-    routeByHTTPUser: row.routeByHTTPUser || '',
     portRange: row.portRange || '',
     loadBalancerGroup: row.loadBalancerGroup || '',
     loadBalancerGroupKey: row.loadBalancerGroupKey || '',
@@ -200,8 +196,6 @@ const updateFunc = () => {
         const adv = state.value.advanced
         await apiNormalGostClientForwardAdvanced({
           code: state.value.update.data.code,
-          multiplexer: adv.multiplexer,
-          routeByHTTPUser: adv.routeByHTTPUser,
           portRange: adv.portRange,
           loadBalancerGroup: adv.loadBalancerGroup,
           loadBalancerGroupKey: adv.loadBalancerGroupKey,
@@ -790,17 +784,6 @@ const operatorRenderLabel = (option) => {
         </n-form-item>
         <n-collapse>
           <n-collapse-item :title="t('common.advanced')" name="advanced">
-            <n-form-item :label="t('advanced.multiplexer')">
-              <n-input v-model:value="state.advanced.multiplexer"
-                       :disabled="state.update.data.node.allowMultiplexer!==1"/>
-              <template #feedback>
-                <span v-if="state.update.data.node.allowMultiplexer!==1">该节点未开放复用器，无法设置。</span>
-              </template>
-            </n-form-item>
-            <n-form-item :label="t('advanced.routeByHTTPUser')">
-              <n-input v-model:value="state.advanced.routeByHTTPUser"
-                       :disabled="state.update.data.node.allowMultiplexer!==1"/>
-            </n-form-item>
             <n-form-item :label="t('advanced.portRange')">
               <n-input v-model:value="state.advanced.portRange" placeholder="10000-10010"
                        :disabled="state.update.data.node.allowPortRange!==1"/>

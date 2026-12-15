@@ -69,8 +69,8 @@ func (e *ARpcNodeEngine) Config(tx *query.Query) error {
 			VhostHTTPPort:         utils.StrMustInt(node.HttpPort),
 			VhostHTTPTimeout:      0,
 			VhostHTTPSPort:        0,
-			TCPMuxHTTPConnectPort: 0,
-			TCPMuxPassthrough:     false,
+			TCPMuxHTTPConnectPort: 0,     // 复用器（tcpmux/httpconnect）能力已移除，保持 0 不开启 tcpmux 监听
+			TCPMuxPassthrough:     false, // 同上，不启用透传
 			SubDomainHost:         "",
 			SSHTunnelGateway:      sshGatewayConfig(*node),
 			WebServer:             v1.WebServerConfig{},

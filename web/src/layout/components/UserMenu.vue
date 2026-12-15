@@ -32,7 +32,7 @@ const state = ref({
 })
 
 const userOptions = computed(() => [
-  {label: '个人仪表盘', key: 'dashboard'},
+  {label: '控制台', key: 'dashboard'},
   {label: '修改密码', key: 'password'},
   {label: otpEnabled.value ? '二步验证(已开启)' : '二步验证(未开启)', key: 'otp'},
   {type: 'divider', key: 'd1'},

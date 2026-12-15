@@ -17,6 +17,8 @@ type LoginReq struct {
 	Password     string `binding:"required" json:"password" label:"秘密"`
 	CaptchaKey   string `json:"captchaKey" label:"验证码Key"`
 	CaptchaValue string `json:"captchaValue" label:"验证码Value"`
+	// UserAgent 由服务端从请求头写入，不参与请求体绑定；用于记录登录设备。
+	UserAgent string `json:"-" label:"登录设备"`
 }
 
 type LoginResp struct {
@@ -87,6 +89,10 @@ func (service *service) Login(ip string, req LoginReq) (result LoginResp, err er
 			Token: key,
 			ExpAt: 0,
 		}
+	}
+	// 两步验证的账号在 LoginOtp 成功后才算登录完成，此处只记录直接登录的账号。
+	if user.OtpKey == "" {
+		recordLoginMeta(user, ip, req.UserAgent)
 	}
 	cache2.LoginSuccess(req.Account)
 	return result, nil

@@ -60,7 +60,7 @@ review_test_task:
     - go build ./...
     - go test ./...
 
-# 客户端模块编译门禁（M5 tcpmux/范围端口镜像结构）。
+# 客户端模块编译门禁（M5 范围端口镜像结构）。
 client_build_task:
   name: Client build
   container:

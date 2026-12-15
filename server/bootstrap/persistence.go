@@ -91,7 +91,6 @@ func InitPersistence() {
 		&model.SystemBill{},
 		&model.SystemPlan{},
 		&model.SystemApiToken{},
-		&model.SystemTunnelTemplate{},
 		&model.SystemClientVersion{},
 		&model.SystemReviewConfig{},
 		&model.SystemReviewHit{},

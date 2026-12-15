@@ -38,6 +38,15 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 	db, _, log := repository.Get("")
 	emailOn := cfg.RegisterEmailVerify == "1"
 	smsOn := cfg.RegisterSmsVerify == "1"
+
+	// 邮箱始终必填：无论是否启用邮箱验证，注册都必须登记邮箱地址。
+	if req.Email == "" {
+		return errors.New("请输入邮箱")
+	}
+	if !registerEmailRegexp.MatchString(req.Email) {
+		return errors.New("邮箱格式错误")
+	}
+
 	emailVerified, phoneVerified := false, false
 	if !emailOn && !smsOn {
 		if req.CaptchaKey == "" || req.CaptchaValue == "" {
@@ -46,16 +55,9 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 		if !cache2.ValidCaptcha(req.CaptchaKey, req.CaptchaValue, true) {
 			return errors.New("验证码错误")
 		}
-		// 图形验证码注册模式：邮箱选填，填写则校验格式（绑定时再查唯一性）。
-		if req.Email != "" && !registerEmailRegexp.MatchString(req.Email) {
-			return errors.New("邮箱格式错误")
-		}
 	} else {
-		// 邮箱/短信验证任选其一通过即可；提供了凭证的通道必须完整校验
-		if emailOn && (req.Email != "" || req.EmailKey != "" || req.EmailCode != "") {
-			if req.Email == "" {
-				return errors.New("请输入邮箱")
-			}
+		// 邮箱/短信验证任选其一通过即可；提交了验证凭证的通道必须完整校验
+		if emailOn && (req.EmailKey != "" || req.EmailCode != "") {
 			if req.EmailKey == "" {
 				return errors.New("请先发送邮箱验证码")
 			}
@@ -103,12 +105,9 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 		if user != nil {
 			return errors.New("该账号已被注册")
 		}
-		// 邮箱绑定：验证通道注册=已验证邮箱；图形验证码注册=选填邮箱（未验证，仅格式+唯一性校验）。
-		bindEmail := emailVerified || (!emailOn && !smsOn && req.Email != "")
-		if bindEmail {
-			if exist, _ := tx.SystemUserEmail.Where(tx.SystemUserEmail.Email.Eq(req.Email)).First(); exist != nil {
-				return errors.New("该邮箱已被其他账号绑定")
-			}
+		// 邮箱始终绑定：邮箱验证通道=已验证邮箱；图形验证码/短信验证通道=未验证邮箱（仅格式+唯一性校验）。
+		if exist, _ := tx.SystemUserEmail.Where(tx.SystemUserEmail.Email.Eq(req.Email)).First(); exist != nil {
+			return errors.New("该邮箱已被其他账号绑定")
 		}
 		if phoneVerified {
 			if exist, _ := tx.SystemUserPhone.Where(tx.SystemUserPhone.Phone.Eq(req.Phone)).First(); exist != nil {
@@ -138,14 +137,12 @@ func (service *service) Register(ip string, req RegisterReq) (err error) {
 			log.Error("注册账号失败", zap.Error(err))
 			return errors.New("注册失败，请联系管理员")
 		}
-		if bindEmail {
-			if err = tx.SystemUserEmail.Create(&model.SystemUserEmail{
-				Email:    req.Email,
-				UserCode: newUser.Code,
-			}); err != nil {
-				log.Error("注册绑定邮箱失败", zap.Error(err))
-				return errors.New("注册失败，请联系管理员")
-			}
+		if err = tx.SystemUserEmail.Create(&model.SystemUserEmail{
+			Email:    req.Email,
+			UserCode: newUser.Code,
+		}); err != nil {
+			log.Error("注册绑定邮箱失败", zap.Error(err))
+			return errors.New("注册失败，请联系管理员")
 		}
 		if phoneVerified {
 			if err = tx.SystemUserPhone.Create(&model.SystemUserPhone{

@@ -185,9 +185,8 @@ func TestForwardBandwidthAlwaysPackage(t *testing.T) {
 
 // 节点级策略参与节点指纹——变更即触发该节点客户端配置重推（引擎动态剥离）。
 func TestNodeFingerprintIncludesPolicy(t *testing.T) {
-	n1 := model.GostNode{Domain: "a.com", Protocol: "tcp", Address: "1.2.3.4:7000", AllowMultiplexer: 1, AllowPortRange: 1}
+	n1 := model.GostNode{Domain: "a.com", Protocol: "tcp", Address: "1.2.3.4:7000", AllowPortRange: 1}
 	for _, mutate := range []func(n *model.GostNode){
-		func(n *model.GostNode) { n.AllowMultiplexer = 0 },
 		func(n *model.GostNode) { n.AllowPortRange = 0 },
 	} {
 		n2 := n1
@@ -198,33 +197,24 @@ func TestNodeFingerprintIncludesPolicy(t *testing.T) {
 	}
 }
 
-// P1-4：节点策略引擎剥离——禁止复用器/范围端口时 ForwardConfig 输出强制为空，允许时保留用户值。
-func TestNodePolicyStripsMultiplexerAndPortRange(t *testing.T) {
+// P1-4：节点策略引擎剥离——禁止范围端口时 ForwardConfig 输出强制为空，允许时保留用户值。
+func TestNodePortRangeStripsWhenDisallowed(t *testing.T) {
 	base := model.GostClientForward{}
-	base.Multiplexer = "tcpmux"
 	base.PortRange = "8000-8010"
 
 	cases := []struct {
 		name       string
-		allowMux   int
 		allowRange int
-		wantMux    string
 		wantRange  string
 	}{
-		{"both_allowed", 1, 1, "tcpmux", "8000-8010"},
-		{"mux_disallowed", 0, 1, "", "8000-8010"},
-		{"range_disallowed", 1, 0, "tcpmux", ""},
-		{"both_disallowed", 0, 0, "", ""},
+		{"allowed", 1, "8000-8010"},
+		{"disallowed", 0, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f := base
-			f.Node = model.GostNode{AllowMultiplexer: c.allowMux, AllowPortRange: c.allowRange}
-			mux, portRange := nodePolicy(f)
-			if mux != c.wantMux {
-				t.Fatalf("mux = %q, want %q", mux, c.wantMux)
-			}
-			if portRange != c.wantRange {
+			f.Node = model.GostNode{AllowPortRange: c.allowRange}
+			if portRange := nodePortRange(f); portRange != c.wantRange {
 				t.Fatalf("portRange = %q, want %q", portRange, c.wantRange)
 			}
 		})
@@ -233,7 +223,7 @@ func TestNodePolicyStripsMultiplexerAndPortRange(t *testing.T) {
 	// 节点零值（未显式允许）默认剥离，防御兜底。
 	f := base
 	f.Node = model.GostNode{}
-	if mux, pr := nodePolicy(f); mux != "" || pr != "" {
-		t.Fatalf("zero-value node must strip both, got %q/%q", mux, pr)
+	if pr := nodePortRange(f); pr != "" {
+		t.Fatalf("zero-value node must strip portRange, got %q", pr)
 	}
 }

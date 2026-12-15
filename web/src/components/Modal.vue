@@ -12,6 +12,11 @@ const props = defineProps({
     type: String,
     default: '确认',
   },
+  confirmType: {
+    // 主操作按钮类型，默认沿用 success；纯关闭类弹窗可传 primary/default
+    type: String,
+    default: 'success',
+  },
   confirmLoading: {
     type: Boolean,
     default: false,
@@ -75,7 +80,7 @@ const maskClose = (ok) => {
           </n-button>
           <n-button
               v-if="props.confirmText !== ''"
-              type="success"
+              :type="props.confirmType"
               size="medium"
               :focusable="false"
               @click="()=>{emit('onConfirm')}"

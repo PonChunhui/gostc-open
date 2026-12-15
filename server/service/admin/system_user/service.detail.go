@@ -30,6 +30,13 @@ type DetailResp struct {
 	Phone string `json:"phone"`
 	Otp   int    `json:"otp"` // 1=已开启 2=未开启
 
+	// 登录信息：最近一次与上上次成功登录。
+	LoginAt     string `json:"loginAt"`
+	LoginIP     string `json:"loginIp"`
+	LoginUA     string `json:"loginUa"` // 原始 User-Agent，前端解析为“浏览器 · 系统”
+	PrevLoginAt string `json:"prevLoginAt"`
+	PrevLoginIP string `json:"prevLoginIp"`
+
 	GroupCode     string `json:"groupCode"`
 	GroupName     string `json:"groupName"`
 	GroupExpAt    string `json:"groupExpAt"` // 空=永久
@@ -77,6 +84,15 @@ func (service *service) Detail(req DetailReq) (DetailResp, error) {
 	if phone != nil {
 		resp.Phone = phone.Phone
 	}
+	if user.LoginAt > 0 {
+		resp.LoginAt = time.Unix(user.LoginAt, 0).Format(time.DateTime)
+	}
+	if user.PrevLoginAt > 0 {
+		resp.PrevLoginAt = time.Unix(user.PrevLoginAt, 0).Format(time.DateTime)
+	}
+	resp.LoginIP = user.LoginIP
+	resp.LoginUA = user.LoginUA
+	resp.PrevLoginIP = user.PrevLoginIP
 	if user.GroupCode != "" {
 		group, _ := db.SystemUserGroup.Where(db.SystemUserGroup.Code.Eq(user.GroupCode)).First()
 		if group != nil {

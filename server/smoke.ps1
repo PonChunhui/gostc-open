@@ -134,7 +134,7 @@ if ($hostCode) {
 $fp = (Post '/normal/gost/client/forward/page' $ut @{page=1;size=10})
 $fwdCode = $fp.data.list[0].code
 if ($fwdCode) {
-  Check 'forward.advanced' ((Post '/normal/gost/client/forward/advanced' $ut @{code=$fwdCode;multiplexer='tcpmux';bandwidthLimit='1MB';bandwidthMode='client';healthCheckType='tcp';healthCheckInterval=30}).code -eq 0)
+  Check 'forward.advanced' ((Post '/normal/gost/client/forward/advanced' $ut @{code=$fwdCode;healthCheckType='tcp';healthCheckInterval=30}).code -eq 0)
 }
 
 # ---- 批量 ----

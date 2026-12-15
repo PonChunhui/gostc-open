@@ -35,8 +35,7 @@ export function generateTableColumns(
                 })
             }
         },
-        {title: '邮箱', key: 'email', ellipsis: {tooltip: true}, width: 150},
-        {title: '备注', key: 'remark', ellipsis: {tooltip: true}, width: 100},
+        {title: '手机号', key: 'phone', ellipsis: {tooltip: true}, width: 150},
         {
             title: '角色',
             key: 'admin',
@@ -99,6 +98,7 @@ export function generateTableColumns(
             }
         },
         {title: '注册时间', key: 'createdAt', ellipsis: {tooltip: true}, width: 142},
+        {title: '备注', key: 'remark', ellipsis: {tooltip: true}, width: 100},
         {
             title: '操作',
             key: 'operator',

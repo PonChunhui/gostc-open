@@ -43,10 +43,8 @@ type NewProxyReq struct {
 		HostHeaderRewrite  string            `json:"host_header_rewrite"`
 		Headers            map[string]string `json:"headers"`
 		ResponseHeaders    map[string]string `json:"response_headers"`
-		RouteByHTTPUser    string            `json:"route_by_http_user"`
 		Sk                 string            `json:"sk"`
 		AllowUsers         []string          `json:"allow_users"`
-		Multiplexer        string            `json:"multiplexer"`
 	} `json:"content"`
 }
 

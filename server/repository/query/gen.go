@@ -54,7 +54,6 @@ var (
 	SystemReviewHit       *systemReviewHit
 	SystemTrafficPack     *systemTrafficPack
 	SystemTrafficTier     *systemTrafficTier
-	SystemTunnelTemplate  *systemTunnelTemplate
 	SystemUser            *systemUser
 	SystemUserCheckin     *systemUserCheckin
 	SystemUserEmail       *systemUserEmail
@@ -103,7 +102,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	SystemReviewHit = &Q.SystemReviewHit
 	SystemTrafficPack = &Q.SystemTrafficPack
 	SystemTrafficTier = &Q.SystemTrafficTier
-	SystemTunnelTemplate = &Q.SystemTunnelTemplate
 	SystemUser = &Q.SystemUser
 	SystemUserCheckin = &Q.SystemUserCheckin
 	SystemUserEmail = &Q.SystemUserEmail
@@ -153,7 +151,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		SystemReviewHit:       newSystemReviewHit(db, opts...),
 		SystemTrafficPack:     newSystemTrafficPack(db, opts...),
 		SystemTrafficTier:     newSystemTrafficTier(db, opts...),
-		SystemTunnelTemplate:  newSystemTunnelTemplate(db, opts...),
 		SystemUser:            newSystemUser(db, opts...),
 		SystemUserCheckin:     newSystemUserCheckin(db, opts...),
 		SystemUserEmail:       newSystemUserEmail(db, opts...),
@@ -204,7 +201,6 @@ type Query struct {
 	SystemReviewHit       systemReviewHit
 	SystemTrafficPack     systemTrafficPack
 	SystemTrafficTier     systemTrafficTier
-	SystemTunnelTemplate  systemTunnelTemplate
 	SystemUser            systemUser
 	SystemUserCheckin     systemUserCheckin
 	SystemUserEmail       systemUserEmail
@@ -256,7 +252,6 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		SystemReviewHit:       q.SystemReviewHit.clone(db),
 		SystemTrafficPack:     q.SystemTrafficPack.clone(db),
 		SystemTrafficTier:     q.SystemTrafficTier.clone(db),
-		SystemTunnelTemplate:  q.SystemTunnelTemplate.clone(db),
 		SystemUser:            q.SystemUser.clone(db),
 		SystemUserCheckin:     q.SystemUserCheckin.clone(db),
 		SystemUserEmail:       q.SystemUserEmail.clone(db),
@@ -315,7 +310,6 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		SystemReviewHit:       q.SystemReviewHit.replaceDB(db),
 		SystemTrafficPack:     q.SystemTrafficPack.replaceDB(db),
 		SystemTrafficTier:     q.SystemTrafficTier.replaceDB(db),
-		SystemTunnelTemplate:  q.SystemTunnelTemplate.replaceDB(db),
 		SystemUser:            q.SystemUser.replaceDB(db),
 		SystemUserCheckin:     q.SystemUserCheckin.replaceDB(db),
 		SystemUserEmail:       q.SystemUserEmail.replaceDB(db),
@@ -364,7 +358,6 @@ type queryCtx struct {
 	SystemReviewHit       ISystemReviewHitDo
 	SystemTrafficPack     ISystemTrafficPackDo
 	SystemTrafficTier     ISystemTrafficTierDo
-	SystemTunnelTemplate  ISystemTunnelTemplateDo
 	SystemUser            ISystemUserDo
 	SystemUserCheckin     ISystemUserCheckinDo
 	SystemUserEmail       ISystemUserEmailDo
@@ -413,7 +406,6 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		SystemReviewHit:       q.SystemReviewHit.WithContext(ctx),
 		SystemTrafficPack:     q.SystemTrafficPack.WithContext(ctx),
 		SystemTrafficTier:     q.SystemTrafficTier.WithContext(ctx),
-		SystemTunnelTemplate:  q.SystemTunnelTemplate.WithContext(ctx),
 		SystemUser:            q.SystemUser.WithContext(ctx),
 		SystemUserCheckin:     q.SystemUserCheckin.WithContext(ctx),
 		SystemUserEmail:       q.SystemUserEmail.WithContext(ctx),

@@ -9,52 +9,58 @@ import (
 	"server/repository/cache"
 )
 
-// TestRegisterWithSmsVerify 仅开启注册短信验证：必须短信验证码，注册成功同事务绑定手机号。
+// TestRegisterWithSmsVerify 仅开启注册短信验证：邮箱仍必填并绑定，必须短信验证码。
 func TestRegisterWithSmsVerify(t *testing.T) {
 	db := setupRegisterDB(t)
 	svc := &service{}
 	cache.SetSystemConfigBase(model.SystemConfigBase{Register: "1", RegisterEmailVerify: "2", RegisterSmsVerify: "1"})
 
+	t.Run("缺少邮箱应报错", func(t *testing.T) {
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "123456"})
+		if err == nil || err.Error() != "请输入邮箱" {
+			t.Fatalf("应提示请输入邮箱, 实得 %v", err)
+		}
+	})
 	t.Run("未提供任何短信凭证应报错", func(t *testing.T) {
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com"})
 		if err == nil || err.Error() != "请先发送短信验证码" {
 			t.Fatalf("应提示请先发送短信验证码, 实得 %v", err)
 		}
 	})
 	t.Run("缺少手机号应报错", func(t *testing.T) {
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", PhoneKey: "sk"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com", PhoneKey: "sk"})
 		if err == nil || err.Error() != "请输入手机号" {
 			t.Fatalf("应提示请输入手机号, 实得 %v", err)
 		}
 	})
 	t.Run("缺少短信验证码Key应报错", func(t *testing.T) {
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Phone: "13800000001"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com", Phone: "13800000001"})
 		if err == nil || err.Error() != "请先发送短信验证码" {
 			t.Fatalf("应提示请先发送短信验证码, 实得 %v", err)
 		}
 	})
 	t.Run("缺少短信验证码应报错", func(t *testing.T) {
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Phone: "13800000001", PhoneKey: "sk"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com", Phone: "13800000001", PhoneKey: "sk"})
 		if err == nil || err.Error() != "请输入短信验证码" {
 			t.Fatalf("应提示请输入短信验证码, 实得 %v", err)
 		}
 	})
 	t.Run("手机号格式错误应报错", func(t *testing.T) {
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Phone: "123", PhoneKey: "sk", PhoneCode: "123456"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com", Phone: "123", PhoneKey: "sk", PhoneCode: "123456"})
 		if err == nil || err.Error() != "手机号格式错误" {
 			t.Fatalf("应提示手机号格式错误, 实得 %v", err)
 		}
 	})
 	t.Run("短信验证码错误应报错", func(t *testing.T) {
 		cache.SetRegisterSmsCode("sk"+"13800000001", "123456", time.Minute*5)
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "000000"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "000000"})
 		if err == nil || err.Error() != "验证码错误" {
 			t.Fatalf("应提示验证码错误, 实得 %v", err)
 		}
 	})
-	t.Run("正确验证码注册成功且绑定手机号_无需图形码", func(t *testing.T) {
+	t.Run("正确验证码注册成功且绑定手机号与邮箱_无需图形码", func(t *testing.T) {
 		cache.SetRegisterSmsCode("sk"+"13800000001", "123456", time.Minute*5)
-		if err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "123456"}); err != nil {
+		if err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "s1@example.com", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "123456"}); err != nil {
 			t.Fatal(err)
 		}
 		user, err := db.SystemUser.Where(db.SystemUser.Account.Eq("u1")).First()
@@ -68,15 +74,22 @@ func TestRegisterWithSmsVerify(t *testing.T) {
 		if bind.UserCode != user.Code {
 			t.Fatalf("绑定应指向新用户: %s != %s", bind.UserCode, user.Code)
 		}
+		emailBind, err := db.SystemUserEmail.Where(db.SystemUserEmail.Email.Eq("s1@example.com")).First()
+		if err != nil {
+			t.Fatal("应生成邮箱绑定")
+		}
+		if emailBind.UserCode != user.Code {
+			t.Fatalf("邮箱绑定应指向新用户: %s != %s", emailBind.UserCode, user.Code)
+		}
 	})
 	t.Run("验证码已消费不能再次注册", func(t *testing.T) {
-		if err := svc.Register("127.0.0.1", RegisterReq{Account: "u2", Password: "p1", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "123456"}); err == nil {
+		if err := svc.Register("127.0.0.1", RegisterReq{Account: "u2", Password: "p1", Email: "s2@example.com", Phone: "13800000001", PhoneKey: "sk", PhoneCode: "123456"}); err == nil {
 			t.Fatal("已消费验证码不应能再次注册")
 		}
 	})
 	t.Run("手机号已被绑定应报错", func(t *testing.T) {
 		cache.SetRegisterSmsCode("sk2"+"13800000001", "123456", time.Minute*5)
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u3", Password: "p1", Phone: "13800000001", PhoneKey: "sk2", PhoneCode: "123456"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u3", Password: "p1", Email: "s3@example.com", Phone: "13800000001", PhoneKey: "sk2", PhoneCode: "123456"})
 		if err == nil || err.Error() != "该手机号已被其他账号绑定" {
 			t.Fatalf("应提示手机号已被绑定, 实得 %v", err)
 		}
@@ -89,8 +102,14 @@ func TestRegisterWithEmailOrSmsVerify(t *testing.T) {
 	svc := &service{}
 	cache.SetSystemConfigBase(model.SystemConfigBase{Register: "1", RegisterEmailVerify: "1", RegisterSmsVerify: "1"})
 
-	t.Run("两种凭证都未提供应报错", func(t *testing.T) {
+	t.Run("缺少邮箱应报错", func(t *testing.T) {
 		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1"})
+		if err == nil || err.Error() != "请输入邮箱" {
+			t.Fatalf("应提示请输入邮箱, 实得 %v", err)
+		}
+	})
+	t.Run("两种凭证都未提供应报错", func(t *testing.T) {
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u1", Password: "p1", Email: "u1@example.com"})
 		if err == nil || err.Error() != "请完成邮箱或短信验证" {
 			t.Fatalf("应提示请完成邮箱或短信验证, 实得 %v", err)
 		}
@@ -107,7 +126,7 @@ func TestRegisterWithEmailOrSmsVerify(t *testing.T) {
 	})
 	t.Run("仅短信验证通过即可注册", func(t *testing.T) {
 		cache.SetRegisterSmsCode("sk"+"13800000002", "123456", time.Minute*5)
-		if err := svc.Register("127.0.0.1", RegisterReq{Account: "u2", Password: "p1", Phone: "13800000002", PhoneKey: "sk", PhoneCode: "123456"}); err != nil {
+		if err := svc.Register("127.0.0.1", RegisterReq{Account: "u2", Password: "p1", Email: "u2@example.com", Phone: "13800000002", PhoneKey: "sk", PhoneCode: "123456"}); err != nil {
 			t.Fatal(err)
 		}
 		user, err := db.SystemUser.Where(db.SystemUser.Account.Eq("u2")).First()
@@ -118,10 +137,14 @@ func TestRegisterWithEmailOrSmsVerify(t *testing.T) {
 		if err != nil || bind.UserCode != user.Code {
 			t.Fatal("应生成指向新用户的手机号绑定")
 		}
+		emailBind, err := db.SystemUserEmail.Where(db.SystemUserEmail.Email.Eq("u2@example.com")).First()
+		if err != nil || emailBind.UserCode != user.Code {
+			t.Fatal("短信验证通道也应登记邮箱绑定")
+		}
 	})
 	t.Run("提供的短信验证码错误应报错", func(t *testing.T) {
 		cache.SetRegisterSmsCode("sk3"+"13800000003", "123456", time.Minute*5)
-		err := svc.Register("127.0.0.1", RegisterReq{Account: "u3", Password: "p1", Phone: "13800000003", PhoneKey: "sk3", PhoneCode: "000000"})
+		err := svc.Register("127.0.0.1", RegisterReq{Account: "u3", Password: "p1", Email: "u3@example.com", Phone: "13800000003", PhoneKey: "sk3", PhoneCode: "000000"})
 		if err == nil || err.Error() != "验证码错误" {
 			t.Fatalf("应提示验证码错误, 实得 %v", err)
 		}

@@ -67,7 +67,6 @@ func newGostNode(db *gorm.DB, opts ...gen.DOOption) gostNode {
 	_gostNode.MetricsPassword = field.NewString(tableName, "metrics_password")
 	_gostNode.SshGateway = field.NewInt(tableName, "ssh_gateway")
 	_gostNode.SshPort = field.NewInt(tableName, "ssh_port")
-	_gostNode.AllowMultiplexer = field.NewInt(tableName, "allow_multiplexer")
 	_gostNode.AllowPortRange = field.NewInt(tableName, "allow_port_range")
 	_gostNode.Configs = gostNodeHasManyConfigs{
 		db: db.Session(&gorm.Session{}),
@@ -136,7 +135,6 @@ type gostNode struct {
 	MetricsPassword    field.String // 监控端点密码
 	SshGateway         field.Int    // SSH隧道网关，1启用
 	SshPort            field.Int    // SSH网关端口，0关闭
-	AllowMultiplexer   field.Int    // 允许复用器，1允许0禁止
 	AllowPortRange     field.Int    // 允许范围端口，1允许0禁止
 	Configs            gostNodeHasManyConfigs
 
@@ -194,7 +192,6 @@ func (g *gostNode) updateTableName(table string) *gostNode {
 	g.MetricsPassword = field.NewString(table, "metrics_password")
 	g.SshGateway = field.NewInt(table, "ssh_gateway")
 	g.SshPort = field.NewInt(table, "ssh_port")
-	g.AllowMultiplexer = field.NewInt(table, "allow_multiplexer")
 	g.AllowPortRange = field.NewInt(table, "allow_port_range")
 
 	g.fillFieldMap()
@@ -212,7 +209,7 @@ func (g *gostNode) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (g *gostNode) fillFieldMap() {
-	g.fieldMap = make(map[string]field.Expr, 42)
+	g.fieldMap = make(map[string]field.Expr, 41)
 	g.fieldMap["id"] = g.Id
 	g.fieldMap["code"] = g.Code
 	g.fieldMap["allow_edit"] = g.AllowEdit
@@ -252,7 +249,6 @@ func (g *gostNode) fillFieldMap() {
 	g.fieldMap["metrics_password"] = g.MetricsPassword
 	g.fieldMap["ssh_gateway"] = g.SshGateway
 	g.fieldMap["ssh_port"] = g.SshPort
-	g.fieldMap["allow_multiplexer"] = g.AllowMultiplexer
 	g.fieldMap["allow_port_range"] = g.AllowPortRange
 
 }

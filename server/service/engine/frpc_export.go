@@ -30,8 +30,8 @@ func buildForwardConfig(tx *query.Query, forward model.GostClientForward, auth m
 	limiter, tagSuffix := dailyLimitFor(tx, forward.UserCode, forward.NodeCode, forward.Limiter)
 	forward.Limiter = limiter
 	bwLimit, bwMode := forwardBandwidth(forward)
-	// 节点级策略：禁止复用器/范围端口时强制剥离（动态生效，不改写转发记录历史值）。
-	mux, portRange := nodePolicy(forward)
+	// 节点级策略：禁止范围端口时强制剥离（动态生效，不改写转发记录历史值）。
+	portRange := nodePortRange(forward)
 	fwdMeta := tunnelMetadatas(auth, forward.GostClientConfig)
 	admissionIPSet(fwdMeta, forward.GostClientAdmission)
 	return ForwardConfig{
@@ -89,34 +89,6 @@ func buildForwardConfig(tx *query.Query, forward model.GostClientForward, auth m
 					BandwidthLimit:       bwLimit,
 					BandwidthLimitMode:   bwMode,
 					ProxyProtocolVersion: proxyProtocolVersion(forward.ProxyProtocol),
-				},
-			}
-		}(),
-		TCPMux: func() TCPMuxProxyConfig {
-			if mux == "" {
-				return TCPMuxProxyConfig{}
-			}
-			return TCPMuxProxyConfig{
-				TCPMuxProxyConfig: v1.TCPMuxProxyConfig{
-					ProxyBaseConfig: v1.ProxyBaseConfig{
-						Name:      forward.Code + "_tcpmux",
-						Type:      "tcpmux",
-						Metadatas: fwdMeta,
-						ProxyBackend: v1.ProxyBackend{
-							LocalIP:   forward.TargetIp,
-							LocalPort: utils.StrMustInt(forward.TargetPort),
-						},
-						LoadBalancer: resolveLoadBalancer(tx, forward.LoadBalancerGroupCode, forward.LoadBalancerGroup, forward.LoadBalancerGroupKey),
-						HealthCheck:  buildHealthCheck(forward.HealthCheckType, forward.HealthCheckPath, forward.HealthCheckInterval, forward.HealthCheckTimeout, forward.HealthCheckMaxFailed),
-					},
-					Multiplexer:     mux,
-					RouteByHTTPUser: forward.RouteByHTTPUser,
-				},
-				Transport: ProxyTransport{
-					UseEncryption:      forward.UseEncryption == 1,
-					UseCompression:     forward.UseCompression == 1,
-					BandwidthLimit:     bwLimit,
-					BandwidthLimitMode: bwMode,
 				},
 			}
 		}(),
@@ -305,9 +277,6 @@ func materializeForward(data ForwardConfig) (v1.ClientCommonConfig, []v1.ProxyCo
 	}
 	if data.UDP.Name != "" {
 		proxyCfgs = append(proxyCfgs, data.UDP.To())
-	}
-	if data.TCPMux.Name != "" {
-		proxyCfgs = append(proxyCfgs, data.TCPMux.To())
 	}
 	// 范围端口：展开为多个 TCP 代理（每个远端端口一个，名称唯一）。
 	if ports := parsePortRange(data.PortRange); len(ports) > 0 && data.TCP.Name != "" {
